@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MagnifyingGlass, Users, ChatCircle, PaperPlaneTilt, Image as ImageIcon, CursorClick, ArrowsClockwise, Warning, At, Envelope, DownloadSimple } from "@/components/phosphor";
 import { cn } from "@/lib/utils";
-import { PillToggle } from "@/components/ui/PillToggle";
+import { PillToggle, InstagramGlyph, FacebookGlyph } from "@/components/ui/PillToggle";
 import { useContacts, type ContactFromDB } from "@/hooks/useContacts";
 import { useContactSettings, useSaveContactSettings } from "@/hooks/useContactSettings";
 import { useLeads, type LeadFromDB } from "@/hooks/useLeads";
@@ -66,7 +66,31 @@ function formatDateTime(iso: string): string {
     return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+/** Channel tabs (owner request, 2026-11-28): Instagram and Facebook
+ * contacts are shown separately — one `contacts` table holds both, so
+ * without the split the list mixes the two channels. Same persistence
+ * pattern as 'opendm-automations-channel' / 'opendm-analytics-channel':
+ * the choice survives reloads; Instagram is the default on first visit. */
+type ChannelTab = "instagram" | "facebook";
+const CONTACTS_CHANNEL_STORAGE_KEY = "opendm-contacts-channel";
+
 export function ContactsList() {
+    const [channelTab, setChannelTab] = useState<ChannelTab>(() => {
+        if (typeof window === "undefined") return "instagram";
+        try {
+            return window.localStorage.getItem(CONTACTS_CHANNEL_STORAGE_KEY) === "facebook" ? "facebook" : "instagram";
+        } catch {
+            return "instagram";
+        }
+    });
+    useEffect(() => {
+        try {
+            window.localStorage.setItem(CONTACTS_CHANNEL_STORAGE_KEY, channelTab);
+        } catch {
+            // Storage unavailable (private mode) — the tab still
+            // works for this visit; nothing else depends on it.
+        }
+    }, [channelTab]);
     // isPending (not isLoading): while the WorkspaceProvider scope is
     // 'unavailable' the query is DISABLED and TanStack reports
     // isLoading false with no data — the old flag skipped the
@@ -75,7 +99,7 @@ export function ContactsList() {
     // while disabled-with-no-data, so the skeleton holds until the
     // contacts actually arrive. (2026-11-23, audit #12 follow-up —
     // same class as the 0080aff settings/dashboard fixes.)
-    const { data: contacts, isPending, error: contactsError, refetch, isFetching } = useContacts();
+    const { data: contacts, isPending, error: contactsError, refetch, isFetching } = useContacts(undefined, channelTab);
     const [search, setSearch] = useState("");
     // Leads tab (2026-11-17): the leads query only fires when the tab is
     // open, so the contacts page costs nothing extra by default.
@@ -241,6 +265,24 @@ export function ContactsList() {
                 </button>
             </div>
 
+            {/* Channel tabs: Instagram / Facebook (owner request,
+                2026-11-28). Shared PillToggle treatment (2026-11-25).
+                Switching refetches the list for that channel — the
+                hook's queryKey names the channel, so a cached IG list
+                can never render under the Facebook tab. */}
+            <div className="self-start">
+                <PillToggle
+                    size="md"
+                    value={channelTab}
+                    onChange={setChannelTab}
+                    ariaLabel="Instagram or Facebook contacts"
+                    options={[
+                        { value: "instagram", label: "Instagram", icon: InstagramGlyph },
+                        { value: "facebook", label: "Facebook", icon: FacebookGlyph },
+                    ]}
+                />
+            </div>
+
             {/* Tabs: Contacts / Leads (2026-11-17). Shared PillToggle
                 treatment (2026-11-25). */}
             <div className="self-start">
@@ -329,7 +371,11 @@ export function ContactsList() {
                         {filtered.map((contact) => {
                             const trigger = contact.last_trigger_type ? TRIGGER_CONFIG[contact.last_trigger_type] : null;
                             const TriggerIcon = trigger?.icon ?? ChatCircle;
-                            const display = contact.username ? `@${contact.username}` : `IG user ${contact.audience_ig_user_id.slice(-6)}`;
+                            // The audience id is an Instagram IGSID on the IG
+                            // tab and a Facebook PSID on the FB tab — label
+                            // it by channel so the two are never confused.
+                            const isFbRow = contact.channel === "facebook";
+                            const display = contact.username ? `@${contact.username}` : `${isFbRow ? "FB user" : "IG user"} ${contact.audience_ig_user_id.slice(-6)}`;
                             const initial = (contact.username ?? contact.audience_ig_user_id).charAt(0).toUpperCase();
 
                             return (
@@ -344,7 +390,7 @@ export function ContactsList() {
                                             </div>
                                             <div className="flex flex-col">
                                                 <span className="font-bold text-foreground group-hover:text-primary transition-colors">{display}</span>
-                                                <span className="text-muted-foreground text-[10px] font-mono">IGSID …{contact.audience_ig_user_id.slice(-8)}</span>
+                                                <span className="text-muted-foreground text-[10px] font-mono">{isFbRow ? "FB" : "IGSID"} …{contact.audience_ig_user_id.slice(-8)}</span>
                                             </div>
                                         </div>
                                     </td>

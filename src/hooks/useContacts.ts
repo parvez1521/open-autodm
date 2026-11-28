@@ -9,7 +9,11 @@ import {
 
 export interface ContactFromDB {
   id: string;
-  instagram_account_id: string;
+  /** IG rows carry this, FB rows carry facebook_page_id (the other is null). */
+  instagram_account_id: string | null;
+  facebook_page_id: string | null;
+  /** Which channel tab this row belongs to ('instagram' | 'facebook'). */
+  channel: 'instagram' | 'facebook';
   audience_ig_user_id: string;
   username: string | null;
   follows_business: boolean | null;
@@ -22,7 +26,14 @@ export interface ContactFromDB {
   automations: { id: string; name: string } | null;
 }
 
-export function useContacts(accountId?: string | null) {
+/**
+ * Channel tabs (owner request, 2026-11-28): the Contacts page shows
+ * Instagram and Facebook contacts separately. `channel` defaults to
+ * 'instagram' so existing callers (dashboard) keep their exact
+ * behaviour; the channel rides the queryKey so switching tabs can
+ * never serve the other channel's cached list.
+ */
+export function useContacts(accountId?: string | null, channel: 'instagram' | 'facebook' = 'instagram') {
   // The request scope does double duty here, with the same
   // discipline as the sibling list hooks (useAutomations,
   // useInstagramAccounts):
@@ -49,12 +60,12 @@ export function useContacts(accountId?: string | null) {
   return useQuery({
     queryKey:
       requestScope.kind === 'workspace'
-        ? ['contacts', accountId ?? 'all', requestScope.workspaceId]
-        : ['contacts', accountId ?? 'all'],
+        ? ['contacts', channel, accountId ?? 'all', requestScope.workspaceId]
+        : ['contacts', channel, accountId ?? 'all'],
     queryFn: () =>
       sendWorkspaceRequest<{ contacts: ContactFromDB[] }>(
         requestScope,
-        `/contacts${accountId ? `?accountId=${encodeURIComponent(accountId)}` : ''}`
+        `/contacts?channel=${channel}${accountId ? `&accountId=${encodeURIComponent(accountId)}` : ''}`
       ).then((r) => r.contacts),
     enabled: requestScope.kind !== 'unavailable',
     staleTime: 30 * 1000,

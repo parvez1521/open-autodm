@@ -481,8 +481,10 @@ describe('source pins — builder flow wiring', () => {
     // workspace-context-required. It now follows the sibling pattern.
     expect(contactsSrc).toContain('sendWorkspaceRequest');
     expect(contactsSrc).toContain('sendWorkspaceRequest<{ contacts: ContactFromDB[] }>');
-    expect(contactsSrc).toContain("? ['contacts', accountId ?? 'all', requestScope.workspaceId]");
-    expect(contactsSrc).toContain(": ['contacts', accountId ?? 'all']");
+    // Channel tabs (2026-11-28): the key names the channel too, so the
+    // Instagram and Facebook lists never share a cache entry.
+    expect(contactsSrc).toContain("? ['contacts', channel, accountId ?? 'all', requestScope.workspaceId]");
+    expect(contactsSrc).toContain(": ['contacts', channel, accountId ?? 'all']");
     expect(contactsSrc).not.toContain('apiClient<');
     expect(contactsSrc).not.toContain('apiClient(');
   });

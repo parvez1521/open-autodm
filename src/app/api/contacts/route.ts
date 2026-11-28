@@ -6,7 +6,12 @@
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { createLogger } from '@/lib/logger';
-import { attachLastDmSentAt, fetchLatestDmSentAt } from '@/lib/automation/contacts';
+import {
+  attachLastDmSentAt,
+  attachLastFbDmSentAt,
+  fetchLatestDmSentAt,
+  fetchLatestFbDmSentAt,
+} from '@/lib/automation/contacts';
 import { readWorkspaceFlags } from '@/lib/tenancy/workspaceFlags';
 import { resolveRouteWorkspaceContext } from '@/lib/tenancy/routeContext';
 import { createTenantRepository } from '@/lib/tenancy/repository';
@@ -16,6 +21,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const logger = createLogger('api:contacts');
+
+/** Channel tabs (owner request, 2026-11-28): the Contacts page shows
+ * Instagram and Facebook contacts separately. One `contacts` table
+ * holds both — IG rows carry instagram_account_id, FB rows carry
+ * facebook_page_id — so the route branches on ?channel= (default
+ * 'instagram', which preserves the pre-tabs behaviour exactly). */
+export type ContactsChannel = 'instagram' | 'facebook';
 
 export async function GET(request: Request): Promise<Response> {
   // Per-leg timing (flakiness fix, 2026-11-08, investigation
@@ -31,6 +43,15 @@ export async function GET(request: Request): Promise<Response> {
 
   const db = createServiceClient();
 
+  // Channel tab: anything other than 'facebook' is Instagram — the
+  // default keeps every existing caller (dashboard, export) on IG.
+  const channel: ContactsChannel =
+    new URL(request.url).searchParams.get('channel') === 'facebook' ? 'facebook' : 'instagram';
+  const isFb = channel === 'facebook';
+  const parentTable = isFb ? 'facebook_pages' : 'instagram_accounts';
+  const parentIdColumn = isFb ? 'facebook_page_id' : 'instagram_account_id';
+  const notFoundMessage = isFb ? 'Facebook page not found' : 'Instagram account not found';
+
   // Resolve the user's accounts first, then fetch their contacts.
   // Flakiness fix (2026-11-08): each data leg carries ONE bounded
   // retry on transient PostgREST errors (lib/supabase/queryRetry);
@@ -40,7 +61,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     accounts = await withTransientQueryRetry('api:contacts:accounts', async () => {
       const { data, error } = await db
-        .from('instagram_accounts')
+        .from(parentTable)
         .select('id, username')
         .eq('user_id', user.id);
       if (error) throw error;
@@ -48,7 +69,7 @@ export async function GET(request: Request): Promise<Response> {
     });
   } catch (accountsError) {
     logger.error(
-      { err: accountsError, userId: user.id, authMs, accountsMs: Date.now() - accountsStartedAt },
+      { err: accountsError, userId: user.id, channel, authMs, accountsMs: Date.now() - accountsStartedAt },
       'Failed to fetch accounts for contacts',
     );
     return Response.json({ error: 'Failed to fetch contacts' }, { status: 500 });
@@ -66,7 +87,7 @@ export async function GET(request: Request): Promise<Response> {
   let scopedIds = accountIds;
   if (requestedAccountId) {
     if (!accountIds.includes(requestedAccountId)) {
-      return Response.json({ error: 'Instagram account not found' }, { status: 404 });
+      return Response.json({ error: notFoundMessage }, { status: 404 });
     }
     scopedIds = [requestedAccountId];
   }
@@ -78,11 +99,11 @@ export async function GET(request: Request): Promise<Response> {
       const { data: rows, error } = await db
         .from('contacts')
         .select(`
-          id, instagram_account_id, audience_ig_user_id, username, follows_business,
+          id, instagram_account_id, facebook_page_id, audience_ig_user_id, username, follows_business,
           first_interaction_at, last_interaction_at, last_trigger_type, total_triggers,
           automations ( id, name )
         `)
-        .in('instagram_account_id', scopedIds)
+        .in(parentIdColumn, scopedIds)
         .order('last_interaction_at', { ascending: false })
         .limit(500);
       if (error) throw error;
@@ -90,13 +111,13 @@ export async function GET(request: Request): Promise<Response> {
     });
   } catch (error) {
     logger.error(
-      { err: error, userId: user.id, authMs, accountsMs, queryMs: Date.now() - queryStartedAt },
+      { err: error, userId: user.id, channel, authMs, accountsMs, queryMs: Date.now() - queryStartedAt },
       'Failed to fetch contacts',
     );
     return Response.json({ error: 'Failed to fetch contacts' }, { status: 500 });
   }
   logger.debug(
-    { userId: user.id, authMs, accountsMs, queryMs: Date.now() - queryStartedAt },
+    { userId: user.id, channel, authMs, accountsMs, queryMs: Date.now() - queryStartedAt },
     'Listed contacts',
   );
 
@@ -104,23 +125,37 @@ export async function GET(request: Request): Promise<Response> {
   // per contact, from dm_jobs — no migration, no engine change. This
   // leg is enrichment only: if it fails, the list still returns with
   // last_dm_sent_at null (the column shows a dash) instead of a 500.
-  const rows = (data ?? []) as { instagram_account_id: string; audience_ig_user_id: string }[];
+  // FB rows carry facebook_page_id (never instagram_account_id), so
+  // they use the FB twin of the lookup (2026-11-28).
+  const rows = (data ?? []) as {
+    instagram_account_id: string;
+    facebook_page_id: string;
+    audience_ig_user_id: string;
+  }[];
   let lastDmSent = new Map<string, string>();
   if (rows.length > 0) {
     const audienceIds = [...new Set(rows.map((r) => r.audience_ig_user_id))];
     try {
-      lastDmSent = await withTransientQueryRetry('api:contacts:dm-sent', () =>
-        fetchLatestDmSentAt(db, scopedIds, audienceIds),
+      lastDmSent = await withTransientQueryRetry(
+        'api:contacts:dm-sent',
+        isFb
+          ? () => fetchLatestFbDmSentAt(db, scopedIds, audienceIds)
+          : () => fetchLatestDmSentAt(db, scopedIds, audienceIds),
       );
     } catch (dmSentError) {
       logger.warn(
-        { err: dmSentError, userId: user.id },
+        { err: dmSentError, userId: user.id, channel },
         'Failed to fetch last DM sent times; contacts returned without them',
       );
     }
   }
 
-  return Response.json({ contacts: attachLastDmSentAt(rows, lastDmSent) });
+  const withDmSent = isFb
+    ? attachLastFbDmSentAt(rows, lastDmSent)
+    : attachLastDmSentAt(rows, lastDmSent);
+  return Response.json({
+    contacts: withDmSent.map((c) => ({ ...c, channel })),
+  });
 }
 
 // ── Programme 18 Phase D — workspace mode ───────────────────────────────

@@ -298,3 +298,59 @@ export async function fetchLatestDmSentAt(
   if (error) throw error;
   return buildLastDmSentAtMap((data ?? []) as DmSentRow[]);
 }
+
+/* ─── Facebook twin of the "DM sent" enrichment (channel tabs, 2026-11-28)
+ * FB dm_jobs rows carry facebook_page_id (never instagram_account_id —
+ * see processFacebookJob.markFbJobStatus), so the IG lookup above can
+ * never match them. Same contract, keyed on (facebook_page_id,
+ * trigger_user_id). Callers fail-open to nulls exactly like the IG leg. */
+
+export interface FbDmSentRow {
+  facebook_page_id: string;
+  trigger_user_id: string;
+  sent_at: string | null;
+}
+
+/** Latest sent_at per (Page, audience) — order-independent, nulls skipped. */
+export function buildLastFbDmSentAtMap(rows: FbDmSentRow[]): Map<string, string> {
+  const latest = new Map<string, string>();
+  for (const row of rows) {
+    if (!row.sent_at) continue;
+    const key = `${row.facebook_page_id}\n${row.trigger_user_id}`;
+    const prev = latest.get(key);
+    if (!prev || row.sent_at > prev) latest.set(key, row.sent_at);
+  }
+  return latest;
+}
+
+export type ContactWithFbDmSent<T extends { facebook_page_id: string; audience_ig_user_id: string }> =
+  T & { last_dm_sent_at: string | null };
+
+/** Attaches last_dm_sent_at (null when the contact never got a DM). */
+export function attachLastFbDmSentAt<T extends { facebook_page_id: string; audience_ig_user_id: string }>(
+  contacts: T[],
+  latestByKey: Map<string, string>,
+): ContactWithFbDmSent<T>[] {
+  return contacts.map((c) => ({
+    ...c,
+    last_dm_sent_at: latestByKey.get(`${c.facebook_page_id}\n${c.audience_ig_user_id}`) ?? null,
+  }));
+}
+
+/** One bounded query for the latest sent FB DM per contact in the list. */
+export async function fetchLatestFbDmSentAt(
+  db: SupabaseClient,
+  pageIds: string[],
+  audienceIds: string[],
+): Promise<Map<string, string>> {
+  const { data, error } = await db
+    .from('dm_jobs')
+    .select('facebook_page_id, trigger_user_id, sent_at')
+    .in('facebook_page_id', pageIds)
+    .in('trigger_user_id', audienceIds)
+    .eq('status', 'sent')
+    .order('sent_at', { ascending: false })
+    .limit(5000);
+  if (error) throw error;
+  return buildLastFbDmSentAtMap((data ?? []) as FbDmSentRow[]);
+}
