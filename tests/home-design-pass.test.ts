@@ -616,17 +616,22 @@ describe("de-clutter + geo currency + monthly-only (owner, 2026-11-08 ~19:38 IST
     expect(middleware).toContain("currencyForCountry");
   });
 
-  it("country and timezone resolution follow the owner's one-currency rule", () => {
+  it("country and timezone resolution follow the owner's one-currency rule (per-country, 2026-11-29)", () => {
     expect(currencyForCountry("IN")).toBe("INR");
     expect(currencyForCountry("in")).toBe("INR");
     expect(currencyForCountry("US")).toBe("USD");
-    expect(currencyForCountry("GB")).toBe("USD");
+    expect(currencyForCountry("GB")).toBe("GBP");
+    expect(currencyForCountry("DE")).toBe("EUR");
+    expect(currencyForCountry("AU")).toBe("AUD");
     expect(currencyForCountry(null)).toBe("USD");
     expect(currencyForTimezone("Asia/Kolkata")).toBe("INR");
     expect(currencyForTimezone("Asia/Calcutta")).toBe("INR");
+    expect(currencyForTimezone("Europe/London")).toBe("GBP");
+    expect(currencyForTimezone("Europe/Berlin")).toBe("EUR");
     expect(currencyForTimezone("America/New_York")).toBe("USD");
     expect(formatPriceMinor(29900, "INR")).toBe("₹299");
     expect(formatPriceMinor(900, "USD")).toBe("$9");
+    expect(formatPriceMinor(800, "EUR")).toBe("€8");
     expect(formatPriceMinor(0, "USD")).toBe("$0");
     expect(formatPriceMinor(0, "INR")).toBe("₹0");
   });

@@ -4,7 +4,7 @@
  * they are never pretended identical. Money is integer minor units;
  * currency is explicit and immutable per issued subscription.
  */
-import type { CurrencyCode, PlanId } from './catalogue';
+import type { ChargeCurrencyCode, CurrencyCode, PlanId } from './catalogue';
 import type { SubscriptionStatus } from './lifecycle';
 
 export type ProviderId = 'razorpay' | 'cashfree' | 'stripe';
@@ -31,7 +31,10 @@ export interface ProviderCustomer { providerCustomerId: string; email: string; }
 export interface CreateCustomerInput { workspaceId: string; email: string; name?: string; }
 export interface CreateSubscriptionCheckoutInput {
   workspaceId: string; providerCustomerId: string; planId: PlanId;
-  currency: CurrencyCode; amountMinor: number; trialDays?: number;
+  // CHARGE currency only (INR/USD): providers cannot bill the
+  // display-only currencies (EUR/GBP/…), so the input type says so
+  // and the mock providers' 'INR' | 'USD' signatures stay valid.
+  currency: ChargeCurrencyCode; amountMinor: number; trialDays?: number;
 }
 export interface SubscriptionCheckout { providerSubscriptionId: string; checkoutUrl: string; status: SubscriptionStatus; currency: CurrencyCode; amountMinor: number; }
 export interface ProviderSubscriptionSnapshot {

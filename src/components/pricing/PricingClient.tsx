@@ -35,13 +35,15 @@
  * limit-by-limit comparison table still sits below the columns.
  *
  * De-clutter + geo-currency + monthly-only pass (owner
- * instruction, 2026-11-08 ~19:38 IST): the page had grown messy,
- * so —
+ * instruction, 2026-11-08 ~19:38 IST, extended 2026-11-29 to
+ * per-country display): the page had grown messy, so —
  *  - ONE currency per visitor, chosen by country (India → INR,
- *    everywhere else → USD) via lib/billing/geo +
- *    useDisplayCurrency; ₹ and $ never render together. The
- *    first paint is INR (the SSR default) and the client corrects
- *    it on mount when the visitor is outside India.
+ *    Eurozone → EUR, UK → GBP, … — everywhere else → USD) via
+ *    lib/billing/geo + useDisplayCurrency; two currencies never
+ *    render together. The first paint is INR (the SSR default) and
+ *    the client corrects it on mount when the visitor is outside
+ *    India. Display only: checkout still bills INR (India) or USD
+ *    (everywhere else) — see lib/billing/geo.
  *  - MONTHLY ONLY: the monthly/annual toggle is gone entirely,
  *    and no annual figure renders anywhere on the page. (The
  *    catalogue keeps its annual data fields for the billing

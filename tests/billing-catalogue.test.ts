@@ -6,8 +6,11 @@
  * and trial policy on 2026-11-08 (superseding the Phase-11 draft).
  * These tests pin the structural rules plus the approved figures:
  *  - every price is an integer in minor units (paise / cents)
- *  - both currencies (INR + USD) are present for every self-serve
- *    paid plan, with positive prices
+ *  - all eight display currencies (INR, USD, EUR, GBP, AUD, CAD,
+ *    AED, SGD) are present for every self-serve paid plan, with
+ *    positive prices; INR/USD are owner-approved, the other six
+ *    are converted from USD at the fixed rates in
+ *    USD_CONVERSION_RATES (owner decision, 2026-11-29)
  *  - Free costs exactly 0; Enterprise is custom-priced — it carries
  *    NO price figure (zeros) and can never be self-serve purchased
  *  - approved tiers: ₹299/1 account, ₹500/3, ₹799/5, Enterprise custom
@@ -33,7 +36,7 @@ import {
   type CurrencyCode,
 } from '@/lib/billing/catalogue';
 
-const CURRENCIES: CurrencyCode[] = ['INR', 'USD'];
+const CURRENCIES: CurrencyCode[] = ['INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'AED', 'SGD'];
 
 describe('billing catalogue (owner-approved 2026-11-08)', () => {
   it('carries the approved status flag on the catalogue, plans and trial options', () => {
@@ -64,7 +67,7 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
     }
   });
 
-  it('presents both currencies for every self-serve paid plan, with positive prices', () => {
+  it('presents all eight currencies for every self-serve paid plan, with positive prices', () => {
     for (const plan of PLANS.filter(isSelfServePaidPlan)) {
       for (const currency of CURRENCIES) {
         expect(plan.prices[currency].monthlyMinor).toBeGreaterThan(0);
@@ -74,7 +77,7 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
     }
   });
 
-  it('prices the free plan at exactly 0 in both currencies', () => {
+  it('prices the free plan at exactly 0 in all eight currencies', () => {
     const free = getPlan('free');
     for (const currency of CURRENCIES) {
       expect(free.prices[currency].monthlyMinor).toBe(0);
@@ -98,6 +101,36 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
     expect(pro.prices.INR.monthlyMinor).toBe(79900); // ₹799
     expect(pro.prices.USD.monthlyMinor).toBe(1500); // $15
     expect(pro.limits.instagramAccounts).toBe(5);
+  });
+
+  // Per-country display prices (owner, 2026-11-29 — "USD se convert
+  // karke dikhao"): the six non-INR/USD figures are the USD figures
+  // converted at the fixed rates in USD_CONVERSION_RATES and rounded
+  // to the nearest whole unit. INR/USD above stay untouched.
+  it('converts the USD figures to the six display-only currencies at the fixed rates', () => {
+    const starter = getPlan('starter');
+    expect(starter.prices.EUR.monthlyMinor).toBe(500); // €5
+    expect(starter.prices.GBP.monthlyMinor).toBe(400); // £4
+    expect(starter.prices.AUD.monthlyMinor).toBe(800); // A$8
+    expect(starter.prices.CAD.monthlyMinor).toBe(700); // C$7
+    expect(starter.prices.AED.monthlyMinor).toBe(1800); // AED 18
+    expect(starter.prices.SGD.monthlyMinor).toBe(700); // S$7
+
+    const growth = getPlan('creator-pro');
+    expect(growth.prices.EUR.monthlyMinor).toBe(800); // €8
+    expect(growth.prices.GBP.monthlyMinor).toBe(700); // £7
+    expect(growth.prices.AUD.monthlyMinor).toBe(1400); // A$14
+    expect(growth.prices.CAD.monthlyMinor).toBe(1200); // C$12
+    expect(growth.prices.AED.monthlyMinor).toBe(3300); // AED 33
+    expect(growth.prices.SGD.monthlyMinor).toBe(1200); // S$12
+
+    const pro = getPlan('agency');
+    expect(pro.prices.EUR.monthlyMinor).toBe(1400); // €14
+    expect(pro.prices.GBP.monthlyMinor).toBe(1200); // £12
+    expect(pro.prices.AUD.monthlyMinor).toBe(2300); // A$23
+    expect(pro.prices.CAD.monthlyMinor).toBe(2100); // C$21
+    expect(pro.prices.AED.monthlyMinor).toBe(5500); // AED 55
+    expect(pro.prices.SGD.monthlyMinor).toBe(2000); // S$20
   });
 
   it('keeps Enterprise custom-priced: no figure anywhere, never self-serve', () => {

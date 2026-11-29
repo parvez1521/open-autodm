@@ -3,10 +3,14 @@
  *  1. Refreshes the Supabase session cookie (required by @supabase/ssr).
  *  2. Protects app routes; redirects unauthenticated users to the login page.
  *  3. Stamps the geo display-currency cookie (owner instruction,
- *     2026-11-08 ~19:38 IST): the Vercel edge country header decides
- *     whether pricing surfaces render INR or USD — never both. Set
- *     once, only when absent, on the final pass-through response so
- *     the Supabase cookie rebuild above cannot drop it.
+ *     2026-11-08 ~19:38 IST, extended 2026-11-29 to per-country
+ *     display): the Vercel edge country header decides which ONE
+ *     currency pricing surfaces render (IN → INR, Eurozone → EUR,
+ *     GB → GBP, … — never two at once). DISPLAY ONLY — the cookie
+ *     is never a charge currency; checkout bills INR (India) or USD
+ *     (everywhere else) regardless of what it holds. Set once, only
+ *     when absent, on the final pass-through response so the
+ *     Supabase cookie rebuild above cannot drop it.
  *  4. Stamps the verified user's email onto the request headers
  *     forwarded to the page (2026-11-23, slow-load fix — see
  *     src/lib/verifiedUserEmailHeader.ts): the (main) layout used to
@@ -142,8 +146,12 @@ export async function middleware(request: NextRequest) {
 
   // Geo display currency (see header note 3): read the edge country
   // header — x-vercel-ip-country on Vercel, cf-ipcountry on
-  // Cloudflare — and persist the resolved currency as a cookie the
-  // client pricing surfaces read (lib/billing/useDisplayCurrency).
+  // Cloudflare — and persist the resolved DISPLAY currency as a
+  // cookie the client pricing surfaces read
+  // (lib/billing/useDisplayCurrency). Per-country since 2026-11-29
+  // (IN → INR, Eurozone → EUR, GB → GBP, … — see lib/billing/geo).
+  // This cookie is DISPLAY ONLY: checkout never reads it as a
+  // charge currency (lib/billing/geo serverCurrencyForRequest).
   // No header (local dev, tests) → no cookie; the client falls back
   // to timezone, then INR.
   if (!request.cookies.has(GEO_CURRENCY_COOKIE)) {

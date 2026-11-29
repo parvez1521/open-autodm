@@ -9,6 +9,7 @@ import {
   type AdminAuthUser,
 } from "@/lib/admin/panel";
 import { formatPriceMinor } from "@/lib/billing/geo";
+import type { CurrencyCode } from "@/lib/billing/catalogue";
 
 // Per-request rendering, always: the gate reads the caller's live
 // session and the panel shows live billing state. Prerendering this
@@ -67,7 +68,7 @@ function dateOnly(iso: string | null): string {
   return iso ? iso.slice(0, 10) : "—";
 }
 
-function amountLabel(amountMinor: number, currency: "INR" | "USD", billingPeriod: string | null): string {
+function amountLabel(amountMinor: number, currency: CurrencyCode, billingPeriod: string | null): string {
   const base = formatPriceMinor(amountMinor, currency);
   if (billingPeriod === "annual") return `${base} / yr`;
   if (billingPeriod === "monthly") return `${base} / mo`;

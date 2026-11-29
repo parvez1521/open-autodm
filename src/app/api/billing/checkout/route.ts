@@ -7,12 +7,14 @@
  * order. Razorpay is the fallback and stays fully wired: it is used
  * only when Cashfree is not configured and Razorpay keys are (see
  * lib/billing/activeProvider.ts). Customers are both Indian (UPI,
- * INR) and international (cards, USD) — the checkout currency follows
- * the caller's currency field, which the BillingPanel resolves from
- * the geo display currency (India → INR, else USD) — and since
- * 2026-11-09 the route VERIFIES that field against its own
- * server-side geo resolution (400 CURRENCY_MISMATCH; audit Bug 5)
- * and refuses annual periods outright (monthly only; audit Bug 6).
+ * INR) and international (cards, USD) — the checkout currency is
+ * the CHARGE currency (India → INR, else USD), which the BillingPanel
+ * sends via chargeCurrencyForDisplay: a German visitor SEES €8 but
+ * CHECKS OUT in $9, because the providers cannot bill EUR/GBP/…
+ * (display vs charge — see lib/billing/geo.ts). Since 2026-11-09
+ * the route VERIFIES that field against its own server-side geo
+ * resolution (400 CURRENCY_MISMATCH; audit Bug 5) and refuses
+ * annual periods outright (monthly only; audit Bug 6).
  *
  * SCAFFOLDING — deliberately inert until the owner enables it:
  *  - BILLING_ENABLED off (default)            → 503 BILLING_DISABLED

@@ -43,10 +43,13 @@
  * the panel shows its loading state — never the previous
  * workspace's plan as if it were current.
  *
- * Display rules (owner instruction, 2026-11-08 ~19:38 IST): prices
- * render MONTHLY only — the monthly/annual toggle is gone — in the
- * visitor's ONE geo currency (lib/billing/geo: India → INR, else
- * USD), which is also the currency checkout is opened in. Free
+ * Display rules (owner instruction, 2026-11-08 ~19:38 IST, extended
+ * 2026-11-29 to per-country display): prices render MONTHLY only —
+ * the monthly/annual toggle is gone — in the visitor's ONE geo
+ * currency (lib/billing/geo: India → INR, Eurozone → EUR, UK →
+ * GBP, …). DISPLAY ONLY: checkout is opened in the CHARGE
+ * currency (INR for India, USD everywhere else — see
+ * chargeCurrencyForDisplay), never in the display currency. Free
  * shows Creator Studio (limited); paid plans show it in full. The
  * one exception is the owner's forever-free account (owner decision
  * 2026-11-15): it shows every limit as Unlimited and Creator Studio
@@ -62,7 +65,7 @@ import {
   isSelfServePaidPlan,
   type Plan,
 } from "@/lib/billing/catalogue";
-import { formatPriceMinor } from "@/lib/billing/geo";
+import { chargeCurrencyForDisplay, formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import { WORKSPACE_SELECTION_STORAGE_KEY } from "@/components/workspace/WorkspaceProvider";
 import { ForbiddenState } from "@/components/ui/ForbiddenState";
@@ -349,7 +352,12 @@ export default function BillingPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planId: plan.id,
-          currency,
+          // CHARGE currency, not the display currency: the panel
+          // shows a German visitor €8 but checkout bills $9 (the
+          // providers cannot bill EUR/GBP/… — see lib/billing/geo).
+          // The server re-verifies this against its own geo
+          // resolution (400 CURRENCY_MISMATCH on a mismatch).
+          currency: chargeCurrencyForDisplay(currency),
           period: "monthly",
           workspaceId: workspaceId ?? undefined,
           ...(cashfreeFlow ? { customerPhone } : {}),

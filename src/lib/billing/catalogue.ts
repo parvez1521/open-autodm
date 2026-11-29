@@ -19,11 +19,19 @@
  * upfront; at expiry the workspace drops back to Free unless its
  * owner checks out — nobody is ever silently charged.
  *
- * Display rules (owner instruction, 2026-11-08 ~19:38 IST): pricing
- * surfaces render MONTHLY figures only, in ONE currency chosen by
- * the visitor's country (lib/billing/geo.ts). The annual fields
- * stay in the data (checkout/trial APIs still accept the period)
- * but no surface renders an annual price or a period toggle.
+ * Display rules (owner instruction, 2026-11-08 ~19:38 IST, extended
+ * 2026-11-29 to per-country display): pricing surfaces render
+ * MONTHLY figures only, in ONE currency chosen by the visitor's
+ * country (lib/billing/geo.ts) — India → INR, US → USD, Eurozone →
+ * EUR, UK → GBP, Australia → AUD, Canada → CAD, UAE → AED,
+ * Singapore → SGD, everywhere else → USD. The six non-INR/USD
+ * figures are converted from the USD figures at the fixed rates in
+ * USD_CONVERSION_RATES below and are DISPLAY ONLY: checkout still
+ * bills INR (India) or USD (everywhere else) — see
+ * ChargeCurrencyCode and lib/billing/geo.ts serverCurrencyForRequest.
+ * The annual fields stay in the data (checkout/trial APIs still
+ * accept the period) but no surface renders an annual price or a
+ * period toggle.
  *
  * Price approval is NOT billing go-live: BILLING_ENABLED /
  * PAYMENTS_LIVE_MODE still default OFF and no payment-provider keys
@@ -39,9 +47,25 @@
 export const CATALOGUE_STATUS = 'approved' as const;
 export type CatalogueStatus = typeof CATALOGUE_STATUS;
 
-export type CurrencyCode = 'INR' | 'USD';
+export type CurrencyCode =
+  | 'INR'
+  | 'USD'
+  | 'EUR'
+  | 'GBP'
+  | 'AUD'
+  | 'CAD'
+  | 'AED'
+  | 'SGD';
 export type BillingPeriod = 'monthly' | 'annual';
 export type PlanId = 'free' | 'starter' | 'creator-pro' | 'agency' | 'enterprise';
+
+/**
+ * Charge currencies — the ONLY currencies checkout ever bills in.
+ * Display may show EUR/GBP/etc. (see geo.ts), but a charge is
+ * always INR (India) or USD (everywhere else): the payment
+ * providers cannot bill in the display-only currencies.
+ */
+export type ChargeCurrencyCode = 'INR' | 'USD';
 
 /** Prices for one currency. All fields are integer minor units. */
 export interface PlanPrice {
@@ -119,7 +143,7 @@ export interface Plan {
    * checkout route refuses zero-amount plans).
    */
   customPricing?: boolean;
-  /** Both currencies are present for every plan, paid or free. */
+  /** All eight display currencies are present for every plan, paid or free. */
   prices: Record<CurrencyCode, PlanPrice>;
   limits: PlanLimits;
   /** Data-retention tier in days (Phase 13). */
@@ -136,6 +160,53 @@ const zeroPrice: PlanPrice = {
   annualTotalMinor: 0,
 };
 
+// ── Per-country display prices (owner decision, 2026-11-29) ───────────
+// Visitors see prices in their own country's currency. INR and USD
+// figures are owner-approved and stay EXACTLY as set on 2026-11-08;
+// the six display-only currencies below are converted from the USD
+// figures at these FIXED rates (per 1 USD) and rounded to the
+// nearest whole unit — this table is the single place to update
+// when rates move. These are DISPLAY figures only: checkout still
+// bills INR (India) or USD (everywhere else) — see ChargeCurrencyCode
+// above and lib/billing/geo.ts.
+export const USD_CONVERSION_RATES: Record<
+  Exclude<CurrencyCode, 'INR' | 'USD'>,
+  number
+> = {
+  EUR: 0.92,
+  GBP: 0.79,
+  AUD: 1.52,
+  CAD: 1.38,
+  AED: 3.67,
+  SGD: 1.34,
+} as const;
+
+/**
+ * Convert a USD price to a display-only currency at the fixed rate.
+ * Each figure rounds to the nearest whole unit (minor units stay
+ * integers); the annual total is the ROUNDED annual-monthly figure
+ * × 12 so the two stay consistent (see the catalogue test).
+ */
+export function convertedFromUsd(
+  usd: PlanPrice,
+  currency: Exclude<CurrencyCode, 'INR' | 'USD'>,
+): PlanPrice {
+  const rate = USD_CONVERSION_RATES[currency];
+  const monthlyMinor = Math.round((usd.monthlyMinor / 100) * rate) * 100;
+  const annualMonthlyMinor = Math.round((usd.annualMonthlyMinor / 100) * rate) * 100;
+  return {
+    monthlyMinor,
+    annualMonthlyMinor,
+    annualTotalMinor: annualMonthlyMinor * 12,
+  };
+}
+
+// Owner-approved USD figures (2026-11-08), named once so the
+// display conversions below cannot drift from them.
+const STARTER_USD: PlanPrice = { monthlyMinor: 500, annualMonthlyMinor: 400, annualTotalMinor: 4800 };
+const GROWTH_USD: PlanPrice = { monthlyMinor: 900, annualMonthlyMinor: 700, annualTotalMinor: 8400 };
+const PRO_USD: PlanPrice = { monthlyMinor: 1500, annualMonthlyMinor: 1200, annualTotalMinor: 14400 };
+
 export const PLANS: readonly Plan[] = [
   {
     id: 'free',
@@ -144,6 +215,12 @@ export const PLANS: readonly Plan[] = [
     prices: {
       INR: { ...zeroPrice },
       USD: { ...zeroPrice },
+      EUR: { ...zeroPrice },
+      GBP: { ...zeroPrice },
+      AUD: { ...zeroPrice },
+      CAD: { ...zeroPrice },
+      AED: { ...zeroPrice },
+      SGD: { ...zeroPrice },
     },
     limits: {
       workspaces: 1,
@@ -178,7 +255,16 @@ export const PLANS: readonly Plan[] = [
       // ₹299/mo monthly; ₹239/mo billed annually (₹2,868/yr) — owner-approved 2026-11-08
       INR: { monthlyMinor: 29900, annualMonthlyMinor: 23900, annualTotalMinor: 286800 },
       // $5/mo monthly; $4/mo billed annually ($48/yr) — USD figures set alongside (round 5)
-      USD: { monthlyMinor: 500, annualMonthlyMinor: 400, annualTotalMinor: 4800 },
+      USD: STARTER_USD,
+      // Display-only, converted from USD at the fixed rates above:
+      // €5/€4 (€48/yr) · £4/£3 (£36/yr) · A$8/A$6 (A$72/yr) ·
+      // C$7/C$6 (C$72/yr) · AED 18/15 (AED 180/yr) · S$7/S$5 (S$60/yr)
+      EUR: convertedFromUsd(STARTER_USD, 'EUR'),
+      GBP: convertedFromUsd(STARTER_USD, 'GBP'),
+      AUD: convertedFromUsd(STARTER_USD, 'AUD'),
+      CAD: convertedFromUsd(STARTER_USD, 'CAD'),
+      AED: convertedFromUsd(STARTER_USD, 'AED'),
+      SGD: convertedFromUsd(STARTER_USD, 'SGD'),
     },
     limits: {
       workspaces: 1,
@@ -207,7 +293,16 @@ export const PLANS: readonly Plan[] = [
       // ₹500/mo monthly; ₹400/mo billed annually (₹4,800/yr) — owner-approved 2026-11-08
       INR: { monthlyMinor: 50000, annualMonthlyMinor: 40000, annualTotalMinor: 480000 },
       // $9/mo monthly; $7/mo billed annually ($84/yr)
-      USD: { monthlyMinor: 900, annualMonthlyMinor: 700, annualTotalMinor: 8400 },
+      USD: GROWTH_USD,
+      // Display-only, converted from USD at the fixed rates above:
+      // €8/€6 (€72/yr) · £7/£6 (£72/yr) · A$14/A$11 (A$132/yr) ·
+      // C$12/C$10 (C$120/yr) · AED 33/26 (AED 312/yr) · S$12/S$9 (S$108/yr)
+      EUR: convertedFromUsd(GROWTH_USD, 'EUR'),
+      GBP: convertedFromUsd(GROWTH_USD, 'GBP'),
+      AUD: convertedFromUsd(GROWTH_USD, 'AUD'),
+      CAD: convertedFromUsd(GROWTH_USD, 'CAD'),
+      AED: convertedFromUsd(GROWTH_USD, 'AED'),
+      SGD: convertedFromUsd(GROWTH_USD, 'SGD'),
     },
     limits: {
       workspaces: 3,
@@ -236,7 +331,16 @@ export const PLANS: readonly Plan[] = [
       // ₹799/mo monthly; ₹639/mo billed annually (₹7,668/yr) — owner-approved 2026-11-08
       INR: { monthlyMinor: 79900, annualMonthlyMinor: 63900, annualTotalMinor: 766800 },
       // $15/mo monthly; $12/mo billed annually ($144/yr)
-      USD: { monthlyMinor: 1500, annualMonthlyMinor: 1200, annualTotalMinor: 14400 },
+      USD: PRO_USD,
+      // Display-only, converted from USD at the fixed rates above:
+      // €14/€11 (€132/yr) · £12/£9 (£108/yr) · A$23/A$18 (A$216/yr) ·
+      // C$21/C$17 (C$204/yr) · AED 55/44 (AED 528/yr) · S$20/S$16 (S$192/yr)
+      EUR: convertedFromUsd(PRO_USD, 'EUR'),
+      GBP: convertedFromUsd(PRO_USD, 'GBP'),
+      AUD: convertedFromUsd(PRO_USD, 'AUD'),
+      CAD: convertedFromUsd(PRO_USD, 'CAD'),
+      AED: convertedFromUsd(PRO_USD, 'AED'),
+      SGD: convertedFromUsd(PRO_USD, 'SGD'),
     },
     limits: {
       workspaces: 5,
@@ -269,6 +373,12 @@ export const PLANS: readonly Plan[] = [
     prices: {
       INR: { ...zeroPrice },
       USD: { ...zeroPrice },
+      EUR: { ...zeroPrice },
+      GBP: { ...zeroPrice },
+      AUD: { ...zeroPrice },
+      CAD: { ...zeroPrice },
+      AED: { ...zeroPrice },
+      SGD: { ...zeroPrice },
     },
     limits: {
       workspaces: 25,

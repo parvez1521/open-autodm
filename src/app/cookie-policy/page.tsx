@@ -92,7 +92,7 @@ export default function CookiePolicyPage() {
             <h3 className="font-semibold text-foreground text-[15px] mb-1">B. Display currency cookie</h3>
             <p className="text-muted-foreground text-[13.5px]">
               Name: <code className="text-xs bg-muted px-1 py-0.5 rounded font-mono">geo-currency</code>.
-              Remembers whether prices are shown in INR or USD, decided once from your country when you first visit.
+              Remembers which currency prices are shown in for your country (INR, USD, EUR, GBP, AUD, CAD, AED or SGD), decided once from your country when you first visit.
               It lasts 30 days and is set only when absent. It holds no personal data — just the currency code.
             </p>
           </div>
