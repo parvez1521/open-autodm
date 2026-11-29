@@ -161,13 +161,10 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
   const ticker = read("components/home/KeywordTicker.tsx");
   const css = read("app/globals.css");
 
-  it("the ticker is wired under the hero and carries the real loop moments", () => {
-    expect(page).toContain("KeywordTicker");
-    for (const kw of ["PRICE", "LINK", "DEMO"]) expect(ticker).toContain(kw);
-    expect(ticker).toContain("24-hour window");
-    expect(ticker).toContain("180 / hour");
-    expect(ticker).toContain("HMAC-SHA-256 verified");
-  });
+  // Owner order 2026-11-29: the KeywordTicker strip was removed from
+  // the homepage, so the "ticker is wired under the hero" pin is gone
+  // with it. The component file + CSS stay (unused) — the motion
+  // pin below still guards them.
 
   it("the ticker motion is pure CSS, seamless (two copies), and reduced-motion safe", () => {
     expect(css).toContain("@keyframes ticker-scroll");
@@ -208,15 +205,8 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
     expect(page).not.toContain("checkout is being switched on");
   });
 
-  it("the before/after chapter is present and labelled illustrative", () => {
-    // 2026-11-09 (Open Caption style adopt): "twice" is wrapped in
-    // <em> for the serif accent — markup only, the words are
-    // unchanged, so the pin follows the markup.
-    expect(page).toContain("The same launch evening, <em>twice</em>");
-    expect(page).toContain("One illustrative evening");
-    expect(page).toContain("Links actually delivered");
-    expect(page).toContain("On autopilot");
-  });
+  // Owner order 2026-11-29: the before/after chapter was removed
+  // from the homepage, so its pins are gone with it.
 
   it("the pricing page renders the comparison table from the catalogue (toggle removed 2026-11-08 ~19:38 IST)", () => {
     // Single-file on purpose (see the component header): the
@@ -386,14 +376,8 @@ describe("design pass round 5 — motion kit, hero choreography, pipeline packet
     expect(demo).toContain("24-hour window");
   });
 
-  it("the before/after panels slide in from opposite sides", () => {
-    // Offsets reduced 2026-11-09 (motion fail-visible fix, item P):
-    // the panels still arrive from opposite sides, but from ±14px
-    // and near-visible opacity instead of ±36px from opacity 0, so
-    // the section is readable even before the entrance completes.
-    expect(page).toContain("x: -14");
-    expect(page).toContain("x: 14");
-  });
+  // Owner order 2026-11-29: the before/after section was removed
+  // from the homepage, so its slide-in pin is gone with it.
 });
 
 describe("design pass round 5 — approved pricing on the landing band", () => {

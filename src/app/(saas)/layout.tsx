@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SaasNavAccount } from "@/components/saas/SaasNavAccount";
-import { LogoWordmark } from "@/components/ui/Logo";
+import { LogoMark, LogoWordmark } from "@/components/ui/Logo";
 import { PageTransition, ScrollProgress } from "@/components/motion/primitives";
 
 /**
@@ -29,7 +29,10 @@ export default function SaasPrototypeLayout({ children }: { children: React.Reac
       <ScrollProgress />
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <LogoWordmark className="text-sm" />
+          <Link href="/" className="flex items-center gap-2.5">
+            <LogoMark className="h-7 w-7" />
+            <LogoWordmark className="text-sm" />
+          </Link>
           <nav className="flex gap-4 text-[13px] text-muted-foreground">
             {/* SEO pass (2026-11-10, plan P4): every SaaS-shell page
                 (pricing included) links into the /auto-dm keyword

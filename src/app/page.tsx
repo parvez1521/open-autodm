@@ -35,7 +35,6 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { FaqSection, FAQS } from "@/components/home/FaqSection";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/seo/schema";
-import { KeywordTicker } from "@/components/home/KeywordTicker";
 import { Reveal, RevealRule, Parallax } from "@/components/home/Reveal";
 import { HERO_CREATOR_IMG, STUDIO_DESK_IMG } from "@/lib/landing-images";
 import { ScrollProgress } from "@/components/motion/primitives";
@@ -239,8 +238,9 @@ function HeroLoopChip() {
 /** Hosted-plan prices for the landing band come from the billing
  *  catalogue — the single source for these figures (owner-approved
  *  2026-11-08) — formatted by lib/billing/geo in the visitor's ONE
- *  geo currency (owner instruction, 2026-11-08 ~19:38 IST: India →
- *  INR, everywhere else → USD; never both together). */
+ *  geo currency (owner instruction, 2026-11-08 ~19:38 IST, extended
+ *  2026-11-29 to per-country display: India → INR, Eurozone → EUR,
+ *  UK → GBP, …; never two currencies together). */
 
 /** The contact address the legal pages already publish — the
  *  Enterprise tier's Contact Us target. */
@@ -363,9 +363,6 @@ export default function LandingPage() {
                                 Explore the platform
                             </motion.a>
                         </div>
-                        <p data-hero="points" className="mt-6 text-[13px] text-muted-foreground">
-                            Hosted for you · No per-seat pricing
-                        </p>
                         <div data-hero="points">
                             <HeroLoopChip />
                         </div>
@@ -383,10 +380,6 @@ export default function LandingPage() {
                                 className="aspect-[4/5] w-full rounded-xl border border-border object-cover"
                                 loading="lazy"
                             />
-                            <figcaption className="mt-3 flex items-baseline justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                                <span>Fig. 01 — The creator</span>
-                                <span>Filmed on a phone</span>
-                            </figcaption>
                         </figure>
                     </div>
 
@@ -427,84 +420,6 @@ export default function LandingPage() {
                                 </span>
                             </li>
                         </ol>
-                    </div>
-                </section>
-
-                {/* Round 4 (2026-11-08): continuous, product-truthful
-                    motion — the loop, running as a ticker under the hero. */}
-                <KeywordTicker />
-
-                {/* Round 4 (2026-11-08, competitor memo pattern #3 — the
-                    before/after chapter ManyChat uses): the same launch
-                    evening run by hand versus on autopilot. Two flat
-                    panels on a hairline seam — no cards, no glow. The
-                    figures are ONE illustrative evening, labelled as
-                    such in the copy; the mechanics (instant match,
-                    180/hour cap) are the shipped ones. */}
-                <section className="border-t border-border">
-                    <div className="mx-auto max-w-6xl px-5 py-16 sm:py-24 lg:px-8">
-                        <Reveal className="max-w-2xl">
-                            <p className="micro-label">Before / after</p>
-                            <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
-                                The same launch evening, <em>twice</em>
-                            </h2>
-                            <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-                                A reel takes off at 7 pm and the comments fill with one
-                                word: link. On the left, the evening when every reply is
-                                typed by hand. On the right, the same evening with the
-                                keyword live. One illustrative evening — the mechanics
-                                are the shipped ones.
-                            </p>
-                            <RevealRule className="mt-6 max-w-24" />
-                        </Reveal>
-                        <div className="mt-12 grid gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-2">
-                            <motion.div
-                                className="bg-card p-6 sm:p-8"
-                                initial={{ opacity: 0.3, x: -14 }}
-                                whileInView={{ opacity: 1, x: 0 }}
-                                viewport={{ once: true, margin: "0px" }}
-                                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                            >
-                                <p className="micro-label">By hand</p>
-                                <dl className="mt-6 divide-y divide-border text-sm">
-                                    {[
-                                        ["“link?” comments by midnight", "47"],
-                                        ["Replies typed out, one by one", "47"],
-                                        ["First reply sent", "3 h 40 min after the comment"],
-                                        ["Links actually delivered", "19 of 47"],
-                                        ["Evening spent inside the inbox", "All of it"],
-                                    ].map(([k, v]) => (
-                                        <div key={k} className="flex items-baseline justify-between gap-6 py-3">
-                                            <dt className="text-muted-foreground">{k}</dt>
-                                            <dd className="text-right font-medium">{v}</dd>
-                                        </div>
-                                    ))}
-                                </dl>
-                            </motion.div>
-                            <motion.div
-                                className="bg-card p-6 sm:p-8"
-                                initial={{ opacity: 0.3, x: 14 }}
-                                whileInView={{ opacity: 1, x: 0 }}
-                                viewport={{ once: true, margin: "0px" }}
-                                transition={{ duration: 0.5, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-                            >
-                                <p className="micro-label text-primary">On autopilot</p>
-                                <dl className="mt-6 divide-y divide-border text-sm">
-                                    {[
-                                        ["“link?” comments by midnight", "47"],
-                                        ["Replies typed out, one by one", "0"],
-                                        ["First reply sent", "Under a minute"],
-                                        ["Links actually delivered", "47 of 47"],
-                                        ["Evening spent inside the inbox", "None — the 180 / hour cap held"],
-                                    ].map(([k, v]) => (
-                                        <div key={k} className="flex items-baseline justify-between gap-6 py-3">
-                                            <dt className="text-muted-foreground">{k}</dt>
-                                            <dd className="text-right font-medium">{v}</dd>
-                                        </div>
-                                    ))}
-                                </dl>
-                            </motion.div>
-                        </div>
                     </div>
                 </section>
 
