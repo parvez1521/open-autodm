@@ -10,7 +10,7 @@
  */
 
 import { createServiceClient } from '@/lib/supabase/service';
-import { decrypt, encrypt } from '@/lib/crypto';
+import { decryptAppSecret, encryptAppSecret } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 
 export interface MetaSettings {
@@ -70,9 +70,9 @@ function rowToSettings(data: SettingsRow): MetaSettings | null {
   let secret: string;
   let fbSecret: string | null = null;
   try {
-    secret = decrypt(data.meta_app_secret_encrypted, env.TOKEN_ENCRYPTION_KEY);
+    secret = decryptAppSecret(data.meta_app_secret_encrypted, env.TOKEN_ENCRYPTION_KEY);
     if (data.meta_fb_app_secret_encrypted) {
-      fbSecret = decrypt(data.meta_fb_app_secret_encrypted, env.TOKEN_ENCRYPTION_KEY);
+      fbSecret = decryptAppSecret(data.meta_fb_app_secret_encrypted, env.TOKEN_ENCRYPTION_KEY);
     }
   } catch {
     // TOKEN_ENCRYPTION_KEY changed after setup - treat as not configured
@@ -168,7 +168,7 @@ export async function saveMetaSettings(input: {
   const igAppId = input.metaInstagramAppId?.trim();
   const encryptedSecret =
     input.metaAppSecretEncrypted ??
-    (input.metaAppSecret ? encrypt(input.metaAppSecret.trim(), env.TOKEN_ENCRYPTION_KEY) : undefined);
+    (input.metaAppSecret ? encryptAppSecret(input.metaAppSecret.trim(), env.TOKEN_ENCRYPTION_KEY) : undefined);
   if (!encryptedSecret) {
     throw new Error('Meta App Secret is required - no existing secret to preserve.');
   }
@@ -185,7 +185,7 @@ export async function saveMetaSettings(input: {
         // can never blank it.
         ...(igAppId ? { meta_instagram_app_id: igAppId } : {}),
         meta_app_secret_encrypted: encryptedSecret,
-        meta_fb_app_secret_encrypted: fbSecret ? encrypt(fbSecret, env.TOKEN_ENCRYPTION_KEY) : null,
+        meta_fb_app_secret_encrypted: fbSecret ? encryptAppSecret(fbSecret, env.TOKEN_ENCRYPTION_KEY) : null,
         webhook_verify_token: input.webhookVerifyToken,
         setup_completed: true,
       },

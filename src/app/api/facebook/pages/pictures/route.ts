@@ -19,7 +19,7 @@
 
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { FB_GRAPH_BASE } from '@/lib/facebook/api';
@@ -47,7 +47,7 @@ export async function GET(request: Request): Promise<Response> {
       const page = lookup.page;
       let accessToken: string;
       try {
-        accessToken = decrypt(page.access_token_encrypted, getEnv().TOKEN_ENCRYPTION_KEY);
+        accessToken = decryptAccountToken(page.access_token_encrypted, getEnv().TOKEN_ENCRYPTION_KEY);
       } catch {
         logger.error({ pageId: id }, 'Failed to decrypt token - Page needs reconnection');
         return [id, null] as const;

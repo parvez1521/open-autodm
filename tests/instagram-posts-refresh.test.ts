@@ -49,6 +49,7 @@ vi.mock('@/lib/supabase/service', () => ({
 
 vi.mock('@/lib/crypto', () => ({
   decrypt: () => 'meta-access-token',
+  decryptAccountToken: () => 'meta-access-token',
 }));
 
 vi.mock('@/lib/env', () => ({

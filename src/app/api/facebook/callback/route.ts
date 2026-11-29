@@ -36,7 +36,7 @@ import {
   listManagedFacebookPages,
 } from '@/lib/facebook/oauth';
 import { subscribePageToWebhookFields } from '@/lib/facebook/api';
-import { encrypt } from '@/lib/crypto';
+import { encryptAccountToken } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { debugLog } from '@/lib/debugLog';
@@ -244,7 +244,7 @@ async function connectOnePage(
     }
   }
 
-  const encryptedToken = encrypt(page.access_token, envTokenKey);
+  const encryptedToken = encryptAccountToken(page.access_token, envTokenKey);
   const pictureUrl = page.picture?.data?.url ?? null;
   const pageRow = {
     user_id: userId,

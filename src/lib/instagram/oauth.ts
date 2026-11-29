@@ -16,7 +16,7 @@
 
 import { SignJWT, jwtVerify } from 'jose';
 import { getEnv } from '@/lib/env';
-import { randomToken } from '@/lib/crypto';
+import { randomToken, oauthStateHmacKey } from '@/lib/crypto';
 import type { IgShortLivedTokenResponse, IgLongLivedTokenResponse, IgUserProfile } from '@/lib/types';
 
 const IG_OAUTH_URL = 'https://www.instagram.com/oauth/authorize';
@@ -34,9 +34,12 @@ export const REQUIRED_SCOPES = [
 // ── CSRF state JWT ──────────────────────────────────────────────────────────
 
 function stateSecret(): Uint8Array {
-  // HMAC key derived from the deployment's encryption key - one less env var
-  // for self-hosters, and the state JWT is short-lived (10 minutes) anyway.
-  return new TextEncoder().encode(`state:${getEnv().TOKEN_ENCRYPTION_KEY}`);
+  // H-6 (2026-11-29): HMAC key derived from the purpose-separated
+  // 'oauth-state' subkey — no longer the raw master key (or a `state:`
+  // prefix of it). One less env var for self-hosters, and the state JWT
+  // is short-lived (10 minutes) anyway. State JWTs minted before this
+  // change stop verifying (10-minute lifetime) — expected.
+  return oauthStateHmacKey(getEnv().TOKEN_ENCRYPTION_KEY);
 }
 
 export async function signOAuthState(userId: string, workspaceId?: string): Promise<string> {

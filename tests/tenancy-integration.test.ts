@@ -23,7 +23,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { FakeSupabase, type FakeRow } from './helpers/fakeSupabase';
-import { encrypt, decrypt, hmacSha256Hex } from '@/lib/crypto';
+import { encrypt, decryptAccountToken, hmacSha256Hex } from '@/lib/crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AutoDmJobPayload, MetaWebhookBody } from '@/lib/types';
 import {
@@ -700,7 +700,7 @@ describe('GET /api/instagram/callback workspace binding', () => {
     expect(account['workspace_id']).toBe(WS1);
     // Token rotated by the real exchange (harness long-lived token). The
     // stored value is encrypted under the mocked env key.
-    expect(decrypt(account['access_token_encrypted'] as string, TOKEN_KEY)).toBe(
+    expect(decryptAccountToken(account['access_token_encrypted'] as string, TOKEN_KEY)).toBe(
       'synthetic-long-lived-token'
     );
   });

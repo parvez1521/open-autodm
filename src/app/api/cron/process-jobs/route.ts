@@ -25,7 +25,7 @@ import { evaluateOpenIncidents } from '@/lib/trafficGuard/tracker';
 import { sweepDueFollowUps } from '@/lib/automation/followUps';
 import { createServiceClient } from '@/lib/supabase/service';
 import { refreshLongLivedToken } from '@/lib/instagram/oauth';
-import { decrypt, encrypt, safeCompare } from '@/lib/crypto';
+import { decryptAccountToken, encryptAccountToken, safeCompare } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { debugLog } from '@/lib/debugLog';
@@ -78,7 +78,7 @@ async function refreshExpiringTokens(): Promise<number> {
     if (account.token_expires_at && new Date(account.token_expires_at) < new Date()) continue;
 
     try {
-      const current = decrypt(account.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
+      const current = decryptAccountToken(account.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
       const result = await refreshLongLivedToken(current);
       if ('error' in result) {
         debugLog('cron', 'warn', 'token_refresh', 'error',
@@ -89,7 +89,7 @@ async function refreshExpiringTokens(): Promise<number> {
       await db
         .from('instagram_accounts')
         .update({
-          access_token_encrypted: encrypt(result.access_token, env.TOKEN_ENCRYPTION_KEY),
+          access_token_encrypted: encryptAccountToken(result.access_token, env.TOKEN_ENCRYPTION_KEY),
           token_expires_at: new Date(Date.now() + result.expires_in * 1000).toISOString(),
         })
         .eq('id', account.id);

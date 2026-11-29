@@ -6,7 +6,7 @@
 
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { META_API_VERSION } from '@/lib/instagram/api';
@@ -99,7 +99,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 
   let accessToken: string;
   try {
-    accessToken = decrypt(igAccount.access_token_encrypted as string, getEnv().TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(igAccount.access_token_encrypted as string, getEnv().TOKEN_ENCRYPTION_KEY);
   } catch {
     logger.error({ accountId }, 'Failed to decrypt token - account needs reconnection');
     return Response.json({ error: 'Failed to access Instagram account - please reconnect' }, { status: 500 });
@@ -214,7 +214,7 @@ async function p18Posts(
 
   let accessToken: string;
   try {
-    accessToken = decrypt(igAccount['access_token_encrypted'] as string, getEnv().TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(igAccount['access_token_encrypted'] as string, getEnv().TOKEN_ENCRYPTION_KEY);
   } catch {
     logger.error({ accountId }, 'Failed to decrypt token - account needs reconnection (workspace mode)');
     return Response.json({ error: 'Failed to access Instagram account - please reconnect' }, { status: 500 });

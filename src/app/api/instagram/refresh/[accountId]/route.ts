@@ -7,7 +7,7 @@
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { refreshLongLivedToken } from '@/lib/instagram/oauth';
-import { decrypt, encrypt } from '@/lib/crypto';
+import { decryptAccountToken, encryptAccountToken } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { computeTokenStatus } from '@/lib/api/schemas';
 import { createLogger } from '@/lib/logger';
@@ -57,7 +57,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   const env = getEnv();
   let currentToken: string;
   try {
-    currentToken = decrypt(account.access_token_encrypted as string, env.TOKEN_ENCRYPTION_KEY);
+    currentToken = decryptAccountToken(account.access_token_encrypted as string, env.TOKEN_ENCRYPTION_KEY);
   } catch {
     return Response.json({ error: 'Failed to refresh token' }, { status: 500 });
   }
@@ -78,7 +78,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   const { error: updateError } = await db
     .from('instagram_accounts')
     .update({
-      access_token_encrypted: encrypt(result.access_token, env.TOKEN_ENCRYPTION_KEY),
+      access_token_encrypted: encryptAccountToken(result.access_token, env.TOKEN_ENCRYPTION_KEY),
       token_expires_at: newExpiresAt.toISOString(),
     })
     .eq('id', accountId)
@@ -153,7 +153,7 @@ async function p18Refresh(
   const env = getEnv();
   let currentToken: string;
   try {
-    currentToken = decrypt(account['access_token_encrypted'] as string, env.TOKEN_ENCRYPTION_KEY);
+    currentToken = decryptAccountToken(account['access_token_encrypted'] as string, env.TOKEN_ENCRYPTION_KEY);
   } catch {
     return Response.json({ error: 'Failed to refresh token' }, { status: 500 });
   }
@@ -173,7 +173,7 @@ async function p18Refresh(
   const newExpiresAt = new Date(Date.now() + result.expires_in * 1000);
   try {
     const updated = await repo.instagramAccounts.updateById(accountId, {
-      access_token_encrypted: encrypt(result.access_token, env.TOKEN_ENCRYPTION_KEY),
+      access_token_encrypted: encryptAccountToken(result.access_token, env.TOKEN_ENCRYPTION_KEY),
       token_expires_at: newExpiresAt.toISOString(),
     });
     if (!updated) {

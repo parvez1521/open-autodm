@@ -353,15 +353,15 @@ const CLASSIFIED: Record<string, Classified> = {
   // nothing about any account is ever read or exposed.
   'app/r/[code]/route.ts': {
     kind: 'code-as-credential',
-    tokens: ['recordLinkClick', 'NextResponse.redirect'],
+    tokens: ['recordLinkClick', 'interstitialHtml'],
     exceptionReason:
-      'Link-click redirect (2026-11-17): the unguessable 7-char base62 code is the only credential; the route records the click and redirects to the stored destination, or 404s for an unknown code. No account data is read or exposed.',
+      'Link-click redirect (2026-11-17; H-7 interstitial 2026-11-29): the unguessable 7-char base62 code is the only credential; the route records the click and renders an interstitial warning page (full destination + domain + explicit Continue) instead of a bare redirect, or 404s for an unknown code or a non-https destination. No account data is read or exposed.',
   },
   'app/api/setup/route.ts': {
     kind: 'platform-singleton',
     tokens: ['getAuthenticatedUser', 'isInstanceOwner(user)'],
     exceptionReason:
-      'Setup wizard for the deployment singleton (app_settings id=1): any authenticated user may complete FIRST setup; once completed, POST is owner-only and fail-closed when no owner is configured; the webhook verify token is redacted for non-owners.',
+      'Setup wizard for the deployment singleton (app_settings id=1): GET and POST are owner-only at ALL times, including first run (H-1, 2026-11-29), and fail closed when no owner is configured; the webhook verify token is redacted for non-owners.',
   },
   // Launch preparation (2026-11-07): the public waitlist is
   // platform-level by design — the addresses are not tenant data and

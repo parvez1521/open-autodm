@@ -7,7 +7,7 @@
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { subscribePageToWebhookFields, FB_WEBHOOK_SUBSCRIBED_FIELDS } from '@/lib/facebook/api';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { getFacebookPageForRequest } from '@/lib/facebook/routeHelpers';
 
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
 
   let accessToken: string;
   try {
-    accessToken = decrypt(page.access_token_encrypted, getEnv().TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(page.access_token_encrypted, getEnv().TOKEN_ENCRYPTION_KEY);
   } catch {
     return Response.json({ error: 'Failed to decrypt token' }, { status: 500 });
   }

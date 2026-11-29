@@ -8,12 +8,13 @@
  *        first save and PRESERVES it on later saves so Meta's existing
  *        webhook subscription keeps validating.
  *
- * OWNER GUARD (security audit finding #12): while setup is incomplete, any
- * authenticated user may complete it (first run). Once setup_completed is
- * true, only the instance owner (OWNER_USER_ID / OWNER_EMAIL - see
- * src/lib/owner.ts) may POST changes, and the live webhook verify token is
- * only returned to the owner. When no owner is configured the guard fails
- * closed: a completed setup cannot be modified through this API at all.
+ * OWNER GUARD (security audit 2026-11-29, H-1): BOTH GET and POST require
+ * the configured instance owner (OWNER_USER_ID / OWNER_EMAIL - see
+ * src/lib/owner.ts) at ALL times — including first run. The live webhook
+ * verify token is never returned to a non-owner. When no owner is
+ * configured the guard fails closed: NOBODY can run setup through this
+ * API. Fresh self-hosted installs must set OWNER_USER_ID or OWNER_EMAIL
+ * in the deployment environment before opening the Setup Wizard.
  */
 
 import { z } from 'zod';
@@ -94,17 +95,16 @@ export async function GET(request: Request): Promise<Response> {
     .maybeSingle();
 
   // The verify token is a live credential for the webhook subscription.
-  // Before setup completes it is part of the first-run wizard flow; after
-  // completion only the instance owner may see it. Everyone else gets the
-  // same response shape with the token redacted.
-  const setupCompleted = (row?.setup_completed as boolean | null) ?? false;
-  const maySeeToken = !setupCompleted || isInstanceOwner(user);
+  // H-1 (2026-11-29): only the instance owner may ever see it — the
+  // first-run exception (any authenticated user could read it before
+  // setup completed) was a setup-takeover vector. Everyone else gets
+  // the same response shape with the token redacted.
+  const maySeeToken = isInstanceOwner(user);
 
   // The Meta App ID identifies the platform's Meta app (security audit
   // Phase B, 2026-11-10 — finding #3): only the instance owner may see
   // it. Non-owner authenticated callers get the same response shape
-  // with the ID redacted (null); the owner response is unchanged. The
-  // first-run token behaviour above is deliberately NOT changed here.
+  // with the ID redacted (null); the owner response is unchanged.
   const maySeeMetaAppId = isInstanceOwner(user);
 
   return Response.json({
@@ -130,6 +130,22 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
+
+  // H-1 (2026-11-29): setup requires the configured instance owner at
+  // ALL times, including first run. Before this guard, any authenticated
+  // user could complete first-run setup (POST Meta App ID/secrets) and
+  // receive the webhook verify token. Fails closed when no owner is
+  // configured — isInstanceOwner() is then false for every caller.
+  if (!isInstanceOwner(user)) {
+    return Response.json(
+      {
+        error:
+          'Only the instance owner can run setup. ' +
+          'If you are the owner, set OWNER_USER_ID or OWNER_EMAIL in the deployment environment to your account.',
+      },
+      { status: 403 }
+    );
+  }
 
   let body: unknown;
   try {
@@ -158,20 +174,6 @@ export async function POST(request: Request): Promise<Response> {
       .eq('id', 1)
       .maybeSingle();
 
-    // Owner guard: re-running setup overwrites the instance's Meta App ID
-    // and secrets. Permitted during first run (setup not yet completed);
-    // afterwards owner-only. Fails closed when no owner is configured -
-    // isInstanceOwner() is then false for every caller.
-    if (existing?.setup_completed && !isInstanceOwner(user)) {
-      return Response.json(
-        {
-          error:
-            'Setup is already complete - only the instance owner can change the Meta app configuration. ' +
-            'If you are the owner, set OWNER_USER_ID or OWNER_EMAIL in the deployment environment to your account.',
-        },
-        { status: 403 }
-      );
-    }
 
     const verifyToken = (existing?.webhook_verify_token as string | null) ?? randomToken(16);
 
