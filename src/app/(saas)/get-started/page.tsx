@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 // Loaded on demand: the signup form ships only when signup is open,
-// and the page's default (invite-only) render — which the page tests
+// and the page's closed-signup render — which the page tests
 // exercise in a no-JSX-transform harness (tests/customer-journey) —
 // stays free of client-component imports.
 const SignupForm = dynamic(
@@ -35,13 +35,14 @@ const SignupForm = dynamic(
  * The route-name invariant (tests/signup-protection.test.ts) forbids
  * any route segment named for signup/registration.
  *
- * Behaviour is flag-gated by PUBLIC_SIGNUP_ENABLED:
- *  - OFF (the default): the page renders ONLY the disabled invite-only
- *    state below — no form, no auth call, exactly the Phase 10.4 S-02
- *    posture.
- *  - ON (owner's deliberate choice, e.g. a public-launch preview): the
- *    page renders the real SignupForm — the single component in this
- *    tree allowed to use the supabase.auth signUp method; see
+ * Behaviour is controlled by PUBLIC_SIGNUP_ENABLED (owner decision
+ * 2026-11-30: public signup is OPEN by default for the hosted
+ * service; setting PUBLIC_SIGNUP_ENABLED=false closes it):
+ *  - OFF: the page renders ONLY the disabled state below — no form,
+ *    no auth call.
+ *  - ON (the default): the page renders the real SignupForm — the
+ *    single component in this tree allowed to use the
+ *    supabase.auth signUp method; see
  *    src/components/auth/SignupForm.tsx and the scoped exemption in
  *    tests/signup-protection.test.ts. The instance access gate
  *    (src/lib/signupProtection.ts) still applies to every identity
@@ -57,12 +58,11 @@ export default function GetStartedPage() {
       <div className="mx-auto max-w-md space-y-4 rounded-xl border border-border bg-card p-6" data-testid="signup-disabled">
         <h1 className="font-heading text-xl font-semibold">Signup is not open yet</h1>
         <p className="text-sm text-muted-foreground">
-          open-autoDM is currently <strong>invite-only</strong>. Accounts are provisioned by the
-          an admin — there is no public registration. If you were invited, sign in with the
+          Signup is closed right now. If you were invited, sign in with the
           account that was created for you.
         </p>
         <p className="text-[12px] text-muted-foreground">
-          (Prototype note: public signup is gated by PUBLIC_SIGNUP_ENABLED, which is off by default.)
+          (Public signup is controlled by PUBLIC_SIGNUP_ENABLED, which is on by default for the hosted service.)
         </p>
       </div>
     );

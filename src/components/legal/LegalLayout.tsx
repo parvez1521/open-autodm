@@ -6,7 +6,7 @@ interface LegalLayoutProps {
   title: string;
   subtitle: string;
   lastUpdated: string;
-  activePath: '/privacy-policy' | '/terms' | '/data-deletion' | '/cookie-policy' | '/accessibility' | '/security';
+  activePath: '/privacy-policy' | '/terms' | '/data-deletion' | '/cookie-policy' | '/accessibility' | '/security' | '/refund';
   children: React.ReactNode;
 }
 
@@ -24,6 +24,7 @@ export function LegalLayout({
     { label: 'Cookie Policy', href: '/cookie-policy', icon: Cookie, active: activePath === '/cookie-policy' },
     { label: 'Accessibility', href: '/accessibility', icon: Eye, active: activePath === '/accessibility' },
     { label: 'Security', href: '/security', icon: ShieldCheck, active: activePath === '/security' },
+    { label: 'Refund & Cancellation', href: '/refund', icon: FileText, active: activePath === '/refund' },
   ];
 
   return (
@@ -117,6 +118,8 @@ export function LegalLayout({
             <Link href="/accessibility" className="hover:text-foreground transition-colors">Accessibility</Link>
             <span>·</span>
             <Link href="/security" className="hover:text-foreground transition-colors">Security</Link>
+            <span>·</span>
+            <Link href="/refund" className="hover:text-foreground transition-colors">Refund &amp; Cancellation</Link>
             <span>·</span>
             <a href="mailto:work.techhacksai@gmail.com" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
               <EnvelopeSimple className="w-3 h-3" />

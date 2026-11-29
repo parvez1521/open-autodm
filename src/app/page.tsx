@@ -43,7 +43,6 @@ import { PLANS, TRIAL_DAYS } from "@/lib/billing/catalogue";
 import { formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import { ScriptSampleShowcase } from "@/components/home/ScriptSampleShowcase";
-import { WaitlistForm } from "@/components/home/WaitlistForm";
 import { BrandIntro } from "@/components/home/BrandIntro";
 
 const FEATURES = [
@@ -304,7 +303,7 @@ export default function LandingPage() {
                             Sign in
                         </a>
                         <motion.a
-                            href="/login"
+                            href="/get-started"
                             whileHover={PRESS_HOVER}
                             whileTap={PRESS_TAP}
                             transition={SPRING_PRESS}
@@ -343,13 +342,13 @@ export default function LandingPage() {
                         <div data-hero="cta" className="mt-8 flex flex-wrap items-center gap-3">
                             <span className="conic-glow-pill">
                                 <motion.a
-                                    href="/login"
+                                    href="/get-started"
                                     whileHover={PRESS_HOVER}
                                     whileTap={PRESS_TAP}
                                     transition={SPRING_PRESS}
                                     className="inline-flex h-11 items-center gap-2 rounded-full border border-obsidian/30 bg-side px-5 text-sm font-bold text-obsidian"
                                 >
-                                    Sign in to your console
+                                    Create your free account
                                     <ArrowRight className="h-4 w-4" />
                                 </motion.a>
                             </span>
@@ -763,9 +762,10 @@ export default function LandingPage() {
                                 </h2>
                                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                                     The plans below are hosted and managed for you.
-                                    Checkout is live, and you can pay securely. No
-                                    per-seat pricing and no per-message charges,
-                                    either way.
+                                    Checkout is being switched on — for now, start on the Free plan,
+                                    and paid plans open with a 30-day free trial, no card needed, as
+                                    soon as checkout is live. No per-seat pricing and no per-message
+                                    charges, either way.
                                 </p>
                                 <RevealRule className="mt-6 max-w-24" />
                             </div>
@@ -904,13 +904,13 @@ export default function LandingPage() {
                                 Ready to turn comments into <em className="text-primary">customers</em>?
                             </h2>
                             <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-                                Sign in to your console, connect Instagram, and turn
-                                on your first automation.
+                                Create your free account — no card needed — connect Instagram, and
+                                turn on your first automation.
                             </p>
                             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                                 <span className="conic-glow-pill">
                                     <motion.a
-                                        href="/login"
+                                        href="/get-started"
                                         whileHover={PRESS_HOVER}
                                         whileTap={PRESS_TAP}
                                         transition={SPRING_PRESS}
@@ -929,15 +929,6 @@ export default function LandingPage() {
                                 >
                                     Sign in
                                 </motion.a>
-                            </div>
-                            <div className="mx-auto mt-12 max-w-md border-t border-border pt-8 text-center">
-                                <p className="micro-label">Waitlist</p>
-                                <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-                                    Public access opens in stages. Join the waitlist
-                                    and we will write to you when a slot opens. One
-                                    email, when it matters.
-                                </p>
-                                <WaitlistForm />
                             </div>
                         </div>
                     </div>
@@ -986,6 +977,12 @@ export default function LandingPage() {
                             </a>
                             <a href="/support" className="transition-colors hover:text-foreground">
                                 Support
+                            </a>
+                            <a href="/refund" className="transition-colors hover:text-foreground">
+                                Refund &amp; Cancellation
+                            </a>
+                            <a href="mailto:work.techhacksai@gmail.com" className="transition-colors hover:text-foreground">
+                                Contact
                             </a>
                             <a href="/login" className="transition-colors hover:text-foreground">
                                 Sign in

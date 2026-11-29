@@ -169,7 +169,7 @@ describe("SEO P2 — the /auto-dm flagship page", () => {
 
   it("states the unlimited facts and the plan table", () => {
     expect(page).toContain("Unlimited on every plan");
-    expect(page).toContain("15-day free trial");
+    expect(page).toContain("30-day free trial");
     expect(page).toContain("official Meta API");
   });
 });

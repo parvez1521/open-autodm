@@ -2,9 +2,9 @@
  * Viral Script Writer - generate + provider status.
  *
  * Auth: same rule as every other API route - identity comes from the
- * verified Supabase JWT, never from the request body. The instance is
- * invite-only, so this also keeps the owner's free AI quota from being
- * burned by strangers.
+ * verified Supabase JWT, never from the request body. Access requires
+ * a verified identity, so this also keeps the owner's free AI quota
+ * from being burned by strangers.
  *
  * This feature talks to NO Meta/Instagram API and needs NO new Meta
  * permission - it is a pure writing tool, so it has no effect on the

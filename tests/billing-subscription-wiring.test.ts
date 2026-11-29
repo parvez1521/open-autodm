@@ -200,14 +200,14 @@ async function doCheckout(planId: string, workspaceId: string): Promise<{ res: R
 describe('trial domain logic', () => {
   const now = new Date('2026-11-08T06:00:00.000Z');
 
-  it('window is exactly TRIAL_DAYS (15) long', () => {
+  it('window is exactly TRIAL_DAYS (30) long', () => {
     const w = trialWindow(now);
     expect(w.startsAt.toISOString()).toBe(now.toISOString());
-    expect((w.endsAt.getTime() - w.startsAt.getTime()) / 86_400_000).toBe(15);
+    expect((w.endsAt.getTime() - w.startsAt.getTime()) / 86_400_000).toBe(30);
   });
 
   it('days remaining ceils partial days and floors at 0', () => {
-    expect(trialDaysRemaining(new Date(now.getTime() + 15 * 86_400_000).toISOString(), now)).toBe(15);
+    expect(trialDaysRemaining(new Date(now.getTime() + 30 * 86_400_000).toISOString(), now)).toBe(30);
     expect(trialDaysRemaining(new Date(now.getTime() + 36 * 3_600_000).toISOString(), now)).toBe(2);
     expect(trialDaysRemaining(new Date(now.getTime() - 1000).toISOString(), now)).toBe(0);
     expect(trialDaysRemaining(null, now)).toBe(0);
@@ -364,12 +364,12 @@ describe('POST /api/billing/trial + status read model', () => {
     expect(res.status).toBe(200);
   });
 
-  it('starts a trial: row goes trialing with a 15-day window; status shows the plan + its IG limit', async () => {
+  it('starts a trial: row goes trialing with a 30-day window; status shows the plan + its IG limit', async () => {
     const res = await trialPOST(trialReq({ planId: 'creator-pro', workspaceId: WS1 }));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { subscription: { status: string; trialDaysRemaining: number } };
     expect(body.subscription.status).toBe('trialing');
-    expect(body.subscription.trialDaysRemaining).toBe(15);
+    expect(body.subscription.trialDaysRemaining).toBe(30);
     const row = fake.rows('subscriptions')[0]!;
     expect(row).toMatchObject({ workspace_id: WS1, plan_id: 'creator-pro', lifecycle_status: 'trialing', amount_minor: 0 });
 
@@ -380,7 +380,7 @@ describe('POST /api/billing/trial + status read model', () => {
     };
     expect(sbody.entitlement.planId).toBe('creator-pro');
     expect(sbody.entitlement.limits.instagramAccounts).toBe(3);
-    expect(sbody.trial).toMatchObject({ active: true, daysRemaining: 15 });
+    expect(sbody.trial).toMatchObject({ active: true, daysRemaining: 30 });
   });
 
   it('re-posting the same trial is idempotent; a different plan conflicts (409)', async () => {

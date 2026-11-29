@@ -4,7 +4,7 @@
  * The user's identity ALWAYS comes from a verified Supabase JWT - never from
  * the request body or URL params. A verified identity must additionally
  * pass the S-02 signup-protection gate (src/lib/signupProtection.ts):
- * this product is invite-only, anonymous identities are never accepted,
+ * public signup is open (owner decision 2026-11-30), anonymous identities are never accepted,
  * and an owner-configured allowlist, when set, is enforced here so it
  * covers every API route at once. Two accepted transports:
  *   1. Authorization: Bearer <jwt>  (used by the in-app API client;

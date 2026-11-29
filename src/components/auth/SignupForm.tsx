@@ -15,9 +15,10 @@ import { fetchPostAuthDestination } from "@/lib/billing/postAuthDestination";
  * exactly this file for exactly this one method).
  *
  * This component is rendered exclusively by
- * src/app/(saas)/get-started/page.tsx, and only when the owner has set
- * PUBLIC_SIGNUP_ENABLED=true. With the flag off (the default) that page
- * renders the invite-only state and this component never ships.
+ * src/app/(saas)/get-started/page.tsx, and only when public signup
+ * is open (PUBLIC_SIGNUP_ENABLED, on by default since the owner
+ * decision of 2026-11-30). With the flag explicitly off that page
+ * renders the closed state and this component never ships.
  *
  * Flow: signUp with emailRedirectTo pointing at /auth/callback. When
  * the Supabase project requires email confirmation, signUp returns no

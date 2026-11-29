@@ -21,7 +21,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * entirely original copy and only shipped product facts: Free ₹0,
  * Starter ₹299 / Growth ₹500 / Pro ₹799, Enterprise custom;
  * accounts 1/1/3/5; unlimited DMs and unlimited automations on
- * every plan; 15-day no-card trial on paid plans; official Meta
+ * every plan; 30-day no-card trial on paid plans; official Meta
  * API with exactly three permissions. No ratings, no reviews,
  * no testimonials — the schema mirrors the visible page.
  */
@@ -47,7 +47,7 @@ const AUTO_DM_FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is open-autoDM free?",
-    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs, and the limited Creator Studio. Paid plans start at ₹299/mo, and every paid plan begins with a 15-day free trial, no card upfront.",
+    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs, and the limited Creator Studio. Paid plans start at ₹299/mo, and every paid plan begins with a 30-day free trial, no card upfront.",
   },
   {
     q: "Are auto DMs safe for my Instagram account?",
@@ -82,7 +82,7 @@ const KEY_FACTS: [string, string][] = [
   ["DMs", "Unlimited on every plan, Free included"],
   ["Automations", "Unlimited on every plan"],
   ["Price", "Free plan · paid plans from ₹299/mo"],
-  ["Trial", "15 days free on paid plans, no card needed"],
+  ["Trial", "30 days free on paid plans, no card needed"],
   ["Connection", "Official Meta login — no password, ever"],
 ];
 
@@ -116,7 +116,7 @@ const WHY_POINTS: { title: string; body: string }[] = [
   },
   {
     title: "Priced for Indian creators",
-    body: "₹299, ₹500 and ₹799 a month, in rupees, with a 15-day free trial and no card asked upfront.",
+    body: "₹299, ₹500 and ₹799 a month, in rupees, with a 30-day free trial and no card asked upfront.",
   },
   {
     title: "Creator Studio included",
@@ -366,7 +366,7 @@ export default function AutoDmPage() {
                 Start Free if you run one account and want the loop working today.
                 Move up when you add accounts or teammates — DMs and automations
                 stay unlimited on every tier. Every paid plan starts with a
-                15-day free trial, no card needed.
+                30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

@@ -18,7 +18,7 @@
  *    plans, LIMITED on Free (owner instruction, 2026-11-08
  *    ~19:38 IST); auto DMs are unlimited on every plan (owner
  *    decision, 2026-11-09 — supersedes that day's Free 1,000/mo cap)
- *  - the 15-day no-card trial is the selected option; no trial
+ *  - the 30-day no-card trial is the selected option; no trial
  *    option ever permits a silent auto-charge
  *  - annual totals are internally consistent (annualMonthly × 12)
  */
@@ -226,16 +226,16 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
     }
   });
 
-  it('selects the owner-decided 15-day no-card trial, and never allows a silent auto-charge', () => {
+  it('selects the owner-decided 30-day no-card trial, and never allows a silent auto-charge', () => {
     expect(TRIAL_OPTIONS.length).toBeGreaterThan(0);
     for (const option of TRIAL_OPTIONS) {
       expect(option.silentAutoChargeAllowed).toBe(false);
       expect([7, 14, 15, 30]).toContain(option.days);
     }
-    // Owner decision 2026-11-08 (was: no trial selected under the
-    // draft catalogue): 15 days, no card upfront, auto-downgrade to
+    // Owner decision 2026-11-30 (supersedes 2026-11-08; was: no trial selected under the
+    // draft catalogue): 30 days, no card upfront, auto-downgrade to
     // Free at expiry.
-    expect(SELECTED_TRIAL_OPTION_ID).toBe('15d-no-card-then-checkout-auto-downgrade-to-free');
-    expect(TRIAL_DAYS).toBe(15);
+    expect(SELECTED_TRIAL_OPTION_ID).toBe('30d-no-card-then-checkout-auto-downgrade-to-free');
+    expect(TRIAL_DAYS).toBe(30);
   });
 });

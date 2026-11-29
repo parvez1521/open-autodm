@@ -82,16 +82,17 @@ describe('journey model', () => {
 });
 
 describe('flag gating', () => {
-  it('new flags default OFF', () => {
-    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: false, entitlementsEnforced: false });
-    expect(readSaasFlags({})).toEqual({ publicSignupEnabled: false, entitlementsEnforced: false });
+  it('signup flag defaults ON (owner decision 2026-11-30); entitlements still default OFF', () => {
+    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: true, entitlementsEnforced: false });
+    expect(readSaasFlags({})).toEqual({ publicSignupEnabled: true, entitlementsEnforced: false });
     expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'true' }).publicSignupEnabled).toBe(true);
-    expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'yes' }).publicSignupEnabled).toBe(false);
+    expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'false' }).publicSignupEnabled).toBe(false);
   });
-  it('flag-off: signup and billing journey steps are unreachable', () => {
-    expect(isStepReachable('signup', {})).toBe(false);
-    expect(isStepReachable('email-verification', {})).toBe(false);
-    expect(isStepReachable('workspace-creation', {})).toBe(false);
+  it('flag-off (PUBLIC_SIGNUP_ENABLED=false): signup journey steps are unreachable', () => {
+    const closed = { PUBLIC_SIGNUP_ENABLED: 'false' };
+    expect(isStepReachable('signup', closed)).toBe(false);
+    expect(isStepReachable('email-verification', closed)).toBe(false);
+    expect(isStepReachable('workspace-creation', closed)).toBe(false);
     expect(isStepReachable('billing-dashboard', {})).toBe(false);
     expect(isStepReachable('checkout', {})).toBe(false);
     expect(isStepReachable('cancellation', {})).toBe(false);
@@ -106,18 +107,18 @@ describe('flag gating', () => {
     expect(isStepReachable('checkout', { BILLING_ENABLED: 'true', PAYMENTS_LIVE_MODE: 'true' })).toBe(true);
     expect(readBillingFlags({ BILLING_ENABLED: 'true' }).billingEnabled).toBe(true);
   });
-  it('signup becomes reachable only with PUBLIC_SIGNUP_ENABLED=true', () => {
-    expect(isStepReachable('signup', { PUBLIC_SIGNUP_ENABLED: 'true' })).toBe(true);
+  it('signup is reachable by default (open signup) and closes only with PUBLIC_SIGNUP_ENABLED=false', () => {
+    expect(isStepReachable('signup', {})).toBe(true);
+    expect(isStepReachable('signup', { PUBLIC_SIGNUP_ENABLED: 'false' })).toBe(false);
   });
 });
 
-describe('prototype pages under default flags (all OFF)', () => {
-  it('signup page renders the disabled / invite-only state, with no form', async () => {
+describe('prototype pages under default flags (signup open since 2026-11-30)', () => {
+  it('signup page renders the form under default flags, with no disabled state', async () => {
     const html = await renderPage('src/app/(saas)/get-started/page.tsx');
-    expect(html).toContain('signup-disabled');
-    expect(html).toContain('invite-only');
-    expect(html).not.toContain('<form');
-    expect(html).not.toContain('signup-form-prototype');
+    expect(html).toContain('signup-form');
+    expect(html).not.toContain('signup-disabled');
+    expect(html).not.toContain('Signup is not open yet');
   });
   it('billing page renders the inert state while BILLING_ENABLED is off', async () => {
     const html = await renderPage('src/app/(main)/billing/page.tsx');
@@ -164,7 +165,7 @@ describe('prototype pages under default flags (all OFF)', () => {
     expect(html).toContain('Custom pricing');
     expect(html).toContain('For Business / Agency');
     expect(html).toContain('Contact us');
-    expect(html).toContain('15-day free trial');
+    expect(html).toContain('30-day free trial');
     // While checkout is closed, the header says so (the sentence is
     // gated on the server-side billing state — see the next test).
     expect(html).toContain('Checkout is being switched on');

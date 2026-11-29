@@ -1,8 +1,8 @@
 /**
- * POST /api/billing/trial — start the 15-day free trial (no card).
+ * POST /api/billing/trial — start the 30-day free trial (no card).
  *
  * Owner policy (catalogue.ts): every self-serve paid plan starts with
- * a 15-day free trial, no card upfront; at expiry the workspace drops
+ * a 30-day free trial, no card upfront; at expiry the workspace drops
  * back to Free unless its owner checks out. Starting a trial therefore
  * needs NO payment provider at all — this route is gated only by
  * BILLING_ENABLED (503 while off, the default) and deliberately does

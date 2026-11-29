@@ -20,7 +20,7 @@
  * Free ₹0 · Starter ₹299/mo (1 account) · Growth ₹500/mo (3) ·
  * Pro ₹799/mo (5) · Enterprise custom — "For Business / Agency",
  * Contact Us instead of a price. Creator Studio is included on
- * every plan; self-serve paid plans start with a 15-day free
+ * every plan; self-serve paid plans start with a 30-day free
  * trial, no card needed.
  *
  * Layout: tall VERTICAL plan columns standing side by side,

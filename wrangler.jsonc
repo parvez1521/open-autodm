@@ -55,7 +55,7 @@
   // were verified read-only against the deployed production version
   // (Phase 10.1); they are the same values v13 carries as plain_text.
   "vars": {
-    "NEXT_PUBLIC_APP_URL": "https://app.opendm.in",
+    "NEXT_PUBLIC_APP_URL": "https://opendm.in",
     "NEXT_PUBLIC_SUPABASE_URL": "https://bprohzkpizicsmyscvtx.supabase.co"
     // "NEXT_PUBLIC_SUPABASE_ANON_KEY": owner-supplied at deploy. Its
     // presence on production (plain_text) was verified in Phase 10.1, but

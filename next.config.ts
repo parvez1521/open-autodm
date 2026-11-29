@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
   // plain <img> tags throughout the app, so the image optimizer is unused.
   // Keeping it disabled makes the build identical on Vercel and Cloudflare.
   images: { unoptimized: true },
+  // P0 readiness (2026-11-30): /privacy was a 404 while the policy
+  // lives at /privacy-policy — redirect it permanently.
+  async redirects() {
+    return [{ source: "/privacy", destination: "/privacy-policy", permanent: true }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

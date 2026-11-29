@@ -15,7 +15,7 @@
  * are likewise UNLIMITED on every plan (owner decision, 2026-11-10:
  * the 3 / 10 / 50 / 200 / 500 per-plan caps removed;
  * `activeAutomations: null` in the catalogue below). Every
- * self-serve paid plan starts with a 15-day free trial, no card
+ * self-serve paid plan starts with a 30-day free trial, no card
  * upfront; at expiry the workspace drops back to Free unless its
  * owner checks out — nobody is ever silently charged.
  *
@@ -417,8 +417,8 @@ export function isSelfServePaidPlan(plan: Plan): boolean {
   return isPaidPlan(plan) && !plan.customPricing;
 }
 
-// ── Trial policy — owner-decided 2026-11-08 ─────────────────────────────
-// Every self-serve paid plan starts with a 15-day free trial. No card
+// ── Trial policy — owner decision 2026-11-30 (supersedes 2026-11-08) ─────
+// Every self-serve paid plan starts with a 30-day free trial. No card
 // is taken upfront (the signup flow captures no payment details); at
 // expiry the workspace drops back to Free unless its owner checks
 // out. The option list stays as data so the policy remains a
@@ -477,13 +477,13 @@ export const TRIAL_OPTIONS: readonly TrialOption[] = [
   trialOption(30, 'authorized-mandate', 'payment-authorization-required'),
 ] as const;
 
-/** Selected by the owner on 2026-11-08: 15 days, no card, downgrade to Free. */
+/** Selected by the owner on 2026-11-30 (P0 readiness): 30 days, no card, downgrade to Free. Supersedes the 2026-11-08 selection of 15 days. */
 export const SELECTED_TRIAL_OPTION_ID: string | null =
-  '15d-no-card-then-checkout-auto-downgrade-to-free';
+  '30d-no-card-then-checkout-auto-downgrade-to-free';
 
 export const SELECTED_TRIAL_OPTION: TrialOption | undefined = TRIAL_OPTIONS.find(
   (o) => o.id === SELECTED_TRIAL_OPTION_ID,
 );
 
-/** Trial length in days for every self-serve paid plan (owner-set: 15). */
+/** Trial length in days for every self-serve paid plan (owner-set: 30, decided 2026-11-30). */
 export const TRIAL_DAYS: number = SELECTED_TRIAL_OPTION?.days ?? 0;

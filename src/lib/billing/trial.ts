@@ -2,7 +2,7 @@
  * Trial flow — SaaS subscription wiring (2026-11-08).
  *
  * Owner policy (catalogue.ts, decided 2026-11-08): every self-serve
- * paid plan starts with a 15-day free trial, NO card upfront; at expiry
+ * paid plan starts with a 30-day free trial, NO card upfront; at expiry
  * the workspace drops back to Free limitations unless its owner checks
  * out. Nobody is ever silently charged.
  *
@@ -10,7 +10,7 @@
  *  - the trial window (start = now, end = now + TRIAL_DAYS),
  *  - whether a workspace may start a trial (one trial per workspace —
  *    a workspace whose trial already ran does not get a second one;
- *    that is the conservative reading of the owner's "a 15-day free
+ *    that is the conservative reading of the owner's "a 30-day free
  *    trial" offer and is flagged in the wiring status doc),
  *  - days remaining for the billing UI,
  *  - lapse evaluation: a `trialing` subscription whose trial_ends_at

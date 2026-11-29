@@ -89,6 +89,24 @@ export async function middleware(request: NextRequest) {
       : null;
 
   const pathname = request.nextUrl.pathname;
+
+  // P0 readiness (owner decision, 2026-11-30): app.opendm.in is
+  // RETIRED. It served the old self-hosted product and contradicts
+  // the hosted service at opendm.in. Every request to that host is
+  // permanently redirected to the same path on opendm.in (the
+  // console now lives at opendm.in/login). This runs before any
+  // auth-based redirect decision, so a request to the retired host
+  // never lands on a protected route there.
+  // Deploy note: this redirect only takes effect when the worker
+  // serving app.opendm.in is redeployed from this branch; until
+  // then the old instance keeps serving. The DNS record for
+  // app.opendm.in can be removed once the owner confirms no
+  // console traffic still targets it.
+  if (request.nextUrl.hostname === 'app.opendm.in') {
+    const redirectUrl = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://opendm.in');
+    return NextResponse.redirect(redirectUrl, 301);
+  }
+
   const isProtectedRoute =
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/automations') ||
