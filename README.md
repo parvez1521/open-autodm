@@ -4,7 +4,7 @@
 
 # open-autoDM
 
-**Open-source, self-hosted Instagram comment-to-DM automation.**
+**Instagram comment-to-DM automation.**
 
 Someone comments a keyword on your post → they instantly get your link in their DMs.
 The exact engine behind ManyChat-style "comment *LINK* to get it" funnels - except it's
@@ -154,7 +154,6 @@ Starring the repo is free and helps just as much. ⭐
 
 ## 📄 License
 
-MIT - use it, modify it, self-host it for yourself or your clients, commercially or not.
 See [LICENSE](LICENSE).
 
 ## ⚠️ Disclaimer
