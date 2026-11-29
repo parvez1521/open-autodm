@@ -162,3 +162,32 @@ export function isExplicitWildcardAutomation(automation: {
 
   return false;
 }
+
+/**
+ * Create-time keyword default (2026-11-29).
+ *
+ * A Facebook comment-DM automation with no keywords can never match —
+ * null/empty never enables wildcard mode (see
+ * isExplicitWildcardAutomation above) — so the create paths store the
+ * explicit '*ANY*' token instead of NULL. This is the dormant-
+ * automation bug that left 3098ac55, edf67b3a and c430ead5 at 0 DMs
+ * until a manual `UPDATE keywords = ARRAY['*ANY*']`: the editor sends
+ * `keywords: null` when a new funnel is saved without picking keywords
+ * or the "any comment" toggle, and the API stored the NULL verbatim.
+ *
+ * Scoped to fb_comment_dm only. Instagram types are untouched — their
+ * creates always carry keywords — and fb_dm_reply triggers on incoming
+ * DMs, so keywords do not gate it. Blank-only entries are dropped for
+ * fb_comment_dm (they can never match); explicit keywords are kept
+ * verbatim.
+ */
+export function resolveCreateKeywords(
+  type: string,
+  keywords: string[] | null | undefined,
+): string[] | null {
+  if (type !== 'fb_comment_dm') return keywords ?? null;
+  const supplied = (keywords ?? []).filter(
+    (k): k is string => typeof k === 'string' && k.trim().length > 0,
+  );
+  return supplied.length > 0 ? supplied : ['*ANY*'];
+}

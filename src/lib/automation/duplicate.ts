@@ -12,10 +12,17 @@
  * The copy is validated with the exact create schema
  * (CreateAutomationSchema) before insert, so a duplicate can never
  * store a config the create endpoint would reject.
+ *
+ * One exception to "copied verbatim": a duplicated fb_comment_dm
+ * with no keywords stores the explicit '*ANY*' token instead of NULL
+ * (2026-11-29 — the same dormant-automation default as the create
+ * endpoint), so duplicating a dormant funnel yields one that fires
+ * when activated instead of a second dormant copy.
  */
 
 import { randomUUID } from 'node:crypto';
 import type { CreateAutomationInput } from '@/lib/api/schemas';
+import { resolveCreateKeywords } from '@/lib/automation/keywordMatch';
 
 /** The stored automation row, as read back from the database. */
 export type AutomationSourceRow = Record<string, unknown>;
@@ -114,7 +121,9 @@ export function buildDuplicateInsertRow(
     post_id: data.postId ?? null,
     post_thumbnail_url: data.postThumbnailUrl ?? null,
     post_caption: data.postCaption ?? null,
-    keywords: data.keywords ?? null,
+    // 2026-11-29: same fb_comment_dm default as the create endpoint —
+    // a NULL-keywords duplicate would otherwise be born dormant.
+    keywords: resolveCreateKeywords(data.type, data.keywords),
     comment_reply_options: data.commentReplyOptions,
     public_reply_enabled: data.publicReplyEnabled ?? data.commentReplyOptions.length > 0,
     public_reply_options: data.publicReplyOptions ?? data.commentReplyOptions,

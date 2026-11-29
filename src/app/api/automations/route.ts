@@ -9,6 +9,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { createLogger } from '@/lib/logger';
 import { DMResponseSchema, MAX_DM_RESPONSES, MAX_DM_OPENING_VARIATIONS, CreateAutomationSchema } from '@/lib/api/schemas';
 import { validateFlowGraph } from '@/lib/automation/flowGraph';
+import { resolveCreateKeywords } from '@/lib/automation/keywordMatch';
 import type { FlowGraph } from '@/lib/types';
 import { readWorkspaceFlags } from '@/lib/tenancy/workspaceFlags';
 import { resolveRouteWorkspaceContext, requireCapability } from '@/lib/tenancy/routeContext';
@@ -257,7 +258,11 @@ export async function POST(request: Request): Promise<Response> {
       post_id: data.postId ?? null,
       post_thumbnail_url: data.postThumbnailUrl ?? null,
       post_caption: data.postCaption ?? null,
-      keywords: data.keywords ?? null,
+      // 2026-11-29: an fb_comment_dm with no keywords is born dormant
+      // (NULL never matches) — default it to the explicit '*ANY*'
+      // token so a new funnel fires on any comment. IG types keep
+      // their stored value verbatim (see resolveCreateKeywords).
+      keywords: resolveCreateKeywords(data.type, data.keywords),
       comment_reply_options: data.commentReplyOptions,
       public_reply_enabled: data.publicReplyEnabled ?? (data.commentReplyOptions.length > 0),
       public_reply_options: data.publicReplyOptions ?? data.commentReplyOptions,
@@ -528,7 +533,9 @@ async function p18CreateAutomation(
       post_id: data.postId ?? null,
       post_thumbnail_url: data.postThumbnailUrl ?? null,
       post_caption: data.postCaption ?? null,
-      keywords: data.keywords ?? null,
+      // 2026-11-29: same fb_comment_dm default as the legacy handler —
+      // a NULL-keywords funnel is born dormant, so store '*ANY*'.
+      keywords: resolveCreateKeywords(data.type, data.keywords),
       comment_reply_options: data.commentReplyOptions,
       public_reply_enabled: data.publicReplyEnabled ?? (data.commentReplyOptions.length > 0),
       public_reply_options: data.publicReplyOptions ?? data.commentReplyOptions,
