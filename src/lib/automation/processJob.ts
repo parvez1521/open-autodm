@@ -28,7 +28,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServiceClient } from '@/lib/supabase/service';
 import { createLogger } from '@/lib/logger';
 import { debugLog, type DebugLevel, type DebugStatus } from '@/lib/debugLog';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 import { getEnv, getAppUrl } from '@/lib/env';
 import { trackLink, rewriteResponseLinks } from '@/lib/automation/linkTracking';
 import { getTextLinkButtons, formatInlineLinkButtons } from '@/lib/automation/responseButtons';
@@ -642,7 +642,7 @@ export async function processAutoDmJob(payload: AutoDmJobPayload, attempt: numbe
   // ── 5: Decrypt token ─────────────────────────────────────────────────────
   let accessToken: string;
   try {
-    accessToken = decrypt(igAccount.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(igAccount.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
   } catch {
     logEvent( 'error', 'token_decrypt', 'error', 'Token decryption failed - TOKEN_ENCRYPTION_KEY mismatch?', {});
     throw new Error('Token decryption failed');
@@ -1423,7 +1423,7 @@ export async function processFollowUpDmJob(payload: AutoDmJobPayload): Promise<v
 
   let accessToken: string;
   try {
-    accessToken = decrypt(igAccount.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(igAccount.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
   } catch {
     throw new Error('Token decryption failed');
   }
@@ -1816,7 +1816,7 @@ async function processScheduledFollowUpDm(payload: AutoDmJobPayload): Promise<vo
 
   let accessToken: string;
   try {
-    accessToken = decrypt(igAccount.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(igAccount.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
   } catch {
     throw new Error('Token decryption failed');
   }

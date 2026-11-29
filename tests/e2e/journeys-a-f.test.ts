@@ -37,7 +37,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SignJWT } from 'jose';
 import { FakeSupabase, type FakeRow } from '../helpers/fakeSupabase';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken, oauthStateHmacKey } from '@/lib/crypto';
 import { buildSignedRequest, metaPayload, IG_SECRET, FB_SECRET } from '../helpers/signedRequest';
 import { hmacSha256Hex } from '@/lib/crypto';
 import {
@@ -144,7 +144,7 @@ let restoreJitter: (() => void) | null = null;
 let savedOwnerEnv: Record<string, string | undefined> = {};
 
 async function signState(userId: string): Promise<string> {
-  const key = new TextEncoder().encode(`state:${E2E_TOKEN_KEY}`);
+  const key = oauthStateHmacKey(E2E_TOKEN_KEY);
   return new SignJWT({ userId, nonce: 'journey-nonce' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -239,7 +239,7 @@ describe('Journey A — connect → create automation → signed webhook → pro
     const stored = account['access_token_encrypted'] as string;
     expect(stored.split(':')).toHaveLength(3);
     expect(stored).not.toContain('synthetic-long-lived-token');
-    expect(decrypt(stored, E2E_TOKEN_KEY)).toBe('synthetic-long-lived-token');
+    expect(decryptAccountToken(stored, E2E_TOKEN_KEY)).toBe('synthetic-long-lived-token');
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
     const accountId = account['id'] as string;
 

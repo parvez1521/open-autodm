@@ -71,9 +71,9 @@ describe('generateShortCode / isTrackableUrl', () => {
     for (const code of codes) expect(code).toMatch(/^[A-Za-z0-9]{7}$/);
   });
 
-  it('only http(s) destinations are trackable', () => {
+  it('only https: destinations are trackable (H-7: http: never becomes a short link)', () => {
     expect(isTrackableUrl('https://example.com/guide')).toBe(true);
-    expect(isTrackableUrl('http://example.com')).toBe(true);
+    expect(isTrackableUrl('http://example.com')).toBe(false);
     expect(isTrackableUrl('ftp://example.com')).toBe(false);
     expect(isTrackableUrl('mailto:a@b.com')).toBe(false);
     expect(isTrackableUrl('')).toBe(false);
@@ -106,6 +106,8 @@ describe('trackLink', () => {
   it('non-trackable destinations pass through unchanged and create no row', async () => {
     expect(await track('not a url')).toBe('not a url');
     expect(await track('')).toBe('');
+    // H-7: http: destinations pass through untracked (raw URL in the DM).
+    expect(await track('http://example.com/plain')).toBe('http://example.com/plain');
     expect(fake.rows('tracked_links')).toHaveLength(0);
   });
 
@@ -171,16 +173,39 @@ describe('recordLinkClick / getLinkClickCounts', () => {
 });
 
 describe('GET /r/[code] redirect route', () => {
-  it('redirects to the destination and records the click', async () => {
+  it('shows the interstitial warning page (no bare redirect) and records the click', async () => {
+    // H-7 (2026-11-29): the route no longer 302s to an owner-supplied URL.
     const short = await track('https://example.com/guide');
     const code = short.split('/r/')[1]!;
     const res = await GET(new Request(`http://localhost/r/${code}`), {
       params: Promise.resolve({ code }),
     });
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('https://example.com/guide');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain('https://example.com/guide');
+    expect(html).toContain('example.com');
+    expect(html).toContain('Continue to example.com');
+    expect(html).toContain('href="https://example.com/guide"');
     expect(fake.rows('link_clicks')).toHaveLength(1);
     expect(fake.rows('tracked_links')[0]!['click_count']).toBe(1);
+  });
+
+  it('returns 404 for a stored http: destination and logs no click (H-7)', async () => {
+    fake.replaceRows('tracked_links', [
+      {
+        id: 'link-http',
+        code: 'HTTP001',
+        automation_id: AUTO_ID,
+        destination_url: 'http://example.com/old',
+        click_count: 0,
+      },
+    ]);
+    const res = await GET(new Request('http://localhost/r/HTTP001'), {
+      params: Promise.resolve({ code: 'HTTP001' }),
+    });
+    expect(res.status).toBe(404);
+    expect(fake.rows('link_clicks')).toHaveLength(0);
   });
 
   it('returns 404 for an unknown code', async () => {

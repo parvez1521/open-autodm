@@ -25,7 +25,7 @@
 
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { META_API_VERSION } from '@/lib/instagram/api';
@@ -69,7 +69,7 @@ async function resolveAccessToken(
     try {
       return {
         ok: true,
-        accessToken: decrypt(igAccount.access_token_encrypted as string, getEnv().TOKEN_ENCRYPTION_KEY),
+        accessToken: decryptAccountToken(igAccount.access_token_encrypted as string, getEnv().TOKEN_ENCRYPTION_KEY),
       };
     } catch {
       logger.error({ accountId }, 'Failed to decrypt token - account needs reconnection');
@@ -100,7 +100,7 @@ async function resolveAccessToken(
   try {
     return {
       ok: true,
-      accessToken: decrypt(igAccount['access_token_encrypted'] as string, getEnv().TOKEN_ENCRYPTION_KEY),
+      accessToken: decryptAccountToken(igAccount['access_token_encrypted'] as string, getEnv().TOKEN_ENCRYPTION_KEY),
     };
   } catch {
     logger.error({ accountId }, 'Failed to decrypt token - account needs reconnection (workspace mode)');

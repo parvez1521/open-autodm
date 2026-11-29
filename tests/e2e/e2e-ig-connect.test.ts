@@ -18,7 +18,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SignJWT } from 'jose';
 import { FakeSupabase } from '../helpers/fakeSupabase';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken, oauthStateHmacKey } from '@/lib/crypto';
 import {
   createFetchGuard,
   createOAuthFetchRouter,
@@ -56,7 +56,7 @@ let routerCalls: string[];
 let restoreJitter: (() => void) | null = null;
 
 async function signState(userId: string, secret = E2E_TOKEN_KEY): Promise<string> {
-  const key = new TextEncoder().encode(`state:${secret}`);
+  const key = oauthStateHmacKey(secret);
   return new SignJWT({ userId, nonce: 'e2e-nonce' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -110,7 +110,7 @@ describe('connect journey — real OAuth code over the mocked Meta boundary', ()
     const stored = row['access_token_encrypted'] as string;
     expect(stored.split(':')).toHaveLength(3);
     expect(stored).not.toContain('synthetic-long-lived-token');
-    expect(decrypt(stored, E2E_TOKEN_KEY)).toBe('synthetic-long-lived-token');
+    expect(decryptAccountToken(stored, E2E_TOKEN_KEY)).toBe('synthetic-long-lived-token');
 
     // The journey touched ONLY the four mocked Meta endpoints, in order:
     // token exchange, long-lived exchange, profile, webhook subscription.
@@ -151,7 +151,7 @@ describe('connect journey — real OAuth code over the mocked Meta boundary', ()
     expect(fake.callsFor('instagram_accounts', 'update')).toHaveLength(1);
     expect(fake.rows('instagram_accounts')).toHaveLength(1);
     const row = fake.rows('instagram_accounts')[0]!;
-    expect(decrypt(row['access_token_encrypted'] as string, E2E_TOKEN_KEY)).toBe(
+    expect(decryptAccountToken(row['access_token_encrypted'] as string, E2E_TOKEN_KEY)).toBe(
       'synthetic-long-lived-token'
     );
   });

@@ -11,7 +11,7 @@
 
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { listFacebookPosts, type FacebookPostsPage } from '@/lib/facebook/api';
@@ -53,7 +53,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 
   let accessToken: string;
   try {
-    accessToken = decrypt(page.access_token_encrypted, getEnv().TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(page.access_token_encrypted, getEnv().TOKEN_ENCRYPTION_KEY);
   } catch {
     logger.error({ pageId }, 'Failed to decrypt token - Page needs reconnection');
     return Response.json({ error: 'Failed to access Facebook Page - please reconnect' }, { status: 500 });

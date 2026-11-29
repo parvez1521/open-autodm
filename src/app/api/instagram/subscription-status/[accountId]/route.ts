@@ -6,7 +6,7 @@
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { getSubscribedFields } from '@/lib/instagram/api';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { readWorkspaceFlags } from '@/lib/tenancy/workspaceFlags';
 import { resolveRouteWorkspaceContext } from '@/lib/tenancy/routeContext';
@@ -42,7 +42,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 
   let accessToken: string;
   try {
-    accessToken = decrypt(account.access_token_encrypted as string, getEnv().TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(account.access_token_encrypted as string, getEnv().TOKEN_ENCRYPTION_KEY);
   } catch {
     return Response.json({ error: 'Failed to decrypt token' }, { status: 500 });
   }
@@ -104,7 +104,7 @@ async function p18SubscriptionStatus(
 
   let accessToken: string;
   try {
-    accessToken = decrypt(account['access_token_encrypted'] as string, getEnv().TOKEN_ENCRYPTION_KEY);
+    accessToken = decryptAccountToken(account['access_token_encrypted'] as string, getEnv().TOKEN_ENCRYPTION_KEY);
   } catch {
     return Response.json({ error: 'Failed to decrypt token' }, { status: 500 });
   }

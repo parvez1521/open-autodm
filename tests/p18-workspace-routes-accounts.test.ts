@@ -39,7 +39,9 @@ vi.mock('@/lib/trafficGuard/tracker', () => ({
 }));
 vi.mock('@/lib/crypto', () => ({
   decrypt: mockDecrypt,
+  decryptAccountToken: mockDecrypt,
   encrypt: (value: string) => `enc-${value}`,
+  encryptAccountToken: (value: string) => `enc-${value}`,
 }));
 vi.mock('@/lib/env', () => ({ getEnv: () => ({ TOKEN_ENCRYPTION_KEY: 'test-key' }) }));
 vi.mock('@/lib/instagram/oauth', () => ({

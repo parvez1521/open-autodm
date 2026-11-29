@@ -57,7 +57,7 @@ vi.mock('@/lib/supabase/service', () => ({
     }),
   }),
 }));
-vi.mock('@/lib/crypto', () => ({ decrypt: () => 'synthetic-decrypted-token' }));
+vi.mock('@/lib/crypto', () => ({ decrypt: () => 'synthetic-decrypted-token', decryptAccountToken: () => 'synthetic-decrypted-token' }));
 vi.mock('@/lib/env', () => ({ getEnv: () => ({ TOKEN_ENCRYPTION_KEY: 'synthetic-key' }) }));
 
 import { subscribeToWebhookFields } from '@/lib/instagram/api';

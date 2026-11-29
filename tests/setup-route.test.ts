@@ -149,12 +149,31 @@ describe('POST /api/setup', () => {
     expect(mockSaveSettings).not.toHaveBeenCalled();
   });
 
-  it('allows any authenticated user during first run (setup not yet complete)', async () => {
+  it('rejects a non-owner with 403 during first run (setup not yet complete)', async () => {
+    // H-1 (2026-11-29): first run is owner-only too — before this fix
+    // any authenticated user could complete setup and take the instance.
     seedSettings(false);
     mockAuth.mockResolvedValue(OTHER);
     const res = await POST(postRequest());
+    expect(res.status).toBe(403);
+    expect(mockSaveSettings).not.toHaveBeenCalled();
+  });
+
+  it('allows the configured owner to complete first-run setup', async () => {
+    seedSettings(false);
+    process.env['OWNER_USER_ID'] = OWNER.id;
+    mockAuth.mockResolvedValue(OWNER);
+    const res = await POST(postRequest());
     expect(res.status).toBe(200);
     expect(mockSaveSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed with 403 for EVERYONE during first run when no owner env is configured', async () => {
+    seedSettings(false);
+    mockAuth.mockResolvedValue(OWNER);
+    const res = await POST(postRequest());
+    expect(res.status).toBe(403);
+    expect(mockSaveSettings).not.toHaveBeenCalled();
   });
 
   it('omitting metaAppSecret preserves the existing encrypted secret and sets metaFbAppSecret', async () => {
@@ -192,7 +211,8 @@ describe('POST /api/setup', () => {
 
   it('omitting metaAppSecret with no existing secret returns 400 (first setup still requires it)', async () => {
     seedSettings(false);
-    mockAuth.mockResolvedValue(OTHER);
+    process.env['OWNER_USER_ID'] = OWNER.id;
+    mockAuth.mockResolvedValue(OWNER);
     const res = await POST(postBody({ metaAppId: '123456789012' }));
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string };
@@ -219,7 +239,8 @@ describe('POST /api/setup', () => {
 
   it('omitting metaInstagramAppId with no stored ID returns 400 (first setup still requires it)', async () => {
     seedSettings(false, undefined, null);
-    mockAuth.mockResolvedValue(OTHER);
+    process.env['OWNER_USER_ID'] = OWNER.id;
+    mockAuth.mockResolvedValue(OWNER);
     const res = await POST(postBody({ metaAppId: '123456789012', metaAppSecret: 'a'.repeat(32) }));
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string };
@@ -297,9 +318,18 @@ describe('GET /api/setup', () => {
     expect(otherBody.metaInstagramAppId).toBeNull();
   });
 
-  it('returns the token during first run (wizard needs it before completion)', async () => {
+  it('redacts the token for a non-owner during first run (H-1)', async () => {
     seedSettings(false);
     mockAuth.mockResolvedValue(OTHER);
+    const res = await GET(new Request('https://app.opendm.in/api/setup'));
+    const body = (await res.json()) as { webhookVerifyToken: string | null };
+    expect(body.webhookVerifyToken).toBeNull();
+  });
+
+  it('returns the token to the owner during first run', async () => {
+    seedSettings(false);
+    process.env['OWNER_USER_ID'] = OWNER.id;
+    mockAuth.mockResolvedValue(OWNER);
     const res = await GET(new Request('https://app.opendm.in/api/setup'));
     const body = (await res.json()) as { webhookVerifyToken: string | null };
     expect(body.webhookVerifyToken).toBe('live-verify-token');

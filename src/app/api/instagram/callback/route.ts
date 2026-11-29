@@ -32,7 +32,7 @@ import {
   getInstagramProfile,
 } from '@/lib/instagram/oauth';
 import { subscribeToWebhookFields } from '@/lib/instagram/api';
-import { encrypt } from '@/lib/crypto';
+import { encryptAccountToken } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { debugLog } from '@/lib/debugLog';
@@ -115,7 +115,7 @@ export async function GET(request: Request): Promise<Response> {
 
     const env = getEnv();
     const db = createServiceClient();
-    const encryptedToken = encrypt(longLived.access_token, env.TOKEN_ENCRYPTION_KEY);
+    const encryptedToken = encryptAccountToken(longLived.access_token, env.TOKEN_ENCRYPTION_KEY);
     const expiresAt = new Date(Date.now() + longLived.expires_in * 1000);
 
     // Ownership check BEFORE any write. If this IG account is already

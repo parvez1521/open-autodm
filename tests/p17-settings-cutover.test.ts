@@ -15,7 +15,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FakeSupabase, type FakeRow } from './helpers/fakeSupabase';
-import { encrypt, decrypt } from '@/lib/crypto';
+import { encrypt, decryptAppSecret } from '@/lib/crypto';
 
 const TOKEN_KEY = 'ab'.repeat(32); // synthetic 64-hex test key
 const OTHER_KEY = 'cd'.repeat(32);
@@ -264,8 +264,8 @@ describe('P17 settings WRITE path — current behaviour characterized', () => {
     expect(row['meta_app_id']).toBe('999888');
     expect(row['setup_completed']).toBe(true);
     expect(row['meta_app_secret_encrypted']).not.toContain('new-secret-marker');
-    expect(decrypt(row['meta_app_secret_encrypted'] as string, TOKEN_KEY)).toBe('new-secret-marker');
-    expect(decrypt(row['meta_fb_app_secret_encrypted'] as string, TOKEN_KEY)).toBe('fb-secret-marker');
+    expect(decryptAppSecret(row['meta_app_secret_encrypted'] as string, TOKEN_KEY)).toBe('new-secret-marker');
+    expect(decryptAppSecret(row['meta_fb_app_secret_encrypted'] as string, TOKEN_KEY)).toBe('fb-secret-marker');
     expect(fake.rows('platform_config')).toHaveLength(0);
     expect(fake.rows('workspace_settings')).toHaveLength(0);
   });

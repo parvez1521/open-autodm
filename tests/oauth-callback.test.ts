@@ -11,7 +11,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { FakeSupabase } from './helpers/fakeSupabase';
-import { decrypt } from '@/lib/crypto';
+import { decryptAccountToken } from '@/lib/crypto';
 
 const fake = new FakeSupabase();
 const TOKEN_KEY = 'ab'.repeat(32); // 64 hex chars = 32-byte test key
@@ -139,7 +139,7 @@ describe('GET /api/instagram/callback ownership guard', () => {
     const row = fake.rows('instagram_accounts')[0]!;
     expect(row['user_id']).toBe(CALLER_ID);
     // The stored token is the NEW long-lived token, AES-256-GCM encrypted.
-    expect(decrypt(row['access_token_encrypted'] as string, TOKEN_KEY)).toBe('long-lived-token');
+    expect(decryptAccountToken(row['access_token_encrypted'] as string, TOKEN_KEY)).toBe('long-lived-token');
     expect(mockSubscribe).toHaveBeenCalledWith(IG_ID, 'long-lived-token');
   });
 
@@ -150,7 +150,7 @@ describe('GET /api/instagram/callback ownership guard', () => {
     const row = fake.rows('instagram_accounts')[0]!;
     expect(row['user_id']).toBe(CALLER_ID);
     expect(row['instagram_user_id']).toBe(IG_ID);
-    expect(decrypt(row['access_token_encrypted'] as string, TOKEN_KEY)).toBe('long-lived-token');
+    expect(decryptAccountToken(row['access_token_encrypted'] as string, TOKEN_KEY)).toBe('long-lived-token');
   });
 
   it('insert race lost to a FOREIGN winner (23505): rejected, winner untouched, no blind upsert', async () => {

@@ -11,9 +11,10 @@
  * returns the ORIGINAL destination URL, so a click-tracking problem can
  * never block or break a DM.
  *
- * Only http(s) destinations are tracked — anything else passes through
- * untouched. Codes are random base62 (7 chars, ~3.5e12 space); a unique
- * collision retries with a fresh code.
+ * Only https: destinations are tracked — anything else passes through
+ * untouched (H-7, 2026-11-29: http: links never become trusted-domain
+ * short links). Codes are random base62 (7 chars, ~3.5e12 space); a
+ * unique collision retries with a fresh code.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -42,8 +43,26 @@ export function isTrackableUrl(raw: string | undefined | null): raw is string {
   const url = raw.trim();
   if (!url) return false;
   try {
+    // H-7 (2026-11-29): https: only. An http: destination passes through
+    // untracked (the raw URL goes in the DM) instead of becoming a
+    // trusted-domain short link.
     const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * H-7 (2026-11-29): destinations the redirect route will serve — https:
+ * only. recordLinkClick re-validates the STORED destination with this
+ * before redirecting, so rows created before https-only tracking (which
+ * may hold http: URLs) can never redirect without a fresh check.
+ */
+export function isSafeRedirectDestination(raw: string | undefined | null): raw is string {
+  if (!raw) return false;
+  try {
+    return new URL(raw.trim()).protocol === 'https:';
   } catch {
     return false;
   }
@@ -190,6 +209,10 @@ export async function recordLinkClick(
     .maybeSingle();
   if (error || !link) return null;
   const destination = link.destination_url as string;
+  // H-7 (2026-11-29): re-validate the stored destination at click time
+  // and serve https: only. Pre-hardening rows with http: destinations
+  // return null (the route 404s) and the click is not counted.
+  if (!isSafeRedirectDestination(destination)) return null;
   // Best-effort logging: a failed click insert must never break the redirect.
   try {
     await db.from('link_clicks').insert({
