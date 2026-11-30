@@ -658,6 +658,7 @@ async function createMultiTargetPost(
     // ── Cross-posting module: new platforms ──────────────────────────
     if (entry.platform === 'telegram') {
       const tgText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
+      const tgChatId = typeof entry.fields['chatId'] === 'string' ? entry.fields['chatId'] : undefined;
       const tgErrors = validateTelegramFields({ text: tgText, hasMedia: input.postKind !== 'text' });
       if (tgErrors.text) return Response.json({ error: tgErrors.text }, { status: 400 });
       const tgLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'telegram');
@@ -665,7 +666,7 @@ async function createMultiTargetPost(
       resolved.push({
         platform: 'telegram',
         socialAccountId: tgLookup.account.id,
-        fields: { text: tgText },
+        fields: tgChatId ? { text: tgText, chatId: tgChatId } : { text: tgText },
         workspaceId: tgLookup.workspaceId,
       });
       continue;

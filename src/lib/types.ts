@@ -425,6 +425,10 @@ export interface CrossPostLinkedInFields {
 export interface CrossPostTelegramFields {
   /** Message text (≤ 4,096 chars), or media caption (≤ 1,024 chars). */
   text: string;
+  /** Optional per-post chat override (channel @name or numeric chat
+   * id). Defaults to the account's chatId from social_accounts
+   * metadata, set at connect time. */
+  chatId?: string;
 }
 
 /** Bluesky target fields (cross-posting module). Text + up to 4 images.

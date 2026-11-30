@@ -163,11 +163,22 @@ export async function POST(request: Request): Promise<Response> {
   try {
     if (platform === 'telegram') {
       const botToken = asString(credentials.botToken);
+      const chatId = asString(credentials.chatId);
       if (!botToken) return Response.json({ error: 'Bot token is required.' }, { status: 400 });
+      // A bot cannot post to its own username — it needs a destination
+      // chat (a channel @name or a numeric chat id) where the bot is
+      // an admin/member. Required at connect time, stored in metadata.
+      if (!chatId) {
+        return Response.json(
+          { error: 'Chat ID is required — the channel (@name) or chat the bot posts to.' },
+          { status: 400 }
+        );
+      }
       const verified = await verifyTelegramBot(botToken);
       platformUserId = verified.username;
       displayName = `@${verified.username}`;
       secretToStore = botToken;
+      metadata = { chatId };
     } else if (platform === 'bluesky') {
       const identifier = asString(credentials.identifier);
       const appPassword = asString(credentials.appPassword);

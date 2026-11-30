@@ -1027,8 +1027,14 @@ async function processTelegramTarget(
   const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'telegram', 'Telegram');
   if (!accountRow) return;
   const botToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  const chatId = accountRow.platform_user_id;
+  // Destination chat: per-post override first, then the chat set at
+  // connect time (metadata.chatId — a channel @name or numeric chat
+  // id), then the legacy fallback (platform_user_id). A bot cannot
+  // post to its own username, so the account default must be a real
+  // chat — the accounts route requires it at connect time.
   const fields = targetRow.fields as CrossPostTelegramFields;
+  const chatId =
+    fields.chatId ?? metadataString(accountRow.metadata ?? {}, 'chatId') ?? accountRow.platform_user_id;
   const text = fields.text ?? draftRow.global_caption ?? draftRow.title;
   const mediaUrl = draftRow.post_kind === 'text' ? null : draftMediaUrl(draftRow);
   const mediaKind = draftRow.post_kind === 'text' ? null : draftRow.post_kind === 'image' ? 'image' : 'video';
@@ -1225,7 +1231,11 @@ async function processWordPressTarget(
     return;
   }
   const appPassword = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  const siteUrl = accountRow.platform_user_id;
+  // The site URL lives in metadata (platform_user_id is
+  // "<site>::<userId>" so one WordPress user per site is unique).
+  // Fall back to platform_user_id for rows created before metadata
+  // carried it.
+  const siteUrl = metadataString(accountRow.metadata ?? {}, 'siteUrl') ?? accountRow.platform_user_id;
   const username = metadataString(accountRow.metadata ?? {}, 'username');
   if (!username) {
     await markTargetFailed(db, targetRow, draftRow, 'WordPress username is missing. Reconnect the site on the Publish page and try again.');
