@@ -332,10 +332,10 @@ export interface AutomationFollowUpRow {
 
 export interface JobQueueRow {
   id: string;
-  job_type: 'auto_dm' | 'follow_up';
+  job_type: 'auto_dm' | 'follow_up' | 'cross_post';
   /** …000032 column stamped at enqueue from the verified binding (P18). */
   workspace_id?: string | null;
-  payload: AutoDmJobPayload;
+  payload: AutoDmJobPayload | CrossPostJobPayload;
   dedupe_key: string;
   status: 'pending' | 'processing' | 'done' | 'failed' | 'held';
   run_after: string;
@@ -343,6 +343,80 @@ export interface JobQueueRow {
   max_attempts: number;
   last_error: string | null;
   locked_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// ── Cross-platform posting (Publish, P0 2026-11-30) ───────────────────────
+
+/**
+ * Platforms the Publish section can target. P0 creates only 'facebook'
+ * rows; the rest are listed now so later phases add publishers without
+ * touching the shared types (the DB CHECK in migration
+ * 20261130000001 already lists the same set).
+ */
+export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x';
+
+export type CrossPostDraftStatus = 'draft' | 'ready' | 'publishing' | 'published' | 'partial' | 'failed';
+export type CrossPostTargetStatus = 'pending' | 'processing' | 'published' | 'failed';
+
+/** Facebook target fields (P0). Later platforms add their own shapes. */
+export interface CrossPostFacebookFields {
+  /** Video title (shown on the Facebook video). */
+  title: string;
+  /** Description text, without hashtags. */
+  description: string;
+  /** Hashtags without the '#' (appended to the description at publish). */
+  hashtags: string[];
+}
+
+/** Payload of a job_queue row with job_type 'cross_post'. The processor
+ * loads everything else (draft, target, Page) from the DB by targetId,
+ * so the payload carries no secrets and no user-supplied text. */
+export interface CrossPostJobPayload {
+  kind: 'cross_post';
+  targetId: string;
+  draftId: string;
+  /** Same P18 rule as AutoDmJobPayload: an assertion re-derived by the
+   * processor from the Page binding before any send. */
+  workspaceId?: string;
+  /** Never set — present only so engine.runJob can read
+   * `payload.channel` on the AutoDmJobPayload | CrossPostJobPayload
+   * union without a cast. */
+  channel?: never;
+}
+
+export interface CrossPostDraftRow {
+  id: string;
+  user_id: string;
+  workspace_id: string | null;
+  title: string;
+  storage_path: string;
+  video_url: string | null;
+  file_size_bytes: number;
+  duration_sec: number | null;
+  width: number | null;
+  height: number | null;
+  status: CrossPostDraftStatus;
+  delete_after: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CrossPostTargetRow {
+  id: string;
+  draft_id: string;
+  platform: CrossPostPlatform;
+  /** Polymorphic: facebook_pages row id for platform='facebook';
+   * social_accounts row id for later platforms. No FK by design. */
+  social_account_id: string;
+  status: CrossPostTargetStatus;
+  fields: CrossPostFacebookFields | Record<string, unknown>;
+  platform_post_id: string | null;
+  platform_post_url: string | null;
+  error_message: string | null;
+  attempts: number;
+  published_at: string | null;
   created_at: string;
   updated_at: string;
 }

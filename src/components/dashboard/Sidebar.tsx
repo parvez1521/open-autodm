@@ -10,6 +10,7 @@ import {
     Wrench,
     PencilLine,
     FilmSlate,
+    UploadSimple,
     Receipt,
     Users,
     User,
@@ -38,6 +39,10 @@ const NAV = {
         { name: "Contacts", href: "/contacts", icon: User, external: false },
         { name: "Analytics", href: "/analytics", icon: ChartBar, external: false },
         { name: "Script Writer", href: "/script-writer", icon: PencilLine, external: false },
+        // Publish (cross-posting P0 2026-11-30): top-level section next
+        // to Automations/Contacts — NOT inside Creator Studio, which
+        // is a script/image toolkit. Facebook video publishing first.
+        { name: "Publish", href: "/publish", icon: UploadSimple, external: false },
         // Creator Studio (Programme S1): in-app section under /studio.
         { name: "Creator Studio", href: "/studio", icon: FilmSlate, external: false },
     ],

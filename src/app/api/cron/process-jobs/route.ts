@@ -157,6 +157,12 @@ async function handle(request: Request): Promise<Response> {
   const { error: cleanupError } = await db.rpc('cleanup_old_rows');
   if (cleanupError) logger.warn({ err: cleanupError }, 'cleanup_old_rows failed');
 
+  // Cross-post Publish (P0 2026-11-30): delete stored videos 7 days
+  // after their draft was created, once every target is terminal —
+  // the Supabase free tier is 1 GB total, so files must not accumulate.
+  const { error: crossPostCleanupError } = await db.rpc('cleanup_cross_post_videos');
+  if (crossPostCleanupError) logger.warn({ err: crossPostCleanupError }, 'cleanup_cross_post_videos failed');
+
   return Response.json({
     ok: true,
     jobs: drain,
