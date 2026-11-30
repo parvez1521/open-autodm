@@ -24,8 +24,21 @@ describe('initTikTokVideoPublish', () => {
     title: 'How to automate your DMs',
   };
 
+  /** P0-6: initTikTokVideoPublish calls creator_info/query first — every
+   * init test must answer that call before the video/init response. */
+  function mockCreatorInfo(
+    fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>,
+    options: string[] = ['PUBLIC_TO_EVERYONE', 'SELF_ONLY']
+  ) {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: { privacy_level_options: options } }),
+    } as never);
+  }
+
   it('inits a Direct Post from a pull-from-URL source', async () => {
     const fetchMock = vi.mocked(fetch);
+    mockCreatorInfo(fetchMock);
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ data: { publish_id: 'v_pub_123' } }),
@@ -40,7 +53,10 @@ describe('initTikTokVideoPublish', () => {
     });
     expect(result).toEqual({ publishId: 'v_pub_123' });
 
-    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(fetchMock.mock.calls[0]![0])).toBe(
+      'https://open.tiktokapis.com/v2/post/publish/creator_info/query/'
+    );
+    const [url, init] = fetchMock.mock.calls[1]!;
     expect(String(url)).toBe('https://open.tiktokapis.com/v2/post/publish/video/init/');
     expect(init?.method).toBe('POST');
     const headers = new Headers(init?.headers as HeadersInit);
@@ -56,21 +72,23 @@ describe('initTikTokVideoPublish', () => {
     });
   });
 
-  it('defaults privacy to PUBLIC_TO_EVERYONE and flags to false', async () => {
+  it('uses the first creator_info privacy option when the caller passes none (no PUBLIC_TO_EVERYONE default)', async () => {
     const fetchMock = vi.mocked(fetch);
+    mockCreatorInfo(fetchMock, ['SELF_ONLY', 'PUBLIC_TO_EVERYONE']);
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ data: { publish_id: 'v_pub_1' } }),
     } as never);
     await initTikTokVideoPublish(baseParams);
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[1]!;
     const body = JSON.parse(String(init?.body));
-    expect(body.post_info.privacy_level).toBe('PUBLIC_TO_EVERYONE');
+    expect(body.post_info.privacy_level).toBe('SELF_ONLY');
     expect(body.post_info.disable_duet).toBe(false);
   });
 
   it('throws the exact error format on a 4xx rejection', async () => {
     const fetchMock = vi.mocked(fetch);
+    mockCreatorInfo(fetchMock);
     fetchMock.mockResolvedValueOnce({
       ok: false,
       status: 401,
@@ -83,6 +101,7 @@ describe('initTikTokVideoPublish', () => {
 
   it('throws on a 5xx rejection', async () => {
     const fetchMock = vi.mocked(fetch);
+    mockCreatorInfo(fetchMock);
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500, text: async () => 'internal' } as never);
     await expect(initTikTokVideoPublish(baseParams)).rejects.toThrow(
       'TikTok video publish init failed: 500'
@@ -91,12 +110,14 @@ describe('initTikTokVideoPublish', () => {
 
   it('throws on a network error', async () => {
     const fetchMock = vi.mocked(fetch);
+    mockCreatorInfo(fetchMock);
     fetchMock.mockRejectedValueOnce(new Error('network down'));
     await expect(initTikTokVideoPublish(baseParams)).rejects.toThrow('network down');
   });
 
   it('throws when init returns no publish_id', async () => {
     const fetchMock = vi.mocked(fetch);
+    mockCreatorInfo(fetchMock);
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ data: {} }) } as never);
     await expect(initTikTokVideoPublish(baseParams)).rejects.toThrow('no publish_id');
   });
