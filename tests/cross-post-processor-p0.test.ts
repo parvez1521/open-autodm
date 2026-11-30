@@ -297,8 +297,8 @@ describe('processCrossPostJob', () => {
     expect(db.calls.filter((c) => c.op === 'update')).toHaveLength(0);
   });
 
-  it('fails a non-Facebook platform closed (P0 has no other platform yet)', async () => {
-    const db = setupDb(baseTarget({ platform: 'instagram' }), baseDraft(), basePage());
+  it('fails a not-yet-built platform closed (P1 has no YouTube yet)', async () => {
+    const db = setupDb(baseTarget({ platform: 'youtube' }), baseDraft(), basePage());
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
     expect(mocks.uploadFacebookVideo).not.toHaveBeenCalled();
     expect(updatesFor(db, 'cross_post_targets')).toContainEqual(

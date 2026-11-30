@@ -27,9 +27,10 @@ import {
   crossPostPublicUrl,
   normalizeHashtags,
   validateFacebookFields,
+  validateInstagramFields,
 } from '@/lib/publish/fields';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CrossPostDraftRow, CrossPostTargetRow } from '@/lib/types';
+import type { CrossPostDraftRow, CrossPostPlatform, CrossPostTargetRow, InstagramAccountRow } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -133,6 +134,89 @@ interface CreatePublishBody {
   durationSec?: unknown;
   width?: unknown;
   height?: unknown;
+  /** Multi-target shape (P1+): one entry per selected platform. When
+   * present and non-empty, the legacy facebookPageId path is skipped. */
+  targets?: unknown;
+}
+
+/** One platform entry of the multi-target body. */
+interface PublishTargetInput {
+  platform: string;
+  accountId: string;
+  fields: Record<string, unknown>;
+}
+
+function parseTargetInputs(value: unknown): PublishTargetInput[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const out: PublishTargetInput[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) return null;
+    const platform = (entry as Record<string, unknown>)['platform'];
+    const accountId = (entry as Record<string, unknown>)['accountId'];
+    const fields = (entry as Record<string, unknown>)['fields'];
+    if (typeof platform !== 'string' || typeof accountId !== 'string' || accountId.trim() === '') return null;
+    if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return null;
+    out.push({ platform, accountId: accountId.trim(), fields: fields as Record<string, unknown> });
+  }
+  return out;
+}
+
+type InstagramAccountLookup =
+  | { ok: true; account: InstagramAccountRow; workspaceId: string | null }
+  | { ok: false; response: Response };
+
+/**
+ * Loads one Instagram account for the caller, scoped to their
+ * ownership (legacy) or their resolved workspace (workspace mode) —
+ * the same scoping the Facebook Page helper applies. A caller
+ * supplied id is never trusted on its own.
+ */
+async function getInstagramAccountForRequest(
+  db: SupabaseClient,
+  user: { id: string },
+  request: Request,
+  accountId: string
+): Promise<InstagramAccountLookup> {
+  const notFound = () => Response.json({ error: 'Instagram account not found' }, { status: 404 });
+  if (!readWorkspaceFlags(process.env).workspaceRuntimeEnabled) {
+    const { data: account, error } = await db
+      .from('instagram_accounts')
+      .select('*')
+      .eq('id', accountId)
+      .eq('user_id', user.id)
+      .maybeSingle<InstagramAccountRow>();
+    if (error || !account) return { ok: false, response: notFound() };
+    if (!account.is_active) return { ok: false, response: notFound() };
+    const workspaceId =
+      (account as InstagramAccountRow & { workspace_id?: string | null }).workspace_id ?? null;
+    return { ok: true, account, workspaceId };
+  }
+
+  const header = request.headers.get('x-workspace-id');
+  let selector =
+    header && header.trim().length > 0
+      ? header
+      : new URL(request.url).searchParams.get('workspace');
+  if (!selector) {
+    const memberships = await listMembershipsForUser(db, user.id);
+    if (memberships.length === 1) selector = memberships[0]!.workspaceId;
+  }
+  const resolved = await resolveRouteWorkspaceContext(db, user.id, selector);
+  if (!resolved.ok) {
+    return {
+      ok: false,
+      response: Response.json({ error: resolved.message, code: resolved.code }, { status: resolved.status }),
+    };
+  }
+  const { data: account, error } = await db
+    .from('instagram_accounts')
+    .select('*')
+    .eq('id', accountId)
+    .eq('workspace_id', resolved.ctx.workspaceId)
+    .maybeSingle<InstagramAccountRow>();
+  if (error || !account) return { ok: false, response: notFound() };
+  if (!account.is_active) return { ok: false, response: notFound() };
+  return { ok: true, account, workspaceId: resolved.ctx.workspaceId };
 }
 
 function asNonEmptyString(value: unknown): string | null {
@@ -156,27 +240,16 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const title = asNonEmptyString(body.title);
-  const description = typeof body.description === 'string' ? body.description : '';
-  const hashtags = normalizeHashtags(
-    Array.isArray(body.hashtags) ? body.hashtags.join(' ') : typeof body.hashtags === 'string' ? body.hashtags : ''
-  );
-  const facebookPageId = asNonEmptyString(body.facebookPageId);
   const storagePath = asNonEmptyString(body.storagePath);
   const fileSizeBytes = asNumber(body.fileSizeBytes);
   const durationSec = asNumber(body.durationSec);
   const width = asNumber(body.width);
   const height = asNumber(body.height);
+  const targetInputs = parseTargetInputs(body.targets);
 
-  // ── Field validation ──────────────────────────────────────────────────
+  // ── Shared validation (both paths) ──────────────────────────────────
   if (!title) return Response.json({ error: 'Title is required.' }, { status: 400 });
-  if (!facebookPageId) return Response.json({ error: 'Facebook Page is required.' }, { status: 400 });
   if (!storagePath) return Response.json({ error: 'Video storage path is required.' }, { status: 400 });
-  if (description.length > MAX_FACEBOOK_DESCRIPTION_CHARS) {
-    return Response.json({ error: 'Description is too long.' }, { status: 400 });
-  }
-  const fieldErrors = validateFacebookFields({ title, description, hashtags });
-  if (fieldErrors.title) return Response.json({ error: fieldErrors.title }, { status: 400 });
-  if (fieldErrors.description) return Response.json({ error: fieldErrors.description }, { status: 400 });
 
   // The storage path must live in the caller's own folder and point at
   // a video file — a caller must not be able to publish another user's
@@ -189,11 +262,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Video must be between 1 byte and 50 MB.' }, { status: 400 });
   }
 
-  // ── Page ownership (legacy: user_id; workspace mode: resolved ctx) ───
-  const pageLookup = await getFacebookPageForRequest(db, user, request, facebookPageId);
-  if (!pageLookup.ok) return pageLookup.response;
-  const page = pageLookup.page;
-
   // The video must still exist: the 7-day cleanup deletes it once the
   // draft is terminal, so a draft is never reused — every publish
   // creates a fresh draft from a fresh upload.
@@ -204,6 +272,225 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Video storage is not configured.' }, { status: 500 });
   }
 
+  if (targetInputs) {
+    return createMultiTargetPost(db, user, request, {
+      title,
+      storagePath,
+      videoUrl,
+      fileSizeBytes,
+      durationSec,
+      width,
+      height,
+      targetInputs,
+    });
+  }
+
+  return createLegacyFacebookPost(db, user, request, {
+    title,
+    body,
+    storagePath,
+    videoUrl,
+    fileSizeBytes,
+    durationSec,
+    width,
+    height,
+  });
+}
+
+/**
+ * Multi-target path (P1+): one draft, one target row per selected
+ * platform, one job each. Every account is re-resolved through its
+ * ownership lookup before anything is written; a bad entry fails
+ * the whole request before any row is created.
+ */
+async function createMultiTargetPost(
+  db: SupabaseClient,
+  user: { id: string },
+  request: Request,
+  input: {
+    title: string;
+    storagePath: string;
+    videoUrl: string;
+    fileSizeBytes: number;
+    durationSec: number | null;
+    width: number | null;
+    height: number | null;
+    targetInputs: PublishTargetInput[];
+  }
+): Promise<Response> {
+  // Resolve + validate every target before writing anything.
+  type ResolvedTarget = {
+    platform: CrossPostPlatform;
+    socialAccountId: string;
+    fields: Record<string, unknown>;
+    workspaceId: string | null;
+  };
+  const resolved: ResolvedTarget[] = [];
+  const seenPlatforms = new Set<string>();
+  for (const entry of input.targetInputs) {
+    if (seenPlatforms.has(entry.platform)) {
+      return Response.json({ error: `Duplicate platform: ${entry.platform}.` }, { status: 400 });
+    }
+    seenPlatforms.add(entry.platform);
+
+    if (entry.platform === 'facebook') {
+      const fbTitle = asNonEmptyString(entry.fields['title']);
+      const fbDescription = typeof entry.fields['description'] === 'string' ? entry.fields['description'] : '';
+      const fbHashtags = normalizeHashtags(
+        Array.isArray(entry.fields['hashtags'])
+          ? (entry.fields['hashtags'] as unknown[]).join(' ')
+          : typeof entry.fields['hashtags'] === 'string'
+            ? entry.fields['hashtags']
+            : ''
+      );
+      if (!fbTitle) return Response.json({ error: 'Facebook title is required.' }, { status: 400 });
+      if (fbDescription.length > MAX_FACEBOOK_DESCRIPTION_CHARS) {
+        return Response.json({ error: 'Facebook description is too long.' }, { status: 400 });
+      }
+      const fieldErrors = validateFacebookFields({ title: fbTitle, description: fbDescription, hashtags: fbHashtags });
+      if (fieldErrors.title) return Response.json({ error: fieldErrors.title }, { status: 400 });
+      if (fieldErrors.description) return Response.json({ error: fieldErrors.description }, { status: 400 });
+      const pageLookup = await getFacebookPageForRequest(db, user, request, entry.accountId);
+      if (!pageLookup.ok) return pageLookup.response;
+      resolved.push({
+        platform: 'facebook',
+        socialAccountId: pageLookup.page.id,
+        fields: { title: fbTitle, description: fbDescription, hashtags: fbHashtags },
+        workspaceId: pageLookup.workspaceId ?? pageLookup.page.workspace_id ?? null,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'instagram') {
+      const caption = typeof entry.fields['caption'] === 'string' ? entry.fields['caption'] : '';
+      const igHashtags = normalizeHashtags(
+        Array.isArray(entry.fields['hashtags'])
+          ? (entry.fields['hashtags'] as unknown[]).join(' ')
+          : typeof entry.fields['hashtags'] === 'string'
+            ? entry.fields['hashtags']
+            : ''
+      );
+      const fieldErrors = validateInstagramFields({ caption, hashtags: igHashtags });
+      if (fieldErrors.caption) return Response.json({ error: fieldErrors.caption }, { status: 400 });
+      if (fieldErrors.hashtags) return Response.json({ error: fieldErrors.hashtags }, { status: 400 });
+      const accountLookup = await getInstagramAccountForRequest(db, user, request, entry.accountId);
+      if (!accountLookup.ok) return accountLookup.response;
+      resolved.push({
+        platform: 'instagram',
+        socialAccountId: accountLookup.account.id,
+        fields: { caption, hashtags: igHashtags },
+        workspaceId: accountLookup.workspaceId,
+      });
+      continue;
+    }
+
+    return Response.json({ error: `Platform '${entry.platform}' is not available yet.` }, { status: 400 });
+  }
+
+  // The draft's workspace is the first resolved account's (all targets
+  // of one draft belong to the same owner; workspace mode resolves one
+  // workspace per request, so they agree).
+  const workspaceId = resolved[0]?.workspaceId ?? null;
+
+  const { data: draft, error: draftError } = await db
+    .from('cross_post_drafts')
+    .insert({
+      user_id: user.id,
+      workspace_id: workspaceId,
+      title: input.title,
+      storage_path: input.storagePath,
+      video_url: input.videoUrl,
+      file_size_bytes: input.fileSizeBytes,
+      duration_sec: input.durationSec,
+      width: input.width,
+      height: input.height,
+      status: 'publishing',
+    })
+    .select('*')
+    .maybeSingle<CrossPostDraftRow>();
+  if (draftError || !draft) {
+    logger.error({ err: draftError, userId: user.id }, 'Failed to create cross-post draft');
+    return Response.json({ error: 'Failed to create post' }, { status: 500 });
+  }
+
+  const createdTargets: CrossPostTargetRow[] = [];
+  for (const target of resolved) {
+    const { data: targetRow, error: targetError } = await db
+      .from('cross_post_targets')
+      .insert({
+        draft_id: draft.id,
+        platform: target.platform,
+        social_account_id: target.socialAccountId,
+        status: 'pending',
+        fields: target.fields,
+      })
+      .select('*')
+      .maybeSingle<CrossPostTargetRow>();
+    if (targetError || !targetRow) {
+      logger.error({ err: targetError, userId: user.id, draftId: draft.id }, 'Failed to create cross-post target');
+      await db.from('cross_post_drafts').delete().eq('id', draft.id);
+      return Response.json({ error: 'Failed to create post' }, { status: 500 });
+    }
+    createdTargets.push(targetRow);
+  }
+
+  // Enqueue every target. If one fails to queue, the draft is rolled
+  // back; any job already enqueued fails closed ("target not found")
+  // because its row is gone — it can never publish anything.
+  const jobIds: (string | null)[] = [];
+  for (const targetRow of createdTargets) {
+    jobIds.push(await enqueueCrossPostTarget(db, targetRow, workspaceId));
+  }
+  if (jobIds.some((id) => id === null)) {
+    logger.error({ userId: user.id, draftId: draft.id }, 'Failed to enqueue a cross-post job - rolling back draft');
+    await db.from('cross_post_drafts').delete().eq('id', draft.id);
+    return Response.json({ error: 'Failed to queue the publish job. Try again.' }, { status: 500 });
+  }
+
+  logger.info({ userId: user.id, draftId: draft.id, jobIds }, 'Cross-post draft created and queued');
+  return Response.json({ draft, targets: createdTargets, jobIds }, { status: 201 });
+}
+
+/**
+ * Legacy P0 path: a single Facebook target (facebookPageId + flat
+ * title/description/hashtags). Kept byte-for-byte so the P0 client
+ * and its tests keep working.
+ */
+async function createLegacyFacebookPost(
+  db: SupabaseClient,
+  user: { id: string },
+  request: Request,
+  input: {
+    title: string;
+    body: CreatePublishBody;
+    storagePath: string;
+    videoUrl: string;
+    fileSizeBytes: number;
+    durationSec: number | null;
+    width: number | null;
+    height: number | null;
+  }
+): Promise<Response> {
+  const description = typeof input.body.description === 'string' ? input.body.description : '';
+  const hashtags = normalizeHashtags(
+    Array.isArray(input.body.hashtags) ? input.body.hashtags.join(' ') : typeof input.body.hashtags === 'string' ? input.body.hashtags : ''
+  );
+  const facebookPageId = asNonEmptyString(input.body.facebookPageId);
+
+  // ── Field validation ──────────────────────────────────────────────────
+  if (!facebookPageId) return Response.json({ error: 'Facebook Page is required.' }, { status: 400 });
+  if (description.length > MAX_FACEBOOK_DESCRIPTION_CHARS) {
+    return Response.json({ error: 'Description is too long.' }, { status: 400 });
+  }
+  const fieldErrors = validateFacebookFields({ title: input.title, description, hashtags });
+  if (fieldErrors.title) return Response.json({ error: fieldErrors.title }, { status: 400 });
+  if (fieldErrors.description) return Response.json({ error: fieldErrors.description }, { status: 400 });
+
+  // ── Page ownership (legacy: user_id; workspace mode: resolved ctx) ───
+  const pageLookup = await getFacebookPageForRequest(db, user, request, facebookPageId);
+  if (!pageLookup.ok) return pageLookup.response;
+  const page = pageLookup.page;
+
   const workspaceId = pageLookup.workspaceId ?? page.workspace_id ?? null;
 
   // ── Insert draft + target, then enqueue ──────────────────────────────
@@ -212,13 +499,13 @@ export async function POST(request: Request): Promise<Response> {
     .insert({
       user_id: user.id,
       workspace_id: workspaceId,
-      title,
-      storage_path: storagePath,
-      video_url: videoUrl,
-      file_size_bytes: fileSizeBytes,
-      duration_sec: durationSec,
-      width,
-      height,
+      title: input.title,
+      storage_path: input.storagePath,
+      video_url: input.videoUrl,
+      file_size_bytes: input.fileSizeBytes,
+      duration_sec: input.durationSec,
+      width: input.width,
+      height: input.height,
       status: 'publishing',
     })
     .select('*')
@@ -235,7 +522,7 @@ export async function POST(request: Request): Promise<Response> {
       platform: 'facebook',
       social_account_id: page.id,
       status: 'pending',
-      fields: { title, description, hashtags },
+      fields: { title: input.title, description, hashtags },
     })
     .select('*')
     .maybeSingle<CrossPostTargetRow>();

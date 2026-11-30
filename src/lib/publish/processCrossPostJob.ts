@@ -26,17 +26,25 @@ import { createLogger } from '@/lib/logger';
 import { debugLog } from '@/lib/debugLog';
 import { decrypt } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
-import { AccountOnPause } from '@/lib/automation/processJob';
+import { AccountOnPause, pauseAccount } from '@/lib/automation/processJob';
 import { AccountPausedMetaError, NonRetryableMetaError } from '@/lib/instagram/errors';
 import { pauseFacebookPage } from '@/lib/automation/processFacebookJob';
 import { facebookVideoUrl, getFacebookVideoStatus, uploadFacebookVideo } from '@/lib/facebook/publish';
-import { buildFacebookDescription, crossPostPublicUrl } from '@/lib/publish/fields';
+import {
+  createInstagramReelContainer,
+  getInstagramContainerStatus,
+  getInstagramMediaPermalink,
+  publishInstagramContainer,
+} from '@/lib/instagram/publish';
+import { buildFacebookDescription, buildInstagramCaption, crossPostPublicUrl } from '@/lib/publish/fields';
 import type {
   CrossPostDraftRow,
   CrossPostFacebookFields,
+  CrossPostInstagramFields,
   CrossPostJobPayload,
   CrossPostTargetRow,
   FacebookPageRow,
+  InstagramAccountRow,
 } from '@/lib/types';
 
 const logger = createLogger('cross-post');
@@ -102,8 +110,12 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
     throw new Error(`Cross-post draft ${payload.draftId} not found`);
   }
 
-  // P0 only publishes to Facebook. A later platform reusing this
-  // processor would branch here; an unknown platform fails closed.
+  // P1 adds Instagram; P2/P3 add YouTube/LinkedIn the same way.
+  // An unknown platform fails closed.
+  if (targetRow.platform === 'instagram') {
+    await processInstagramTarget(db, targetRow, draftRow, payload);
+    return;
+  }
   if (targetRow.platform !== 'facebook') {
     await markTargetFailed(db, targetRow.id, draftRow.id, `Platform '${targetRow.platform}' is not available yet.`);
     return;
@@ -224,4 +236,218 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
     return;
   }
   throw new CrossPostStillProcessing(`Facebook video ${videoId} is still processing`);
+}
+
+/**
+ * Instagram Reel target (P1 2026-11-30). Container flow:
+ * create container → poll until FINISHED → publish → permalink.
+ *
+ * Idempotency has two levels. (1) A retry with a published media id
+ * (platform_post_id) skips everything and just finishes the status —
+ * the publish call already succeeded. (2) A retry with a container id
+ * (fields._containerId) reuses that container instead of creating a
+ * second one. A container that reports PUBLISHED means an earlier
+ * publish call succeeded but its response was lost — the Reel is
+ * live, so the target is marked published without a link (the media
+ * id is not recoverable from the container).
+ *
+ * The content_publish permission gate: when Meta rejects the
+ * container create or the publish call for lack of the permission,
+ * the IG lib throws a NonRetryable error carrying the plain App
+ * Review message, and the target fails terminally with it — no
+ * retry loop, no cryptic code.
+ */
+async function processInstagramTarget(
+  db: SupabaseClient,
+  targetRow: CrossPostTargetRow,
+  draftRow: CrossPostDraftRow,
+  payload: CrossPostJobPayload
+): Promise<void> {
+  const env = getEnv();
+
+  // Mark processing (only from pending — a retry after a crash resumes here).
+  if (targetRow.status === 'pending') {
+    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
+  }
+
+  const { data: accountRow, error: accountError } = await db
+    .from('instagram_accounts')
+    .select('*')
+    .eq('id', targetRow.social_account_id)
+    .maybeSingle<InstagramAccountRow>();
+  if (accountError || !accountRow || !accountRow.is_active) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'Instagram account is no longer connected. Reconnect it in Settings and try again.');
+    return;
+  }
+  // Tenant check (P18 rule), same as the Facebook branch: the account
+  // must belong to the draft's owner and, when both are bound, to the
+  // same workspace. instagram_accounts carries workspace_id in the DB
+  // (workspace mode); the row type does not, so read it via a cast.
+  if (accountRow.user_id !== draftRow.user_id) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'Instagram account does not belong to this post.');
+    return;
+  }
+  const accountWorkspaceId = (accountRow as InstagramAccountRow & { workspace_id?: string | null }).workspace_id ?? null;
+  if (payload.workspaceId && accountWorkspaceId && payload.workspaceId !== accountWorkspaceId) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'Tenant context mismatch: Instagram workspace does not match the post.');
+    return;
+  }
+  if (draftRow.workspace_id && accountWorkspaceId && draftRow.workspace_id !== accountWorkspaceId) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'Tenant context mismatch: Instagram workspace does not match the post.');
+    return;
+  }
+  // Circuit breaker: a paused account resumes after the pause lifts.
+  if (accountRow.paused_until && new Date(accountRow.paused_until).getTime() > Date.now()) {
+    throw new AccountOnPause(new Date(accountRow.paused_until).getTime());
+  }
+
+  let accessToken: string;
+  try {
+    accessToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
+  } catch {
+    logger.error({ accountId: accountRow.id }, 'Cross-post Instagram token decryption failed');
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'Could not read the Instagram token. Reconnect the account in Settings and try again.');
+    return;
+  }
+
+  // (1) A previous publish already returned a media id — the Reel is
+  // live; just fetch its permalink and finish.
+  if (targetRow.platform_post_id) {
+    let permalinkUrl: string | null = null;
+    try {
+      permalinkUrl = (await getInstagramMediaPermalink(targetRow.platform_post_id, accessToken)).permalinkUrl;
+    } catch {
+      logger.warn({ mediaId: targetRow.platform_post_id }, 'Instagram permalink fetch failed after republish — marking published without a link');
+    }
+    await db
+      .from('cross_post_targets')
+      .update({
+        status: 'published',
+        platform_post_url: permalinkUrl,
+        published_at: new Date().toISOString(),
+        error_message: null,
+      })
+      .eq('id', targetRow.id);
+    await rollupDraftStatus(db, draftRow.id);
+    return;
+  }
+
+  const fields = targetRow.fields as CrossPostInstagramFields;
+  const caption = buildInstagramCaption(fields.caption ?? '', fields.hashtags ?? []);
+  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path);
+
+  // (2) Container — created once, reused on retry via fields._containerId.
+  let containerId = fields._containerId ?? null;
+  if (!containerId) {
+    try {
+      const created = await createInstagramReelContainer(accountRow.instagram_user_id, accessToken, {
+        videoUrl,
+        caption,
+      });
+      containerId = created.containerId;
+      await db
+        .from('cross_post_targets')
+        .update({ fields: { ...fields, _containerId: containerId } })
+        .eq('id', targetRow.id);
+    } catch (err) {
+      if (err instanceof AccountPausedMetaError) {
+        await pauseAccount(accountRow.id, `Meta policy block (code ${err.code}): ${err.message}`);
+        await markTargetFailed(db, targetRow.id, draftRow.id, err.message);
+        return;
+      }
+      if (err instanceof NonRetryableMetaError) {
+        await markTargetFailed(db, targetRow.id, draftRow.id, err.message);
+        return;
+      }
+      throw err; // transient — the engine retries with backoff
+    }
+  }
+
+  // Poll the container, then publish when it is ready.
+  let containerStatus;
+  try {
+    containerStatus = await getInstagramContainerStatus(containerId, accessToken);
+  } catch (err) {
+    if (err instanceof NonRetryableMetaError) {
+      await markTargetFailed(db, targetRow.id, draftRow.id, err.message);
+      return;
+    }
+    throw err;
+  }
+
+  if (containerStatus.status === 'IN_PROGRESS' || containerStatus.status === 'unknown') {
+    throw new CrossPostStillProcessing(`Instagram Reel container ${containerId} is still processing`);
+  }
+  if (containerStatus.status === 'ERROR') {
+    await markTargetFailed(
+      db,
+      targetRow.id,
+      draftRow.id,
+      'Instagram could not process this video. Try a different export (MP4, H.264 video + AAC audio).'
+    );
+    return;
+  }
+  if (containerStatus.status === 'EXPIRED') {
+    await markTargetFailed(
+      db,
+      targetRow.id,
+      draftRow.id,
+      'The Instagram upload expired before it finished. Retry to create a fresh upload.'
+    );
+    return;
+  }
+  if (containerStatus.status === 'PUBLISHED') {
+    // The Reel is live (an earlier publish call succeeded but its
+    // response was lost). The media id is not recoverable from the
+    // container, so the target is marked published without a link.
+    await db
+      .from('cross_post_targets')
+      .update({ status: 'published', published_at: new Date().toISOString(), error_message: null })
+      .eq('id', targetRow.id);
+    debugLog('instagram', 'info', 'cross_post_published', 'ok',
+      `Cross-post published to Instagram (container already published) - containerId=${containerId}`,
+      { targetId: targetRow.id, draftId: draftRow.id });
+    await rollupDraftStatus(db, draftRow.id);
+    return;
+  }
+
+  // FINISHED → publish the container.
+  let mediaId: string;
+  try {
+    const published = await publishInstagramContainer(accountRow.instagram_user_id, accessToken, containerId);
+    mediaId = published.mediaId;
+  } catch (err) {
+    if (err instanceof AccountPausedMetaError) {
+      await pauseAccount(accountRow.id, `Meta policy block (code ${err.code}): ${err.message}`);
+      await markTargetFailed(db, targetRow.id, draftRow.id, err.message);
+      return;
+    }
+    if (err instanceof NonRetryableMetaError) {
+      await markTargetFailed(db, targetRow.id, draftRow.id, err.message);
+      return;
+    }
+    throw err;
+  }
+
+  // Permalink is best effort — a missing link still counts as published.
+  let permalinkUrl: string | null = null;
+  try {
+    permalinkUrl = (await getInstagramMediaPermalink(mediaId, accessToken)).permalinkUrl;
+  } catch {
+    logger.warn({ mediaId }, 'Instagram permalink fetch failed — marking published without a link');
+  }
+
+  await db
+    .from('cross_post_targets')
+    .update({
+      status: 'published',
+      platform_post_id: mediaId,
+      platform_post_url: permalinkUrl,
+      published_at: new Date().toISOString(),
+      error_message: null,
+    })
+    .eq('id', targetRow.id);
+  debugLog('instagram', 'info', 'cross_post_published', 'ok',
+    `Cross-post published to Instagram - mediaId=${mediaId}`, { targetId: targetRow.id, draftId: draftRow.id });
+  await rollupDraftStatus(db, draftRow.id);
 }

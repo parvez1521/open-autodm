@@ -351,9 +351,9 @@ export interface JobQueueRow {
 
 /**
  * Platforms the Publish section can target. P0 creates only 'facebook'
- * rows; the rest are listed now so later phases add publishers without
- * touching the shared types (the DB CHECK in migration
- * 20261130000001 already lists the same set).
+ * rows; P1 adds 'instagram'. The rest are listed now so later phases
+ * add publishers without touching the shared types (the DB CHECK in
+ * migration 20261130000001 already lists the same set).
  */
 export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x';
 
@@ -368,6 +368,21 @@ export interface CrossPostFacebookFields {
   description: string;
   /** Hashtags without the '#' (appended to the description at publish). */
   hashtags: string[];
+}
+
+/** Instagram Reel target fields (P1). */
+export interface CrossPostInstagramFields {
+  /** Caption text, without hashtags. */
+  caption: string;
+  /** Hashtags without the '#' (appended to the caption at publish). */
+  hashtags: string[];
+  /**
+   * Internal: the media container id created by the processor.
+   * Stored here (not in platform_post_id, which holds the published
+   * media id) so a retry reuses the same container instead of
+   * creating a second one. Never set by the client.
+   */
+  _containerId?: string;
 }
 
 /** Payload of a job_queue row with job_type 'cross_post'. The processor
@@ -411,7 +426,7 @@ export interface CrossPostTargetRow {
    * social_accounts row id for later platforms. No FK by design. */
   social_account_id: string;
   status: CrossPostTargetStatus;
-  fields: CrossPostFacebookFields | Record<string, unknown>;
+  fields: CrossPostFacebookFields | CrossPostInstagramFields | Record<string, unknown>;
   platform_post_id: string | null;
   platform_post_url: string | null;
   error_message: string | null;

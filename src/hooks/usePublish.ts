@@ -40,6 +40,38 @@ export function useFacebookPageOptions() {
   });
 }
 
+/** Connected Instagram accounts (GET /api/instagram/accounts). The token is
+ * never returned — this hook only needs id + name for the picker. */
+export interface InstagramAccountOption {
+  id: string;
+  instagram_user_id: string;
+  username: string | null;
+  name: string | null;
+  profile_picture_url: string | null;
+  is_active: boolean;
+  is_paused: boolean;
+}
+
+export function useInstagramAccountOptions() {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-instagram-accounts', requestScope.workspaceId]
+        : ['publish-instagram-accounts'],
+    queryFn: () =>
+      sendWorkspaceRequest<{ accounts: InstagramAccountOption[] }>(requestScope, '/instagram/accounts').then(
+        (r) => r.accounts.filter((a) => a.is_active)
+      ),
+    enabled: requestScope.kind !== 'unavailable',
+    staleTime: 60 * 1000,
+  });
+}
+
 /** The caller's cross-post drafts with per-platform targets. Polls
  * every 10s while any target is still queued/publishing, so the
  * status flips to Published without a manual refresh; idle otherwise. */

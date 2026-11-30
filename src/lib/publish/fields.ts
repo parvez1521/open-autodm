@@ -26,6 +26,11 @@ export const MAX_FACEBOOK_TITLE_CHARS = 255;
 export const MAX_FACEBOOK_DESCRIPTION_CHARS = 63206;
 export const MAX_HASHTAGS = 30;
 
+/** Instagram caption limit (Meta: 2,200 characters, hashtags included). */
+export const MAX_INSTAGRAM_CAPTION_CHARS = 2200;
+/** Instagram hashtag limit per caption (Meta: 30). */
+export const MAX_INSTAGRAM_HASHTAGS = 30;
+
 /** Human-readable file-size error (or null when the file is fine). */
 export function validateVideoFile(file: { size: number; type: string; name: string }): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
@@ -89,6 +94,46 @@ export function validateFacebookFields(input: {
   }
   if (input.description.length > MAX_FACEBOOK_DESCRIPTION_CHARS) {
     errors.description = `Description must be ${MAX_FACEBOOK_DESCRIPTION_CHARS} characters or fewer.`;
+  }
+  return errors;
+}
+
+export interface InstagramFieldErrors {
+  caption?: string;
+  hashtags?: string;
+}
+
+/** Caption + hashtags as Instagram receives them (tags on a blank line). */
+export function buildInstagramCaption(caption: string, hashtags: string[]): string {
+  const base = caption.trim();
+  if (hashtags.length === 0) return base;
+  const tagLine = hashtags.map((t) => `#${t}`).join(' ');
+  return base ? `${base}\n\n${tagLine}` : tagLine;
+}
+
+/** Short UI note shown on the Instagram section until Meta approves
+ * content_publish (App Review pending since 2026-11-30). */
+export const INSTAGRAM_PUBLISH_GATE_NOTE =
+  'Instagram publishing needs the instagram_business_content_publish permission — it is waiting on Meta App Review. Once approved, reconnect this Instagram account in Settings and publishing will work.';
+
+/** UI hint: the three Instagram fields the API cannot set (plan §4b). */
+export const INSTAGRAM_MANUAL_STEPS_NOTE =
+  'Song, collaborator and location cannot be set by the Instagram API — add them in the Instagram app after the Reel is published.';
+
+/** Returns field errors (empty object = valid). The caption may be
+ * empty when hashtags carry the post, but the combined caption must
+ * fit Meta's 2,200-character limit. */
+export function validateInstagramFields(input: {
+  caption: string;
+  hashtags: string[];
+}): InstagramFieldErrors {
+  const errors: InstagramFieldErrors = {};
+  const combined = buildInstagramCaption(input.caption, input.hashtags);
+  if (combined.length > MAX_INSTAGRAM_CAPTION_CHARS) {
+    errors.caption = `Caption with hashtags must be ${MAX_INSTAGRAM_CAPTION_CHARS} characters or fewer.`;
+  }
+  if (input.hashtags.length > MAX_INSTAGRAM_HASHTAGS) {
+    errors.hashtags = `At most ${MAX_INSTAGRAM_HASHTAGS} hashtags.`;
   }
   return errors;
 }
