@@ -545,13 +545,28 @@ export function NewAutomationModal({ isOpen, onClose, editAutomation, accountId,
                         onClick={handleClose}
                     />
 
-                    {/* Modal */}
+                    {/* Modal
+                        Height (2026-12-01, post-picker scroll fix): the
+                        panel needs a DEFINITE height on the picker step
+                        (step 1 "Choose a post") as well as configure
+                        (step 2) — not just step 2. Without it the panel
+                        sizes to content, the `h-full` chain (content
+                        wrapper -> step transition -> SelectPostStep ->
+                        grid) never resolves to a definite height, the
+                        grid grows to its full content height, and the
+                        panel's `overflow-hidden` clips everything below
+                        the fold: the wheel does nothing, older posts
+                        never appear, and the "Load more" button below
+                        the grid is unreachable. Step 2 already had
+                        `h-full` (which is why its form scrolls); step 0
+                        keeps its content-driven height (short trigger
+                        list, unchanged). */}
                     <motion.div
                         initial={{ opacity: 0, scale: 0.98, y: 12 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.98, y: 12 }}
                         transition={{ type: "spring", damping: 30, stiffness: 300 }}
-                        className={`relative w-full ${step === 2 ? "h-full" : ""} max-w-[96vw] lg:max-w-6xl max-h-[92vh] bg-background border border-border rounded-xl shadow-2xl flex flex-col overflow-hidden z-10`}
+                        className={`relative w-full ${step === 0 ? "" : "h-full"} max-w-[96vw] lg:max-w-6xl max-h-[92vh] bg-background border border-border rounded-xl shadow-2xl flex flex-col overflow-hidden z-10`}
                     >
                         {/* Header */}
                         <div className="h-12 shrink-0 border-b border-border flex items-center justify-between px-4 gap-3">
@@ -624,7 +639,17 @@ export function NewAutomationModal({ isOpen, onClose, editAutomation, accountId,
                             until its exit finished, which deadlocked
                             the outer close (see the portal note above)
                             and left the picker orphaned. */}
-                        <div className="flex-auto min-h-0 overflow-hidden">
+                        {/* Flex chain (2026-12-01, post-picker scroll fix):
+                            the step area is a flex column all the way
+                            down (content wrapper -> motion.div -> step
+                            root), so no step's height depends on a
+                            `h-full` percentage resolving through a flex
+                            item — the exact chain Safari failed to
+                            resolve on step 1, which left the picker
+                            grid at content height and unscrollable.
+                            Each link is `flex-1 min-h-0` (definite via
+                            flex, not via percentage). */}
+                        <div className="flex-auto min-h-0 overflow-hidden flex flex-col">
                             <AnimatePresence>
                                 <motion.div
                                     key={step}
@@ -632,7 +657,7 @@ export function NewAutomationModal({ isOpen, onClose, editAutomation, accountId,
                                     animate={{ opacity: 1, x: 0 }}
                                     exit={{ opacity: 0, x: -8 }}
                                     transition={{ duration: 0.15, ease: "easeOut" }}
-                                    className="w-full h-full"
+                                    className="w-full flex-1 min-h-0 flex flex-col"
                                 >
                                     {step === 0 && (
                                         <SelectTypeStep

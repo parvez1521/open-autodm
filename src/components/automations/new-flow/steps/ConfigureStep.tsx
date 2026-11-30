@@ -1281,7 +1281,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
     };
 
     return (
-        <div className="flex flex-col h-full overflow-hidden">
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
             {/* Form / Preview switch - small screens only. Below xl the
                 phone preview used to be unreachable (hidden xl:flex with
                 no way to see it); xl still shows both side by side. */}

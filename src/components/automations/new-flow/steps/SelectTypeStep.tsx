@@ -40,7 +40,7 @@ export function SelectTypeStep({ onSelect, onTemplateSelect, selectedType, showF
         return channel !== "facebook" || showFacebookTriggers;
     });
     return (
-        <div className="flex flex-col items-center justify-center w-full h-full p-6 overflow-y-auto">
+        <div className="flex flex-col items-center justify-center w-full flex-1 min-h-0 p-6 overflow-y-auto">
             <div className="max-w-2xl w-full mx-auto space-y-8 pb-8">
                 <div className="text-center space-y-1.5 pt-6">
                     <h2 className="text-xl font-heading font-semibold tracking-tight text-foreground">

@@ -80,8 +80,15 @@ export function SelectPostStep({ onSelect, selectedPost, flowName, instagramAcco
 
     const hasMore = shouldShowLoadMore(hasNextPage);
 
+    // Flex root (2026-12-01, post-picker scroll fix): `flex-1 min-h-0`
+    // (not `h-full`) so the step's height comes from the modal's flex
+    // chain, never from a percentage resolving through a flex item —
+    // the chain Safari failed to resolve, which left this grid at
+    // content height and unscrollable. The grid below is `flex-auto
+    // min-h-0 overflow-y-auto`, so it now gets a constrained height
+    // and scrolls, and the "Load more" button under it is reachable.
     return (
-        <div className="flex flex-col w-full h-full">
+        <div className="flex flex-col w-full flex-1 min-h-0">
             {/* Top bar */}
             <div className="sticky top-0 z-20 bg-background border-b border-border">
                 <div className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

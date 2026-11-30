@@ -192,24 +192,38 @@ describe('#5 — editor AI fields: prompt textarea + auto-growing textareas', ()
   });
 });
 
-describe('#7 — dialog sizing: tall panel only for the editor step', () => {
+describe('#7 — dialog sizing: tall panel for the picker and editor steps', () => {
   const modal = readSrc('components/automations/new-flow/NewAutomationModal.tsx');
   const picker = readSrc('components/automations/new-flow/steps/SelectPostStep.tsx');
   const step = readSrc('components/automations/new-flow/steps/ConfigureStep.tsx');
 
-  it('panel is h-full only on step 2', () => {
-    expect(modal).toContain('step === 2 ? "h-full" : ""');
+  // Superseded 2026-12-01 (post-picker scroll fix): the panel was
+  // h-full ONLY on step 2, which left step 1 ("Choose a post") sized
+  // to content — the picker's `h-full` chain never resolved, the grid
+  // grew to full content height, and the panel's overflow-hidden
+  // clipped everything below the fold, so the grid could not scroll
+  // and Load more was unreachable. The panel is now h-full on steps
+  // 1 and 2 (step 0 keeps its content-driven height).
+
+  it('panel is h-full on the picker and editor steps, not only step 2', () => {
+    expect(modal).not.toContain('step === 2 ? "h-full" : ""');
+    expect(modal).toContain('step === 0 ? "" : "h-full"');
     expect(modal).toContain('max-h-[92vh]');
   });
 
-  it('content wrapper and picker grid size to content with min-h-0', () => {
-    expect(modal).toContain('<div className="flex-auto min-h-0 overflow-hidden">');
+  it('content wrapper and step transition are a flex column, grid stays the scroll container', () => {
+    expect(modal).toContain('<div className="flex-auto min-h-0 overflow-hidden flex flex-col">');
+    expect(modal).toContain('w-full flex-1 min-h-0 flex flex-col');
     expect(picker).toContain('<div className="flex-auto min-h-0 overflow-y-auto p-5 custom-scrollbar">');
     expect(modal).not.toContain('<div className="flex-1 overflow-hidden">');
   });
 
   it('ConfigureStep keeps its tall scroll area exactly as before', () => {
-    expect(step).toContain('flex flex-col h-full overflow-hidden');
+    // Root is now flex-1 min-h-0 (not h-full) so its height comes
+    // from the modal's flex chain; the tall scroll area itself — the
+    // inner flex-1 overflow-y-auto form column — is unchanged.
+    expect(step).toContain('flex flex-col flex-1 min-h-0 overflow-hidden');
+    expect(step).toContain('flex-1 min-w-0 overflow-y-auto overflow-x-clip p-5 space-y-6 custom-scrollbar');
   });
 });
 
