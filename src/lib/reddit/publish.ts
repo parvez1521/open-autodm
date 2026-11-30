@@ -91,3 +91,47 @@ export async function publishRedditPost(params: RedditPublishParams): Promise<Re
   }
   return { postId: data.name, postUrl: data.url };
 }
+
+export interface RedditFlairTemplate {
+  id: string;
+  text: string;
+  /** Whether the user may edit the flair text. */
+  textEditable: boolean;
+}
+
+/**
+ * Lists a subreddit's link flair templates (for the composer's flair
+ * picker). Returns [] when the subreddit has no templates — the
+ * composer then sends free-text flair only, which Reddit accepts
+ * only where the subreddit allows it.
+ */
+export async function listRedditFlairTemplates(
+  accessToken: string,
+  subreddit: string
+): Promise<RedditFlairTemplate[]> {
+  const res = await fetchWithTimeout(
+    `https://oauth.reddit.com/r/${encodeURIComponent(subreddit)}/api/link_flair_v2`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'User-Agent': REDDIT_USER_AGENT,
+      },
+    },
+    PUBLISH_TIMEOUT_MS
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Reddit flair list failed: ${res.status} ${text.slice(0, 200)}`);
+  }
+  const json = (await res.json()) as unknown;
+  if (!Array.isArray(json)) return [];
+  return json
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .filter((item) => typeof item.id === 'string' && typeof item.text === 'string')
+    .map((item) => ({
+      id: item.id as string,
+      text: item.text as string,
+      textEditable: item.text_editable === true,
+    }));
+}

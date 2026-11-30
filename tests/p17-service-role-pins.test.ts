@@ -272,6 +272,87 @@ const CLASSIFIED: Record<string, Classified> = {
     exceptionReason:
       'OAuth callback (LinkedIn, 2026-11-30): identity comes exclusively from the signed state JWT; the social_accounts upsert is scoped to that userId with the (platform, platform_user_id) unique key, so one user can never overwrite another user\'s profile row.',
   },
+  // Cross-posting module (2026-11-30): TikTok OAuth callback —
+  // same OAuth-state contract as the YouTube/LinkedIn callbacks.
+  'app/api/tiktok/callback/route.ts': {
+    kind: 'oauth-state',
+    tokens: ['verifyOAuthState', 'createServiceClient()'],
+    exceptionReason:
+      'OAuth callback (TikTok, 2026-11-30): identity comes exclusively from the signed state JWT; the social_accounts upsert is scoped to that userId with the (platform, platform_user_id) unique key, so one user can never overwrite another user\'s TikTok row.',
+  },
+  // Cross-posting module (2026-11-30): Threads OAuth callback —
+  // same OAuth-state contract as the YouTube/LinkedIn callbacks.
+  'app/api/threads/callback/route.ts': {
+    kind: 'oauth-state',
+    tokens: ['verifyOAuthState', 'createServiceClient()'],
+    exceptionReason:
+      'OAuth callback (Threads, 2026-11-30): identity comes exclusively from the signed state JWT; the social_accounts upsert is scoped to that userId with the (platform, platform_user_id) unique key, so one user can never overwrite another user\'s Threads row.',
+  },
+  // Cross-posting module (2026-11-30): Pinterest OAuth callback —
+  // same OAuth-state contract as the YouTube/LinkedIn callbacks.
+  'app/api/pinterest/callback/route.ts': {
+    kind: 'oauth-state',
+    tokens: ['verifyOAuthState', 'createServiceClient()'],
+    exceptionReason:
+      'OAuth callback (Pinterest, 2026-11-30): identity comes exclusively from the signed state JWT; the social_accounts upsert is scoped to that userId with the (platform, platform_user_id) unique key, so one user can never overwrite another user\'s Pinterest row.',
+  },
+  // Cross-posting module (2026-11-30): Reddit OAuth callback —
+  // same OAuth-state contract as the YouTube/LinkedIn callbacks.
+  'app/api/reddit/callback/route.ts': {
+    kind: 'oauth-state',
+    tokens: ['verifyOAuthState', 'createServiceClient()'],
+    exceptionReason:
+      'OAuth callback (Reddit, 2026-11-30): identity comes exclusively from the signed state JWT; the social_accounts upsert is scoped to that userId with the (platform, platform_user_id) unique key, so one user can never overwrite another user\'s Reddit row.',
+  },
+  // Cross-posting module (2026-11-30): publish accounts — the
+  // caller lists/connects only their own social_accounts rows
+  // (user_id-scoped reads/writes; tokens are verified live before
+  // storage and never returned).
+  'app/api/publish/accounts/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', "eq('user_id', user.id)"],
+  },
+  // Cross-posting module (2026-11-30): account disconnect — the row
+  // is loaded by id AND the caller's user_id before soft-disconnect.
+  'app/api/publish/accounts/[id]/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', "eq('user_id', user.id)"],
+  },
+  // Cross-posting module (2026-11-30): media library — list/delete/
+  // register are scoped to the caller's own Storage folder
+  // (user.id prefix) and their own cross_post_media rows.
+  'app/api/publish/media/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', "eq('user_id', user.id)"],
+  },
+  // Cross-posting module (2026-11-30): publishing activity — attempts
+  // are scoped to the caller's drafts (draft ids are fetched by
+  // user_id first; attempts carry no user_id of their own).
+  'app/api/publish/activity/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', "eq('user_id', user.id)"],
+  },
+  // Cross-posting module (2026-11-30): publish-now — the draft is
+  // loaded by id AND the caller's user_id, and only its pending
+  // targets' queued jobs are moved to now (no new jobs created).
+  'app/api/publish/[draftId]/publish-now/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', "eq('user_id', user.id)"],
+  },
+  // Cross-posting module (2026-11-30): Pinterest boards — the
+  // caller's own Pinterest account row (user_id-scoped) supplies the
+  // token; the token is never returned.
+  'app/api/pinterest/boards/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', "eq('user_id', user.id)"],
+  },
+  // Cross-posting module (2026-11-30): Reddit flair — the caller's
+  // own Reddit account row (user_id-scoped) supplies the token; the
+  // token is never returned.
+  'app/api/reddit/flair/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', "eq('user_id', user.id)"],
+  },
   // Cross-post job processor (2026-11-30): runs only inside the engine
   // drain; before any send it re-derives the tenant from the DB —
   // the Page must belong to the draft owner and, when bound, to the
@@ -630,9 +711,9 @@ describe('P17/B source scan: service-role importer classification', () => {
     expect(stale).toEqual([]);
   });
 
-  it('counts reconcile with the audit: 71 importing files, 131 executable call sites (P19: accept route declassified, workspaces POST service call removed; P30/AA-6: workspaces GET + members GET + members/[userId] declassified, 4 read call sites removed; launch prep 2026-11-07: waitlist route classified as a platform-singleton exception, +1 file, +1 call site; subscription wiring 2026-11-08: four billing routes classified — checkout/trial/status user-session+owner-check, webhook webhook-hmac — +4 files, +4 call sites; owner admin panel 2026-11-09: /admin page classified as a platform-singleton exception — +1 file, +1 call site; customer fixes 2026-11-09: accept route re-classified as an entitlement-gate exception (flag-gated read-only teamSeats check) — +1 file, +1 call site; plan-choice routing 2026-11-10: dashboard server wrapper + billing/plan-choice route classified user-session+owner-check (caller-scoped workspace read; caller-only app_metadata stamp) — +2 files, +2 call sites; Task F 2026-11-10: lib/billing/planChoiceServer classified user-session+owner-check (the post-auth resolver; caller-scoped reads only) — +1 file, +1 call site; workspace-mode connect default 2026-11-11: instagram/connect route gains one service-client call to resolve the single membership of the caller for the default-workspace binding (file already classified) — +1 call site; post-picker paste-link 2026-11-15: instagram/posts resolve route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; six-feature batch 2026-11-17: leads route classified user-session+owner-check (caller-scoped automations boundary; legacy + workspace branches) — +1 file, +2 call sites; link-click redirect route classified code-as-credential (unguessable short code is the credential; redirect-only, exposes no data) — +1 file, +1 call site; link-click tracking in the DM engine adds one service-client call in deliverResponsesBestEffort (file already classified); contacts CSV export 2026-11-17: contacts/export route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; Facebook Page automation 2026-11-19: seven FB API routes (connect/callback/accounts/disconnect/posts/resolve/resubscribe) + processFacebookWebhook + processFacebookJob classified — +9 files, +15 call sites; contacts.ts gains two FB-twin service-client calls (recordFacebookContactInteraction / stampFacebookContactWorkspace — file already classified) — +2 call sites; post thumbnails 2026-11-22: instagram/posts + facebook/posts thumbnails routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the list routes; legacy + workspace branches) — +2 files, +2 call sites; duplicate automation 2026-11-22: automations/[id]/duplicate route classified user-session+owner-check (caller-scoped automation read + copy insert, same guard as the [id] route; legacy + workspace branches) — +1 file, +2 call sites; profile pictures (UI polish 2026-11-25): instagram/accounts + facebook/pages pictures routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the thumbnails routes; legacy + workspace branches) — +2 files, +2 call sites; save-contacts toggle (2026-11-27): contacts/settings route classified user-session+owner-check (caller-scoped profiles read + upsert-by-id, GET + PATCH) — +1 file, +2 call sites; cross-posting P0 (2026-11-30): publish route (GET + POST) + publish retry route + cross-post processor classified — publish routes user-session+owner-check (caller-scoped draft reads, Page ownership lookup), processor internal-helper (tenant re-verified from the DB before any send) — +3 files, +4 call sites; cross-posting P2 (2026-11-30): youtube/callback route classified oauth-state (identity from the signed state JWT only) + social-accounts list route classified user-session+owner-check (caller-scoped read, no tokens returned) — +2 files, +2 call sites; cross-posting P3 (2026-11-30): linkedin/callback route classified oauth-state (identity from the signed state JWT only) — +1 file, +1 call site)', () => {
+  it('counts reconcile with the audit: 82 importing files, 145 executable call sites (P19: accept route declassified, workspaces POST service call removed; P30/AA-6: workspaces GET + members GET + members/[userId] declassified, 4 read call sites removed; launch prep 2026-11-07: waitlist route classified as a platform-singleton exception, +1 file, +1 call site; subscription wiring 2026-11-08: four billing routes classified — checkout/trial/status user-session+owner-check, webhook webhook-hmac — +4 files, +4 call sites; owner admin panel 2026-11-09: /admin page classified as a platform-singleton exception — +1 file, +1 call site; customer fixes 2026-11-09: accept route re-classified as an entitlement-gate exception (flag-gated read-only teamSeats check) — +1 file, +1 call site; plan-choice routing 2026-11-10: dashboard server wrapper + billing/plan-choice route classified user-session+owner-check (caller-scoped workspace read; caller-only app_metadata stamp) — +2 files, +2 call sites; Task F 2026-11-10: lib/billing/planChoiceServer classified user-session+owner-check (the post-auth resolver; caller-scoped reads only) — +1 file, +1 call site; workspace-mode connect default 2026-11-11: instagram/connect route gains one service-client call to resolve the single membership of the caller for the default-workspace binding (file already classified) — +1 call site; post-picker paste-link 2026-11-15: instagram/posts resolve route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; six-feature batch 2026-11-17: leads route classified user-session+owner-check (caller-scoped automations boundary; legacy + workspace branches) — +1 file, +2 call sites; link-click redirect route classified code-as-credential (unguessable short code is the credential; redirect-only, exposes no data) — +1 file, +1 call site; link-click tracking in the DM engine adds one service-client call in deliverResponsesBestEffort (file already classified); contacts CSV export 2026-11-17: contacts/export route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; Facebook Page automation 2026-11-19: seven FB API routes (connect/callback/accounts/disconnect/posts/resolve/resubscribe) + processFacebookWebhook + processFacebookJob classified — +9 files, +15 call sites; contacts.ts gains two FB-twin service-client calls (recordFacebookContactInteraction / stampFacebookContactWorkspace — file already classified) — +2 call sites; post thumbnails 2026-11-22: instagram/posts + facebook/posts thumbnails routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the list routes; legacy + workspace branches) — +2 files, +2 call sites; duplicate automation 2026-11-22: automations/[id]/duplicate route classified user-session+owner-check (caller-scoped automation read + copy insert, same guard as the [id] route; legacy + workspace branches) — +1 file, +2 call sites; profile pictures (UI polish 2026-11-25): instagram/accounts + facebook/pages pictures routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the thumbnails routes; legacy + workspace branches) — +2 files, +2 call sites; save-contacts toggle (2026-11-27): contacts/settings route classified user-session+owner-check (caller-scoped profiles read + upsert-by-id, GET + PATCH) — +1 file, +2 call sites; cross-posting P0 (2026-11-30): publish route (GET + POST) + publish retry route + cross-post processor classified — publish routes user-session+owner-check (caller-scoped draft reads, Page ownership lookup), processor internal-helper (tenant re-verified from the DB before any send) — +3 files, +4 call sites; cross-posting P2 (2026-11-30): youtube/callback route classified oauth-state (identity from the signed state JWT only) + social-accounts list route classified user-session+owner-check (caller-scoped read, no tokens returned) — +2 files, +2 call sites; cross-posting P3 (2026-11-30): linkedin/callback route classified oauth-state (identity from the signed state JWT only) — +1 file, +1 call site; cross-posting module (2026-11-30): 11 new routes classified — 4 OAuth callbacks (tiktok/threads/pinterest/reddit) oauth-state + 7 user-session+owner-check (publish accounts, accounts/[id], media, activity, publish-now, pinterest/boards, reddit/flair) — +11 files, +14 call sites)', () => {
     const importers = serviceImporters();
-    expect(importers.length).toBe(71);
+    expect(importers.length).toBe(82);
     let calls = 0;
     for (const f of importers) {
       for (const line of sourceOf(f).split('\n')) {
@@ -643,7 +724,7 @@ describe('P17/B source scan: service-role importer classification', () => {
     }
     // Excludes the definition in lib/supabase/service.ts (not an importer)
     // and comment mentions. Any new call site must update the audit table.
-    expect(calls).toBe(131);
+    expect(calls).toBe(145);
   });
 
   it('every classified file still carries its audited guard tokens', () => {
@@ -692,7 +773,12 @@ describe('P17/B source scan: service-role importer classification', () => {
     // Cross-posting P2 (2026-11-30) added one more: the
     // social-accounts list route. (The youtube/callback route went
     // into REVIEWED_EXCEPTIONS as oauth-state, not this count.)
-    expect(Object.keys(CLASSIFIED).length - REVIEWED_EXCEPTIONS.length).toBe(43);
+    // Cross-posting module (2026-11-30) added seven more: the publish
+    // accounts, accounts/[id], media, activity, publish-now,
+    // pinterest/boards and reddit/flair routes. (The four OAuth
+    // callbacks went into REVIEWED_EXCEPTIONS as oauth-state, not
+    // this count.)
+    expect(Object.keys(CLASSIFIED).length - REVIEWED_EXCEPTIONS.length).toBe(50);
   });
 
   it('FINDING B-F1 pin: no product file imports scopedDb helpers (guards are heterogeneous, not scopedDb)', () => {

@@ -46,11 +46,13 @@ export async function POST(
     .from('cross_post_targets')
     .select('*')
     .eq('draft_id', draft.id)
-    .eq('status', 'queued');
+    .eq('status', 'pending');
   if (targetsError) {
     logger.error({ err: targetsError, userId: user.id, draftId: draft.id }, 'Failed to list queued targets');
     return Response.json({ error: 'Failed to publish now' }, { status: 500 });
   }
+  // Targets are 'pending' until the drain claims them — there is no
+  // 'queued' target status (that is the job_queue row's status).
   const queued = (targets ?? []) as CrossPostTargetRow[];
   if (queued.length === 0) {
     return Response.json({ error: 'Nothing waiting to publish — no platform is still queued.' }, { status: 400 });

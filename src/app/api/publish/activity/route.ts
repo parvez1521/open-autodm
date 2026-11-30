@@ -68,7 +68,18 @@ export async function GET(request: Request): Promise<Response> {
     .in('target_id', targetIds)
     .order('created_at', { ascending: false })
     .range(offset, offset + limit - 1);
-  if (statusFilter) query = query.eq('status', statusFilter);
+  // The attempts table records `outcome` ('published' | 'failed') —
+  // there is no `status` column and no 'skipped' outcome is ever
+  // stored, so a ?status=skipped filter returns an empty list
+  // (with a note) instead of erroring on an unknown column.
+  if (statusFilter === 'published' || statusFilter === 'failed') {
+    query = query.eq('outcome', statusFilter);
+  } else if (statusFilter === 'skipped') {
+    return Response.json({
+      activity: [],
+      note: 'Skipped outcomes are not recorded — attempts are only published or failed.',
+    });
+  }
 
   const { data: attempts, error } = await query;
   if (error) {

@@ -21,6 +21,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import {
   CROSS_POST_BUCKET,
   CROSS_POST_IMAGE_BUCKET,
+  MAX_VIDEO_BYTES,
   crossPostImagePublicUrl,
   crossPostPublicUrl,
 } from '@/lib/publish/fields';
@@ -143,4 +144,84 @@ export async function DELETE(request: Request): Promise<Response> {
     return Response.json({ error: 'Failed to delete this file.' }, { status: 500 });
   }
   return Response.json({ deleted: true, path });
+}
+
+/**
+ * POST — register an uploaded file in the media catalogue
+ * (cross_post_media) so the composer can pick it later. The file
+ * itself is uploaded browser → Storage directly; this route only
+ * records its metadata. Re-registering the same path updates the
+ * row instead of duplicating it.
+ */
+export async function POST(request: Request): Promise<Response> {
+  const user = await getAuthenticatedUser(request);
+  if (!user) return unauthorized();
+  const db = createServiceClient();
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: 'Invalid request body.' }, { status: 400 });
+  }
+  const bucket = body.bucket === CROSS_POST_IMAGE_BUCKET ? CROSS_POST_IMAGE_BUCKET : CROSS_POST_BUCKET;
+  const mediaKind = bucket === CROSS_POST_IMAGE_BUCKET ? 'image' : 'video';
+  const path = typeof body.path === 'string' ? body.path : '';
+  const mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
+  const fileSizeBytes = typeof body.fileSizeBytes === 'number' ? body.fileSizeBytes : null;
+  const width = typeof body.width === 'number' ? body.width : null;
+  const height = typeof body.height === 'number' ? body.height : null;
+  const durationSec = typeof body.durationSec === 'number' ? body.durationSec : null;
+
+  if (!path || !path.startsWith(`${user.id}/`)) {
+    return Response.json({ error: 'Invalid media path.' }, { status: 400 });
+  }
+  if (!mimeType) return Response.json({ error: 'MIME type is required.' }, { status: 400 });
+  if (fileSizeBytes === null || fileSizeBytes <= 0 || fileSizeBytes > MAX_VIDEO_BYTES) {
+    return Response.json({ error: 'File must be between 1 byte and 50 MB.' }, { status: 400 });
+  }
+
+  const row = {
+    user_id: user.id,
+    workspace_id: null,
+    storage_path: path,
+    media_kind: mediaKind,
+    mime_type: mimeType,
+    file_size_bytes: fileSizeBytes,
+    width,
+    height,
+    duration_sec: durationSec,
+  };
+
+  const { data: existing } = await db
+    .from('cross_post_media')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('storage_path', path)
+    .maybeSingle<{ id: string }>();
+
+  if (existing) {
+    const { data, error } = await db
+      .from('cross_post_media')
+      .update(row)
+      .eq('id', existing.id)
+      .select('*')
+      .maybeSingle();
+    if (error || !data) {
+      logger.error({ err: error, userId: user.id, path }, 'Failed to update cross-post media row');
+      return Response.json({ error: 'Failed to save this file.' }, { status: 500 });
+    }
+    return Response.json({ media: data });
+  }
+
+  const { data, error } = await db
+    .from('cross_post_media')
+    .insert(row)
+    .select('*')
+    .maybeSingle();
+  if (error || !data) {
+    logger.error({ err: error, userId: user.id, path }, 'Failed to insert cross-post media row');
+    return Response.json({ error: 'Failed to save this file.' }, { status: 500 });
+  }
+  return Response.json({ media: data }, { status: 201 });
 }

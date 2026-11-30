@@ -297,12 +297,33 @@ describe('processCrossPostJob', () => {
     expect(db.calls.filter((c) => c.op === 'update')).toHaveLength(0);
   });
 
-  it('fails a not-yet-built platform closed (TikTok is skipped by owner order)', async () => {
-    const db = setupDb(baseTarget({ platform: 'tiktok' }), baseDraft(), basePage());
+  it('fails TikTok closed when its OAuth app is not configured (cross-posting module gate)', async () => {
+    const db = setupDb(
+      baseTarget({ platform: 'tiktok', social_account_id: 'tt-acc-1' }),
+      baseDraft({ post_kind: 'video' }),
+      basePage()
+    );
+    // A connected TikTok account exists — the gate that fails is the
+    // missing TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET in env (the P0
+    // test's mocked env has no TikTok vars).
+    db.singles['social_accounts'] = {
+      data: {
+        id: 'tt-acc-1',
+        user_id: 'user-1',
+        platform: 'tiktok',
+        platform_user_id: 'open-1',
+        is_active: true,
+        access_token_encrypted: 'enc-tt',
+        refresh_token_encrypted: 'enc-tt-refresh',
+        token_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        workspace_id: null,
+      },
+      error: null,
+    };
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
     expect(mocks.uploadFacebookVideo).not.toHaveBeenCalled();
     expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('not available yet') })
+      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('not configured') })
     );
   });
 
