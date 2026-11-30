@@ -89,6 +89,15 @@ const PLATFORM_LABEL: Record<CrossPostTargetRow['platform'], string> = {
   linkedin: 'LinkedIn',
   tiktok: 'TikTok',
   x: 'X',
+  threads: 'Threads',
+  pinterest: 'Pinterest',
+  reddit: 'Reddit',
+  telegram: 'Telegram',
+  bluesky: 'Bluesky',
+  mastodon: 'Mastodon',
+  discord: 'Discord',
+  wordpress: 'WordPress',
+  google_business: 'Google Business Profile',
 };
 
 function TargetStatus({ target, onRetry, retrying }: { target: CrossPostTargetRow; onRetry: () => void; retrying: boolean }) {

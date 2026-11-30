@@ -297,6 +297,265 @@ export function validateLinkedInFields(input: {
   return errors;
 }
 
+// ── Cross-posting module: new platforms ────────────────────────────────────
+// Pure validators, same pattern as the P0–P3 validators above. Limits come
+// from the platform research (research-postiz-platforms.md §2).
+
+export const MAX_TELEGRAM_TEXT_CHARS = 4096;
+export const MAX_TELEGRAM_CAPTION_CHARS = 1024;
+export const MAX_BLUESKY_TEXT_GRAPHEMES = 300;
+export const MAX_MASTODON_TEXT_CHARS = 500;
+export const MAX_MASTODON_SPOILER_CHARS = 100;
+export const MAX_DISCORD_TEXT_CHARS = 2000;
+export const MAX_WORDPRESS_TITLE_CHARS = 200;
+export const MAX_TIKTOK_TITLE_CHARS = 2200;
+export const MAX_THREADS_TEXT_CHARS = 500;
+export const MAX_PINTEREST_TITLE_CHARS = 100;
+export const MAX_PINTEREST_DESCRIPTION_CHARS = 500;
+export const MAX_REDDIT_TITLE_CHARS = 300;
+export const MAX_X_TEXT_CHARS = 280;
+export const MAX_GOOGLE_BUSINESS_TEXT_CHARS = 1500;
+
+export const MASTODON_VISIBILITY_VALUES = ['public', 'unlisted', 'private', 'direct'] as const;
+export const WORDPRESS_STATUS_VALUES = ['publish', 'draft'] as const;
+export const TIKTOK_PRIVACY_VALUES = [
+  'PUBLIC_TO_EVERYONE',
+  'MUTUAL_FOLLOW_FRIENDS',
+  'FOLLOWER_OF_CREATOR',
+  'SELF_ONLY',
+] as const;
+export const REDDIT_KIND_VALUES = ['self', 'link', 'image', 'video'] as const;
+
+/** Grapheme count (Bluesky counts 300 graphemes, not code units). */
+export function graphemeLength(text: string): number {
+  return [...text].length;
+}
+
+export interface TelegramFieldErrors {
+  text?: string;
+}
+
+/** Telegram message text (≤ 4,096) or media caption (≤ 1,024). */
+export function validateTelegramFields(input: { text: string; hasMedia: boolean }): TelegramFieldErrors {
+  const errors: TelegramFieldErrors = {};
+  const limit = input.hasMedia ? MAX_TELEGRAM_CAPTION_CHARS : MAX_TELEGRAM_TEXT_CHARS;
+  if (!input.text.trim()) errors.text = 'Message text is required.';
+  else if (input.text.length > limit) {
+    errors.text = input.hasMedia
+      ? `Caption must be ${MAX_TELEGRAM_CAPTION_CHARS} characters or fewer.`
+      : `Message must be ${MAX_TELEGRAM_TEXT_CHARS} characters or fewer.`;
+  }
+  return errors;
+}
+
+export interface BlueskyFieldErrors {
+  text?: string;
+}
+
+/** Bluesky post text (≤ 300 graphemes). */
+export function validateBlueskyFields(input: { text: string }): BlueskyFieldErrors {
+  const errors: BlueskyFieldErrors = {};
+  if (!input.text.trim()) errors.text = 'Post text is required.';
+  else if (graphemeLength(input.text) > MAX_BLUESKY_TEXT_GRAPHEMES) {
+    errors.text = `Post must be ${MAX_BLUESKY_TEXT_GRAPHEMES} characters or fewer.`;
+  }
+  return errors;
+}
+
+export interface MastodonFieldErrors {
+  text?: string;
+  visibility?: string;
+  spoilerText?: string;
+}
+
+/** Mastodon status (≤ 500 chars on most instances). */
+export function validateMastodonFields(input: {
+  text: string;
+  visibility: string;
+  spoilerText: string;
+}): MastodonFieldErrors {
+  const errors: MastodonFieldErrors = {};
+  if (!input.text.trim()) errors.text = 'Post text is required.';
+  else if (input.text.length > MAX_MASTODON_TEXT_CHARS) {
+    errors.text = `Post must be ${MAX_MASTODON_TEXT_CHARS} characters or fewer.`;
+  }
+  if (!(MASTODON_VISIBILITY_VALUES as readonly string[]).includes(input.visibility)) {
+    errors.visibility = 'Choose Public, Unlisted, Private or Direct.';
+  }
+  if (input.spoilerText.length > MAX_MASTODON_SPOILER_CHARS) {
+    errors.spoilerText = `Content warning must be ${MAX_MASTODON_SPOILER_CHARS} characters or fewer.`;
+  }
+  return errors;
+}
+
+export interface DiscordFieldErrors {
+  text?: string;
+}
+
+/** Discord message (≤ 2,000 chars). */
+export function validateDiscordFields(input: { text: string }): DiscordFieldErrors {
+  const errors: DiscordFieldErrors = {};
+  if (!input.text.trim() && !input.text) errors.text = 'Message text is required.';
+  if (input.text.length > MAX_DISCORD_TEXT_CHARS) {
+    errors.text = `Message must be ${MAX_DISCORD_TEXT_CHARS} characters or fewer.`;
+  }
+  return errors;
+}
+
+export interface WordPressFieldErrors {
+  title?: string;
+  content?: string;
+  status?: string;
+}
+
+/** WordPress post (title required, content required). */
+export function validateWordPressFields(input: {
+  title: string;
+  content: string;
+  status: string;
+}): WordPressFieldErrors {
+  const errors: WordPressFieldErrors = {};
+  if (!input.title.trim()) errors.title = 'Title is required.';
+  else if (input.title.trim().length > MAX_WORDPRESS_TITLE_CHARS) {
+    errors.title = `Title must be ${MAX_WORDPRESS_TITLE_CHARS} characters or fewer.`;
+  }
+  if (!input.content.trim()) errors.content = 'Content is required.';
+  if (!(WORDPRESS_STATUS_VALUES as readonly string[]).includes(input.status)) {
+    errors.status = 'Choose Publish or Draft.';
+  }
+  return errors;
+}
+
+export interface TikTokFieldErrors {
+  title?: string;
+  privacyLevel?: string;
+}
+
+/** TikTok caption (≤ 2,200 chars) + privacy level. */
+export function validateTikTokFields(input: { title: string; privacyLevel: string }): TikTokFieldErrors {
+  const errors: TikTokFieldErrors = {};
+  if (!input.title.trim()) errors.title = 'Caption is required.';
+  else if (input.title.length > MAX_TIKTOK_TITLE_CHARS) {
+    errors.title = `Caption must be ${MAX_TIKTOK_TITLE_CHARS} characters or fewer.`;
+  }
+  if (!(TIKTOK_PRIVACY_VALUES as readonly string[]).includes(input.privacyLevel)) {
+    errors.privacyLevel = 'Choose who can view this video.';
+  }
+  return errors;
+}
+
+export interface ThreadsFieldErrors {
+  text?: string;
+}
+
+/** Threads post text (≤ 500 chars; the API counts 500 bytes). */
+export function validateThreadsFields(input: { text: string }): ThreadsFieldErrors {
+  const errors: ThreadsFieldErrors = {};
+  if (!input.text.trim()) errors.text = 'Post text is required.';
+  else if (input.text.length > MAX_THREADS_TEXT_CHARS) {
+    errors.text = `Post must be ${MAX_THREADS_TEXT_CHARS} characters or fewer.`;
+  }
+  return errors;
+}
+
+export interface PinterestFieldErrors {
+  title?: string;
+  description?: string;
+  boardId?: string;
+  link?: string;
+}
+
+/** Pinterest pin (title ≤ 100, description ≤ 500, board required). */
+export function validatePinterestFields(input: {
+  title: string;
+  description: string;
+  boardId: string;
+  link: string;
+}): PinterestFieldErrors {
+  const errors: PinterestFieldErrors = {};
+  if (!input.title.trim()) errors.title = 'Title is required.';
+  else if (input.title.trim().length > MAX_PINTEREST_TITLE_CHARS) {
+    errors.title = `Title must be ${MAX_PINTEREST_TITLE_CHARS} characters or fewer.`;
+  }
+  if (input.description.length > MAX_PINTEREST_DESCRIPTION_CHARS) {
+    errors.description = `Description must be ${MAX_PINTEREST_DESCRIPTION_CHARS} characters or fewer.`;
+  }
+  if (!input.boardId.trim()) errors.boardId = 'Choose a board.';
+  if (input.link.trim()) {
+    try {
+      const url = new URL(input.link.trim());
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') errors.link = 'Link must start with http:// or https://.';
+    } catch {
+      errors.link = 'Link must be a valid URL.';
+    }
+  }
+  return errors;
+}
+
+export interface RedditFieldErrors {
+  title?: string;
+  subreddit?: string;
+  kind?: string;
+  text?: string;
+  url?: string;
+}
+
+/** Reddit post (title ≤ 300, subreddit required, kind-specific body). */
+export function validateRedditFields(input: {
+  title: string;
+  subreddit: string;
+  kind: string;
+  text: string;
+  url: string;
+}): RedditFieldErrors {
+  const errors: RedditFieldErrors = {};
+  if (!input.title.trim()) errors.title = 'Title is required.';
+  else if (input.title.trim().length > MAX_REDDIT_TITLE_CHARS) {
+    errors.title = `Title must be ${MAX_REDDIT_TITLE_CHARS} characters or fewer.`;
+  }
+  const subreddit = input.subreddit.trim().replace(/^r\//i, '');
+  if (!subreddit) errors.subreddit = 'Subreddit is required.';
+  else if (!/^[A-Za-z0-9_]+$/.test(subreddit)) errors.subreddit = 'Subreddit can only contain letters, numbers and underscores.';
+  if (!(REDDIT_KIND_VALUES as readonly string[]).includes(input.kind)) {
+    errors.kind = 'Choose Text, Link, Image or Video.';
+  } else if (input.kind === 'self' && !input.text.trim()) {
+    errors.text = 'Text is required for a text post.';
+  } else if (input.kind !== 'self' && !input.url.trim()) {
+    errors.url = 'A URL is required for this post type.';
+  }
+  return errors;
+}
+
+export interface XFieldErrors {
+  text?: string;
+}
+
+/** X post text (≤ 280 chars). Validation only — publishing is
+ * unavailable (paid-only API), so the create route rejects X targets. */
+export function validateXFields(input: { text: string }): XFieldErrors {
+  const errors: XFieldErrors = {};
+  if (!input.text.trim()) errors.text = 'Post text is required.';
+  else if (input.text.length > MAX_X_TEXT_CHARS) {
+    errors.text = `Post must be ${MAX_X_TEXT_CHARS} characters or fewer.`;
+  }
+  return errors;
+}
+
+export interface GoogleBusinessFieldErrors {
+  text?: string;
+}
+
+/** Google Business Profile post text (≤ 1,500 chars). Validation only —
+ * the publisher is not built in this phase. */
+export function validateGoogleBusinessFields(input: { text: string }): GoogleBusinessFieldErrors {
+  const errors: GoogleBusinessFieldErrors = {};
+  if (!input.text.trim()) errors.text = 'Post text is required.';
+  else if (input.text.length > MAX_GOOGLE_BUSINESS_TEXT_CHARS) {
+    errors.text = `Post must be ${MAX_GOOGLE_BUSINESS_TEXT_CHARS} characters or fewer.`;
+  }
+  return errors;
+}
+
 /** Storage path for a draft's video: {userId}/{draftId}/{safe-name}.
  * The first segment is the owner's id — the bucket's RLS policy only
  * lets an authenticated user write inside their own folder, and the

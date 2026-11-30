@@ -30,6 +30,18 @@ const serverEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
   LINKEDIN_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
   LINKEDIN_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
+  // Optional gated-platform OAuth clients (cross-posting module,
+  // 2026-11-30). Same fail-closed pattern: the connect routes answer
+  // "<platform>_not_configured" until the owner creates the platform
+  // app and sets these worker vars. TikTok uses a client KEY (not id).
+  TIKTOK_CLIENT_KEY: z.string().optional().or(z.literal('').transform(() => undefined)),
+  TIKTOK_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
+  THREADS_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
+  THREADS_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
+  PINTEREST_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
+  PINTEREST_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
+  REDDIT_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
+  REDDIT_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
 });
 
 const publicEnvSchema = z.object({
@@ -55,6 +67,14 @@ export function getEnv(): ServerEnv {
     GOOGLE_CLIENT_SECRET: process.env['GOOGLE_CLIENT_SECRET'],
     LINKEDIN_CLIENT_ID: process.env['LINKEDIN_CLIENT_ID'],
     LINKEDIN_CLIENT_SECRET: process.env['LINKEDIN_CLIENT_SECRET'],
+    TIKTOK_CLIENT_KEY: process.env['TIKTOK_CLIENT_KEY'],
+    TIKTOK_CLIENT_SECRET: process.env['TIKTOK_CLIENT_SECRET'],
+    THREADS_CLIENT_ID: process.env['THREADS_CLIENT_ID'],
+    THREADS_CLIENT_SECRET: process.env['THREADS_CLIENT_SECRET'],
+    PINTEREST_CLIENT_ID: process.env['PINTEREST_CLIENT_ID'],
+    PINTEREST_CLIENT_SECRET: process.env['PINTEREST_CLIENT_SECRET'],
+    REDDIT_CLIENT_ID: process.env['REDDIT_CLIENT_ID'],
+    REDDIT_CLIENT_SECRET: process.env['REDDIT_CLIENT_SECRET'],
   });
 
   const publicResult = publicEnvSchema.safeParse({

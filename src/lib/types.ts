@@ -354,10 +354,17 @@ export interface JobQueueRow {
  * rows; P1 adds 'instagram'. The rest are listed now so later phases
  * add publishers without touching the shared types (the DB CHECK in
  * migration 20261130000001 already lists the same set).
+ *
+ * Cross-posting module (2026-11-30): the full set. 'tiktok' and 'x' were
+ * already listed (no publisher); 'threads', 'pinterest', 'reddit',
+ * 'telegram', 'bluesky', 'mastodon', 'discord', 'wordpress' and
+ * 'google_business' are added by the module. 'x' stays unavailable
+ * (paid-only API) and 'google_business' has no publisher yet — see
+ * src/lib/publish/platforms.ts for the per-platform verdict.
  */
-export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x';
+export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest' | 'reddit' | 'telegram' | 'bluesky' | 'mastodon' | 'discord' | 'wordpress' | 'google_business';
 
-export type CrossPostDraftStatus = 'draft' | 'ready' | 'publishing' | 'published' | 'partial' | 'failed';
+export type CrossPostDraftStatus = 'draft' | 'ready' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed';
 export type CrossPostTargetStatus = 'pending' | 'processing' | 'published' | 'failed';
 
 /** Facebook target fields (P0). Later platforms add their own shapes. */
@@ -411,16 +418,136 @@ export interface CrossPostLinkedInFields {
   visibility: 'PUBLIC' | 'CONNECTIONS';
 }
 
+/** Telegram target fields (cross-posting module). Text post, or a media
+ * caption when the draft carries media. The chat id lives on the
+ * social_accounts row (platform_user_id); the bot token is the row's
+ * encrypted access token. */
+export interface CrossPostTelegramFields {
+  /** Message text (≤ 4,096 chars), or media caption (≤ 1,024 chars). */
+  text: string;
+}
+
+/** Bluesky target fields (cross-posting module). Text + up to 4 images.
+ * Video is NOT supported in v1 (it needs the separate video.bsky.app
+ * processing service). */
+export interface CrossPostBlueskyFields {
+  /** Post text (≤ 300 graphemes). */
+  text: string;
+}
+
+/** Mastodon target fields (cross-posting module). */
+export interface CrossPostMastodonFields {
+  /** Status text (≤ 500 chars on most instances). */
+  text: string;
+  /** Post visibility. */
+  visibility?: 'public' | 'unlisted' | 'private' | 'direct';
+  /** Content warning / spoiler text. */
+  spoilerText?: string;
+}
+
+/** Discord target fields (cross-posting module). Posts to one channel
+ * via an incoming webhook. */
+export interface CrossPostDiscordFields {
+  /** Message text (≤ 2,000 chars). */
+  text: string;
+}
+
+/** WordPress target fields (cross-posting module). */
+export interface CrossPostWordPressFields {
+  /** Post title. */
+  title: string;
+  /** Post content (plain text; wrapped in paragraphs at publish). */
+  content: string;
+  /** publish | draft. */
+  status?: 'publish' | 'draft';
+  /** Category ids. */
+  categories?: number[];
+  /** Tag names. */
+  tags?: string[];
+}
+
+/** TikTok target fields (cross-posting module, gated). Direct Post. */
+export interface CrossPostTikTokFields {
+  /** Video caption (≤ 2,200 chars). */
+  title: string;
+  /** Who can view the video. */
+  privacyLevel?: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY';
+  /** Disable duet / stitch / comments. */
+  disableDuet?: boolean;
+  disableStitch?: boolean;
+  disableComment?: boolean;
+  /**
+   * Internal: the publish id returned by the init call. Stored here so
+   * a retry polls the same publish instead of starting a second one.
+   * Never set by the client.
+   */
+  _publishId?: string;
+}
+
+/** Threads target fields (cross-posting module, gated). */
+export interface CrossPostThreadsFields {
+  /** Post text (≤ 500 chars). */
+  text: string;
+  /**
+   * Internal: the container id created by the processor. Stored here
+   * so a retry reuses the container (same pattern as Instagram
+   * _containerId). Never set by the client.
+   */
+  _containerId?: string;
+}
+
+/** Pinterest target fields (cross-posting module, gated). */
+export interface CrossPostPinterestFields {
+  /** Pin title (≤ 100 chars). */
+  title: string;
+  /** Pin description (≤ 500 chars). */
+  description: string;
+  /** Board id to pin to. */
+  boardId: string;
+  /** Destination URL. */
+  link?: string;
+  /** Alt text for the media. */
+  altText?: string;
+}
+
+/** Reddit target fields (cross-posting module, gated). */
+export interface CrossPostRedditFields {
+  /** Post title (≤ 300 chars). */
+  title: string;
+  /** Subreddit name without the leading r/. */
+  subreddit: string;
+  /** self = text post, link = URL post, image/video = media post. */
+  kind: 'self' | 'link' | 'image' | 'video';
+  /** Body for a self post. */
+  text?: string;
+  /** URL for a link/image/video post. */
+  url?: string;
+  /** Flair id for the subreddit. */
+  flairId?: string;
+  /** Flair text for the subreddit. */
+  flairText?: string;
+  /** Mark the post NSFW. */
+  nsfw?: boolean;
+  /** Mark the post as a spoiler. */
+  spoiler?: boolean;
+}
+
 /** A connected YouTube / LinkedIn account (social_accounts table,
  * migration 20261130000002). Tokens are AES-256-GCM encrypted and
  * never logged. YouTube refresh tokens do not expire unless revoked;
  * LinkedIn member tokens expire after 60 days and must be
- * reconnected (LinkedIn issues no refresh token for member tokens). */
+ * reconnected (LinkedIn issues no refresh token for member tokens).
+ *
+ * Cross-posting module (2026-11-30): the table also holds the new
+ * platforms. `metadata` carries provider-specific config that does
+ * not fit the shared columns (Telegram bot username, Discord channel
+ * name, Bluesky handle/service URL, Mastodon instance URL, WordPress
+ * username). It never holds a secret. */
 export interface SocialAccountRow {
   id: string;
   user_id: string;
   workspace_id: string | null;
-  platform: 'youtube' | 'linkedin' | 'tiktok' | 'x';
+  platform: 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest' | 'reddit' | 'telegram' | 'bluesky' | 'mastodon' | 'discord' | 'wordpress' | 'google_business';
   platform_user_id: string;
   display_name: string | null;
   avatar_url: string | null;
@@ -428,6 +555,7 @@ export interface SocialAccountRow {
   refresh_token_encrypted: string | null;
   token_expires_at: string | null;
   scopes: string | null;
+  metadata: Record<string, unknown>;
   is_active: boolean;
   last_error: string | null;
   connected_at: string;
@@ -463,6 +591,15 @@ export interface CrossPostDraftRow {
   width: number | null;
   height: number | null;
   status: CrossPostDraftStatus;
+  /** 'video' for the P0–P3 video flow; 'image' / 'text' for the
+   * cross-posting module (image and text posts). */
+  post_kind: 'video' | 'image' | 'text';
+  /** Shared caption for the module composer; per-platform fields in
+   * the target rows override it. Null for P0–P3 video drafts. */
+  global_caption: string | null;
+  /** When the draft is scheduled to publish (status 'scheduled').
+   * Jobs are enqueued with run_after = scheduled_at. */
+  scheduled_at: string | null;
   delete_after: string;
   created_at: string;
   updated_at: string;
@@ -476,7 +613,7 @@ export interface CrossPostTargetRow {
    * social_accounts row id for later platforms. No FK by design. */
   social_account_id: string;
   status: CrossPostTargetStatus;
-  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | CrossPostLinkedInFields | Record<string, unknown>;
+  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | CrossPostLinkedInFields | CrossPostTelegramFields | CrossPostBlueskyFields | CrossPostMastodonFields | CrossPostDiscordFields | CrossPostWordPressFields | CrossPostTikTokFields | CrossPostThreadsFields | CrossPostPinterestFields | CrossPostRedditFields | Record<string, unknown>;
   platform_post_id: string | null;
   platform_post_url: string | null;
   error_message: string | null;
@@ -484,6 +621,48 @@ export interface CrossPostTargetRow {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** One publishing attempt on a target (cross-posting module,
+ * table cross_post_attempts). Written on every terminal outcome
+ * (published / failed) so the Activity view can show real history
+ * instead of only the latest error. Transient throws that the engine
+ * retries do not write a row — the attempt is recorded when the
+ * outcome is known. */
+export interface CrossPostAttemptRow {
+  id: string;
+  target_id: string;
+  draft_id: string;
+  user_id: string;
+  /** The target's attempt number at the time of the outcome. */
+  attempt_no: number;
+  outcome: 'published' | 'failed';
+  /** HTTP status of the platform call, when one was made. */
+  http_status: number | null;
+  /** Small, safe slice of the platform response (ids and status only —
+   * never tokens or full bodies). */
+  api_response: Record<string, unknown> | null;
+  error_message: string | null;
+  platform_post_url: string | null;
+  created_at: string;
+}
+
+/** One media file in the library (cross-posting module, table
+ * cross_post_media). The file itself lives in Supabase Storage
+ * (cross-post-videos for video, cross-post-images for images); this
+ * row is the catalogue entry the composer picks from. */
+export interface CrossPostMediaRow {
+  id: string;
+  user_id: string;
+  workspace_id: string | null;
+  storage_path: string;
+  media_kind: 'video' | 'image';
+  mime_type: string;
+  file_size_bytes: number;
+  width: number | null;
+  height: number | null;
+  duration_sec: number | null;
+  created_at: string;
 }
 
 // ── Meta webhook payloads ───────────────────────────────────────────────────
