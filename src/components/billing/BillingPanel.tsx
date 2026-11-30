@@ -6,7 +6,7 @@
  * Rendered by src/app/(main)/billing/page.tsx when BILLING_ENABLED is
  * on (the page keeps its inert state while the flag is off). All state
  * comes from GET /api/billing/status (the billing read model); actions
- * go to POST /api/billing/trial (15-day no-card trial) and
+ * go to POST /api/billing/trial (30-day no-card trial) and
  * POST /api/billing/checkout (provider order → provider checkout).
  *
  * Provider (owner decision 2026-11-08 ~20:34 IST): Cashfree is the

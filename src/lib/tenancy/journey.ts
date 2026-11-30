@@ -3,11 +3,11 @@
  *
  * The 18-step journey (see saas/phase13-customer-journey.md) modelled as
  * an ordered state list so it is unit-testable without a browser. Each
- * step records: whether it exists in today's invite-only release, and
+ * step records: whether it exists in today's release, and
  * which flag gates the SaaS version of it.
  *
  * This module is pure data + pure transitions. It creates no accounts,
- * calls nothing external, and does NOT weaken the invite-only posture:
+ * calls nothing external, and does NOT weaken the signup-protection gate:
  * `signupProtection.ts` remains the release's only access gate.
  */
 import { readSaasFlags, readBillingFlags, type SaasFlags } from '../billing/flags';
@@ -52,7 +52,7 @@ export const JOURNEY_STEPS: readonly JourneyStep[] = [
   { id: 'email-verification', order: 4, title: 'Email verification', availability: 'new-saas', gatedBy: 'PUBLIC_SIGNUP_ENABLED', notes: 'Supabase Auth email confirmation; no account is usable before verification.' },
   { id: 'workspace-creation', order: 5, title: 'Workspace creation', availability: 'new-saas', gatedBy: 'PUBLIC_SIGNUP_ENABLED', notes: 'Automatic since the 2026-11-08 launch fix: the first workspace + owner membership are created on first console load (WorkspaceProvider → POST /api/workspaces → create_workspace RPC, migration …000031); before that, signup created no workspace at all.' },
   { id: 'plan-choice', order: 6, title: 'Plan choice', availability: 'new-saas', gatedBy: 'BILLING_ENABLED', notes: 'Free requires no billing; paid plans need BILLING_ENABLED. Since 2026-11-10 (owner directive): a user with no plan state (no subscription, no trial) and no recorded choice is routed to /pricing?welcome=1, the plan picker — originally from the dashboard, but corrected the same day (Task F) to the post-auth surfaces only (the /auth/callback redirect and the login/signup forms via GET /api/billing/plan-choice), because the dashboard redirect also bounced the signed-in owner off the homepage; choosing Free or dismissing stamps plan_choice_made_at in app_metadata (POST /api/billing/plan-choice) and the routing never repeats. There is no message-us / create-your-own-app step — the hosted service runs on the platform Meta app, whose Setup Wizard is admin-only.' },
-  { id: 'trial-or-purchase', order: 7, title: 'Trial / purchase decision', availability: 'new-saas', gatedBy: 'BILLING_ENABLED', notes: 'Owner decision 2026-11-08: 15-day free trial on self-serve paid plans, no card upfront, auto-downgrade to Free at expiry; no silent auto-charge, ever.' },
+  { id: 'trial-or-purchase', order: 7, title: 'Trial / purchase decision', availability: 'new-saas', gatedBy: 'BILLING_ENABLED', notes: 'Owner decision 2026-11-30 (supersedes 2026-11-08): 30-day free trial on self-serve paid plans, no card upfront, auto-downgrade to Free at expiry; no silent auto-charge, ever.' },
   { id: 'checkout', order: 8, title: 'Checkout', availability: 'new-saas', gatedBy: 'PAYMENTS_LIVE_MODE', notes: 'Provider checkout via Phase 12 BillingProvider; mock-only until owner enables live mode with real credentials.' },
   { id: 'instagram-connect', order: 9, title: 'Connect Instagram', availability: 'partial-today', gatedBy: null, notes: 'Exists today per-user; SaaS retargets binding to the workspace (Phase 11 §B.6) and checks the instagramAccounts entitlement.' },
   { id: 'meta-permissions-explained', order: 10, title: 'Meta permission explanation', availability: 'new-saas', gatedBy: null, notes: 'Plain-language explanation of requested Meta scopes before OAuth; required for informed consent + App Review.' },
@@ -113,7 +113,7 @@ export function isOnboardingComplete(state: OnboardingState): boolean {
 
 /**
  * Is a journey step reachable under the given flags? A step gated by an
- * OFF flag is not reachable in its SaaS form (the invite-only release
+ * OFF flag is not reachable in its SaaS form (the closed-signup
  * behaviour, where one exists, is a different path and is not modelled
  * as reachable here).
  */

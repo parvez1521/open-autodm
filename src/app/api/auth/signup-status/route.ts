@@ -3,8 +3,8 @@
  * (Phase 10.4 Workstream A, finding S-02).
  *
  * Reports what the APP layer can truthfully state about this instance's
- * invite-only posture: that the app contains no self-registration path
- * (an invariant pinned by tests/signup-protection.test.ts), that
+ * signup posture: that self-registration exists only at the single
+ * pinned call site (src/components/auth/SignupForm.tsx), that
  * anonymous identities are denied, and whether the owner has configured
  * the INSTANCE_ALLOWED_* allowlist.
  *

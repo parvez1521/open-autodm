@@ -43,7 +43,6 @@ import { PLANS, TRIAL_DAYS } from "@/lib/billing/catalogue";
 import { formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import { ScriptSampleShowcase } from "@/components/home/ScriptSampleShowcase";
-import { WaitlistForm } from "@/components/home/WaitlistForm";
 import { BrandIntro } from "@/components/home/BrandIntro";
 
 const FEATURES = [
@@ -263,6 +262,34 @@ export default function LandingPage() {
     // Geo display currency for the pricing band (INR until the
     // client resolves the visitor's country on mount).
     const currency = useDisplayCurrency();
+    // Billing state for the pricing intro (P0 review C2,
+    // 2026-11-30): the homepage is a client component, so it
+    // cannot read the billing flags server-side at render time.
+    // It fetches /api/public/site-state on mount — the same
+    // BILLING_ENABLED / PAYMENTS_LIVE_MODE / provider state the
+    // checkout and trial routes enforce — and renders the intro
+    // from it. Until the fetch resolves, siteState is null and
+    // the intro renders the conservative fallback (checkout being
+    // switched on, trial opening with billing): the state that
+    // understates rather than over-promises. That fallback is
+    // also what crawlers and no-JS visitors see.
+    const [siteState, setSiteState] = useState<{ checkoutLive: boolean; trialAvailable: boolean } | null>(null);
+    useEffect(() => {
+        let cancelled = false;
+        fetch("/api/public/site-state")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (!cancelled && json && typeof json.checkoutLive === "boolean" && typeof json.trialAvailable === "boolean") {
+                    setSiteState(json);
+                }
+            })
+            .catch(() => {
+                /* offline / blocked: keep the conservative fallback */
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
     // Continuous numbering for the Creator Studio index (01-10 across groups).
     let toolNumber = 0;
 
@@ -304,7 +331,7 @@ export default function LandingPage() {
                             Sign in
                         </a>
                         <motion.a
-                            href="/login"
+                            href="/get-started"
                             whileHover={PRESS_HOVER}
                             whileTap={PRESS_TAP}
                             transition={SPRING_PRESS}
@@ -343,13 +370,13 @@ export default function LandingPage() {
                         <div data-hero="cta" className="mt-8 flex flex-wrap items-center gap-3">
                             <span className="conic-glow-pill">
                                 <motion.a
-                                    href="/login"
+                                    href="/get-started"
                                     whileHover={PRESS_HOVER}
                                     whileTap={PRESS_TAP}
                                     transition={SPRING_PRESS}
                                     className="inline-flex h-11 items-center gap-2 rounded-full border border-obsidian/30 bg-side px-5 text-sm font-bold text-obsidian"
                                 >
-                                    Sign in to your console
+                                    Create your free account
                                     <ArrowRight className="h-4 w-4" />
                                 </motion.a>
                             </span>
@@ -762,10 +789,29 @@ export default function LandingPage() {
                                     Simple, <em>honest</em> pricing
                                 </h2>
                                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                                    The plans below are hosted and managed for you.
-                                    Checkout is live, and you can pay securely. No
-                                    per-seat pricing and no per-message charges,
-                                    either way.
+                                    The plans below are hosted and managed for you.{" "}
+                                    {siteState?.checkoutLive ? (
+                                        <>
+                                            Checkout is live. Paid plans start with a {TRIAL_DAYS}-day
+                                            free trial, no card needed, and payments are processed
+                                            securely. No per-seat pricing and no per-message charges,
+                                            either way.
+                                        </>
+                                    ) : siteState?.trialAvailable ? (
+                                        <>
+                                            Checkout is being switched on, but paid plans already
+                                            open with a {TRIAL_DAYS}-day free trial, no card needed.
+                                            Start on the Free plan or start a trial today. No
+                                            per-seat pricing and no per-message charges, either way.
+                                        </>
+                                    ) : (
+                                        <>
+                                            Checkout is being switched on — for now, start on the Free
+                                            plan, and paid plans open with a {TRIAL_DAYS}-day free
+                                            trial, no card needed, as soon as checkout is live. No
+                                            per-seat pricing and no per-message charges, either way.
+                                        </>
+                                    )}
                                 </p>
                                 <RevealRule className="mt-6 max-w-24" />
                             </div>
@@ -868,9 +914,19 @@ export default function LandingPage() {
                             )}
                         </div>
                         <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
-                            Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
-                            needed. Safety and compliance features are included on every
-                            plan, Free included, and are never metered.
+                            {siteState?.trialAvailable ? (
+                                <>
+                                    Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
+                                    needed. Safety and compliance features are included on every
+                                    plan, Free included, and are never metered.
+                                </>
+                            ) : (
+                                <>
+                                    Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
+                                    needed — once billing is switched on. Safety and compliance features
+                                    are included on every plan, Free included, and are never metered.
+                                </>
+                            )}
                         </p>
                     </div>
                 </section>
@@ -904,13 +960,13 @@ export default function LandingPage() {
                                 Ready to turn comments into <em className="text-primary">customers</em>?
                             </h2>
                             <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-                                Sign in to your console, connect Instagram, and turn
-                                on your first automation.
+                                Create your free account — no card needed — connect Instagram, and
+                                turn on your first automation.
                             </p>
                             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                                 <span className="conic-glow-pill">
                                     <motion.a
-                                        href="/login"
+                                        href="/get-started"
                                         whileHover={PRESS_HOVER}
                                         whileTap={PRESS_TAP}
                                         transition={SPRING_PRESS}
@@ -929,15 +985,6 @@ export default function LandingPage() {
                                 >
                                     Sign in
                                 </motion.a>
-                            </div>
-                            <div className="mx-auto mt-12 max-w-md border-t border-border pt-8 text-center">
-                                <p className="micro-label">Waitlist</p>
-                                <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-                                    Public access opens in stages. Join the waitlist
-                                    and we will write to you when a slot opens. One
-                                    email, when it matters.
-                                </p>
-                                <WaitlistForm />
                             </div>
                         </div>
                     </div>
@@ -986,6 +1033,12 @@ export default function LandingPage() {
                             </a>
                             <a href="/support" className="transition-colors hover:text-foreground">
                                 Support
+                            </a>
+                            <a href="/refund" className="transition-colors hover:text-foreground">
+                                Refund &amp; Cancellation
+                            </a>
+                            <a href="mailto:work.techhacksai@gmail.com" className="transition-colors hover:text-foreground">
+                                Contact
                             </a>
                             <a href="/login" className="transition-colors hover:text-foreground">
                                 Sign in

@@ -186,6 +186,7 @@ function expectCookieNeverConsulted(): void {
 const ALLOWLIST_KEYS = ['INSTANCE_ALLOWED_EMAILS', 'INSTANCE_ALLOWED_USER_IDS'] as const;
 const savedAllowlist: Record<string, string | undefined> = {};
 const ORIGINAL_FLAG = process.env['WORKSPACE_RUNTIME_ENABLED'];
+const ORIGINAL_ENFORCED = process.env['ENTITLEMENTS_ENFORCED'];
 
 beforeEach(() => {
   for (const key of ALLOWLIST_KEYS) {
@@ -211,6 +212,8 @@ afterEach(() => {
   }
   if (ORIGINAL_FLAG === undefined) delete process.env['WORKSPACE_RUNTIME_ENABLED'];
   else process.env['WORKSPACE_RUNTIME_ENABLED'] = ORIGINAL_FLAG;
+  if (ORIGINAL_ENFORCED === undefined) delete process.env['ENTITLEMENTS_ENFORCED'];
+  else process.env['ENTITLEMENTS_ENFORCED'] = ORIGINAL_ENFORCED;
 });
 
 describe('R1: expired Bearer + valid FOREIGN-user cookie (the unpinned grid cell)', () => {
@@ -236,6 +239,11 @@ describe('R1: expired Bearer + valid FOREIGN-user cookie (the unpinned grid cell
 describe('R2: composed in-route (real route handler + real auth + real factory)', () => {
   beforeEach(() => {
     process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
+    // These tests pin auth precedence, not entitlements. The enforcement
+    // default flipped ON 2026-11-30 (P0 review fix C1), so pin it off
+    // explicitly here; the gate is covered by the entitlement-guard,
+    // customer-fixes and oauth-callback suites.
+    process.env['ENTITLEMENTS_ENFORCED'] = 'false';
   });
 
   function routeReq(authorization: string): Request {

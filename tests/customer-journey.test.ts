@@ -82,16 +82,18 @@ describe('journey model', () => {
 });
 
 describe('flag gating', () => {
-  it('new flags default OFF', () => {
-    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: false, entitlementsEnforced: false });
-    expect(readSaasFlags({})).toEqual({ publicSignupEnabled: false, entitlementsEnforced: false });
+  it('signup flag defaults ON (owner decision 2026-11-30); entitlements now default ON too (P0 review C1)', () => {
+    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: true, entitlementsEnforced: true });
+    expect(readSaasFlags({})).toEqual({ publicSignupEnabled: true, entitlementsEnforced: true });
+    expect(readSaasFlags({ ENTITLEMENTS_ENFORCED: 'false' }).entitlementsEnforced).toBe(false);
     expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'true' }).publicSignupEnabled).toBe(true);
-    expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'yes' }).publicSignupEnabled).toBe(false);
+    expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'false' }).publicSignupEnabled).toBe(false);
   });
-  it('flag-off: signup and billing journey steps are unreachable', () => {
-    expect(isStepReachable('signup', {})).toBe(false);
-    expect(isStepReachable('email-verification', {})).toBe(false);
-    expect(isStepReachable('workspace-creation', {})).toBe(false);
+  it('flag-off (PUBLIC_SIGNUP_ENABLED=false): signup journey steps are unreachable', () => {
+    const closed = { PUBLIC_SIGNUP_ENABLED: 'false' };
+    expect(isStepReachable('signup', closed)).toBe(false);
+    expect(isStepReachable('email-verification', closed)).toBe(false);
+    expect(isStepReachable('workspace-creation', closed)).toBe(false);
     expect(isStepReachable('billing-dashboard', {})).toBe(false);
     expect(isStepReachable('checkout', {})).toBe(false);
     expect(isStepReachable('cancellation', {})).toBe(false);
@@ -106,18 +108,18 @@ describe('flag gating', () => {
     expect(isStepReachable('checkout', { BILLING_ENABLED: 'true', PAYMENTS_LIVE_MODE: 'true' })).toBe(true);
     expect(readBillingFlags({ BILLING_ENABLED: 'true' }).billingEnabled).toBe(true);
   });
-  it('signup becomes reachable only with PUBLIC_SIGNUP_ENABLED=true', () => {
-    expect(isStepReachable('signup', { PUBLIC_SIGNUP_ENABLED: 'true' })).toBe(true);
+  it('signup is reachable by default (open signup) and closes only with PUBLIC_SIGNUP_ENABLED=false', () => {
+    expect(isStepReachable('signup', {})).toBe(true);
+    expect(isStepReachable('signup', { PUBLIC_SIGNUP_ENABLED: 'false' })).toBe(false);
   });
 });
 
-describe('prototype pages under default flags (all OFF)', () => {
-  it('signup page renders the disabled / invite-only state, with no form', async () => {
+describe('prototype pages under default flags (signup open since 2026-11-30)', () => {
+  it('signup page renders the form under default flags, with no disabled state', async () => {
     const html = await renderPage('src/app/(saas)/get-started/page.tsx');
-    expect(html).toContain('signup-disabled');
-    expect(html).toContain('invite-only');
-    expect(html).not.toContain('<form');
-    expect(html).not.toContain('signup-form-prototype');
+    expect(html).toContain('signup-form');
+    expect(html).not.toContain('signup-disabled');
+    expect(html).not.toContain('Signup is not open yet');
   });
   it('billing page renders the inert state while BILLING_ENABLED is off', async () => {
     const html = await renderPage('src/app/(main)/billing/page.tsx');
@@ -127,10 +129,12 @@ describe('prototype pages under default flags (all OFF)', () => {
   it('pricing page renders every catalogue plan at the owner-approved prices', async () => {
     // The route file is now a thin server wrapper (it computes the
     // checkoutLive gate from the billing flags); the harness renders
-    // the client component it loads, with checkout CLOSED — the
-    // default-flags posture.
+    // the client component it loads, with checkout CLOSED but the
+    // trial AVAILABLE — the BILLING_ENABLED-on, PAYMENTS_LIVE_MODE-off
+    // posture (trial startable, checkout not live).
     const html = await renderComponent('src/components/pricing/PricingClient.tsx', {
       checkoutLive: false,
+      trialAvailable: true,
     });
     for (const id of ['free', 'starter', 'creator-pro', 'agency', 'enterprise']) {
       expect(html).toContain(`plan-${id}`);
@@ -164,7 +168,7 @@ describe('prototype pages under default flags (all OFF)', () => {
     expect(html).toContain('Custom pricing');
     expect(html).toContain('For Business / Agency');
     expect(html).toContain('Contact us');
-    expect(html).toContain('15-day free trial');
+    expect(html).toContain('30-day free trial');
     // While checkout is closed, the header says so (the sentence is
     // gated on the server-side billing state — see the next test).
     expect(html).toContain('Checkout is being switched on');
@@ -178,6 +182,7 @@ describe('prototype pages under default flags (all OFF)', () => {
     // sentence renders only while that gate is closed.
     const html = await renderComponent('src/components/pricing/PricingClient.tsx', {
       checkoutLive: true,
+      trialAvailable: true,
     });
     expect(html).not.toContain('Checkout is being switched on');
     expect(html).not.toContain('no plan can be purchased');
@@ -193,12 +198,31 @@ describe('prototype pages under default flags (all OFF)', () => {
       expect(html).toContain(`plan-${id}`);
     }
   });
-  it('onboarding page renders the checklist in journey order', async () => {
-    const html = await renderPage('src/app/(saas)/onboarding/page.tsx');
-    const positions = ONBOARDING_STEP_IDS.map((id) => {
-      const step = JOURNEY_STEPS.find((s) => s.id === id)!;
-      return html.indexOf(step.title);
+  it('pricing hides the trial offer when BILLING_ENABLED is off (P0 review C2, 2026-11-30)', async () => {
+    // The trial route answers 503 BILLING_DISABLED in this state,
+    // so the page must not advertise a trial or offer a trial
+    // button — the "Start free trial" CTA becomes "Get started".
+    const html = await renderComponent('src/components/pricing/PricingClient.tsx', {
+      checkoutLive: false,
+      trialAvailable: false,
     });
+    expect(html).not.toContain('Starts with a 30-day free trial');
+    expect(html).not.toContain('Start free trial');
+    expect(html).toContain('Free trial opens once billing is switched on');
+    expect(html).toContain('Opens with billing');
+  });
+  it('onboarding page renders the 4-step user guide in order (P0-8 rewrite, 2026-11-30)', async () => {
+    // The P0 rewrite replaced the journey-checklist rendering with a
+    // plain 4-step user guide, so this pins the guide's own titles in
+    // order instead of the internal journey step titles.
+    const html = await renderPage('src/app/(saas)/onboarding/page.tsx');
+    const titles = [
+      'Create your account',
+      'Choose a plan',
+      'Connect Instagram',
+      'Turn on your first automation',
+    ];
+    const positions = titles.map((t) => html.indexOf(t));
     for (const p of positions) expect(p).toBeGreaterThanOrEqual(0);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });

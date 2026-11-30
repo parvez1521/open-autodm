@@ -1,16 +1,21 @@
 /**
  * Phase 10.4 Workstream A — S-02 signup hardening.
  *
- * Product posture: invite-only. There is NO self-registration in the app:
- * the owner creates users in the Supabase dashboard (Authentication →
- * Users → Add user, Auto Confirm) and must turn OFF "Allow new users to
- * sign up" there (docs/SELF_HOSTING.md). S-02 was that this safety rested
- * ONLY on that dashboard toggle — no in-code guard existed.
+ * Product posture (owner decision 2026-11-30, P0 readiness):
+ * public signup is OPEN. Anyone may register with an email and
+ * password; the Supabase dashboard "Allow new users to sign up"
+ * toggle must be ON for registration to work. The in-code guard
+ * below still applies to every identity: anonymous identities are
+ * always denied, and an owner-configured allowlist still narrows
+ * who may operate the instance.
  *
  * What this suite pins:
- *  (1) No app endpoint / UI path performs signup (source scan over src/).
+ *  (1) No app endpoint / UI path performs signup EXCEPT the one
+ *      flag-gated component (src/components/auth/SignupForm.tsx),
+ *      which is the sole signUp call site in the tree (source scan
+ *      over src/).
  *  (2) No API route creates users (route inventory scan + behavioural 401s).
- *  (3) A dashboard-created ("invited") user can still authenticate through
+ *  (3) A registered user can still authenticate through
  *      the REAL src/lib/auth.ts (Supabase mocked, no real credentials).
  *  (4) Existing-user login via the cookie transport is unaffected.
  *  (5) Missing/malformed signup-related configuration fails closed:
@@ -33,9 +38,9 @@
  * see phase10.4-scratch-A-signup.md for the full justification and the
  * owner verification procedure.
  *
- * OWNER-DIRECTED UPDATE (preview launch preparation, 2026-11-07): the
- * owner has since chosen to open signup on the preview behind
- * PUBLIC_SIGNUP_ENABLED (default still OFF). The invariant is now
+ * OWNER-DIRECTED UPDATE (2026-11-30, P0 readiness): the owner
+ * has opened public signup for the hosted service — PUBLIC_SIGNUP_ENABLED
+ * now defaults ON (src/lib/billing/flags.ts). The invariant is
  * scoped, not removed: pin (1) still holds for every creation method
  * everywhere, and for signUp everywhere EXCEPT the one flag-gated
  * component (src/components/auth/SignupForm.tsx), which this suite
@@ -278,8 +283,11 @@ describe('S-02 (1): no signup path exists anywhere in src/', () => {
     const src = readSrc('components/auth/LoginForm.tsx');
     expect(src).toContain('signInWithPassword');
     for (const { re } of USER_CREATION_PATTERNS) expect(src).not.toMatch(re);
-    expect(src.toLowerCase()).toContain('invite-only');
-    // Launch prep (2026-11-07): the invite-only footer copy is
+    // Owner decision 2026-11-30: signup is open by default, so the
+    // closed-posture footer copy says "Signup is closed right now"
+    // instead of the old invite-only wording.
+    expect(src).toContain('Signup is closed right now');
+    // Launch prep (2026-11-07): the closed-posture footer copy is
     // flag-gated — it renders only in the closed posture (signupOpen
     // false); with signup open the footer points at the page's own
     // create-account link instead. The form itself never links out:
@@ -420,8 +428,9 @@ describe('S-02: signupProtection allowlist evaluation', () => {
   it('posture report is honest: dashboard toggle is NOT detectable from the app', async () => {
     const { getSignupPosture } = await import('@/lib/signupProtection');
     const posture = getSignupPosture();
-    expect(posture.mode).toBe('invite-only');
-    expect(posture.appInitiatedSignup).toBe(false);
+    // Owner decision 2026-11-30: public signup is open by default.
+    expect(posture.mode).toBe('public-signup');
+    expect(posture.appInitiatedSignup).toBe(true);
     expect(posture.dashboardToggleDetectableFromApp).toBe(false);
     expect(posture.supabaseDashboardSignupToggle).toBe('owner-verification-required');
     expect(posture.anonymousIdentities).toBe('denied');
@@ -526,25 +535,28 @@ describe('S-02 (3)(4)(6)(7): getAuthenticatedUser (real src/lib/auth.ts, mocked 
 
 describe('S-02 (7): middleware treats a gated-out identity as unauthenticated', () => {
   it('anonymous session is redirected off /dashboard; invited session passes; stranger off the allowlist is redirected', async () => {
+    // Requests run against the LIVE host opendm.in: app.opendm.in is
+    // retired and 301s to opendm.in before any auth check (P0 review
+    // fix C3), so the auth assertions below only hold on opendm.in.
     process.env['NEXT_PUBLIC_SUPABASE_URL'] = 'https://project-ref.example.supabase.co';
     process.env['NEXT_PUBLIC_SUPABASE_ANON_KEY'] = 'anon-key-for-tests-only-0123456789';
     const { NextRequest } = await import('next/server');
     const { middleware } = await import('@/middleware');
 
     mocks.cookieGetUser.mockResolvedValue({ data: { user: ANONYMOUS }, error: null });
-    const anonRes = await middleware(new NextRequest('https://app.opendm.in/dashboard'));
+    const anonRes = await middleware(new NextRequest('https://opendm.in/dashboard'));
     expect(anonRes.status).toBe(307);
-    expect(anonRes.headers.get('location')).toBe('https://app.opendm.in/login');
+    expect(anonRes.headers.get('location')).toBe('https://opendm.in/login');
 
     mocks.cookieGetUser.mockResolvedValue({ data: { user: INVITED }, error: null });
-    const invitedRes = await middleware(new NextRequest('https://app.opendm.in/dashboard'));
+    const invitedRes = await middleware(new NextRequest('https://opendm.in/dashboard'));
     expect(invitedRes.headers.get('location')).toBeNull();
 
     process.env['INSTANCE_ALLOWED_EMAILS'] = 'invited@example.com';
     mocks.cookieGetUser.mockResolvedValue({ data: { user: STRANGER }, error: null });
-    const strangerRes = await middleware(new NextRequest('https://app.opendm.in/dashboard'));
+    const strangerRes = await middleware(new NextRequest('https://opendm.in/dashboard'));
     expect(strangerRes.status).toBe(307);
-    expect(strangerRes.headers.get('location')).toBe('https://app.opendm.in/login');
+    expect(strangerRes.headers.get('location')).toBe('https://opendm.in/login');
   });
 
   it('middleware source routes its decision through the shared gate', () => {
@@ -583,8 +595,8 @@ describe('S-02: GET /api/auth/signup-status (owner-only posture surface)', () =>
     const res = await GET(bearerRequest('owner-token'));
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body['mode']).toBe('invite-only');
-    expect(body['appInitiatedSignup']).toBe(false);
+    expect(body['mode']).toBe('public-signup');
+    expect(body['appInitiatedSignup']).toBe(true);
     expect(body['supabaseDashboardSignupToggle']).toBe('owner-verification-required');
   });
 

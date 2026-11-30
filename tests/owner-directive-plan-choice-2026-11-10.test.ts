@@ -280,9 +280,11 @@ describe('Task F — homepage never bounces (2026-11-10)', () => {
   it('the landing page itself performs no auth redirect', () => {
     const page = read('app/page.tsx');
     expect(page).not.toContain('redirect(');
-    // F4: signed-out primary CTAs land on the login page
-    expect(page).toContain('href="/login"');
-    expect(page).not.toContain('href="/get-started"');
+    // F4 as amended 2026-11-30 (P0, owner decision: open signup):
+    // the signed-out primary CTAs land on the signup page.
+    // (A secondary sign-in link to /login still exists in the header
+    // and footer — that is not a CTA and not a redirect.)
+    expect(page).toContain('href="/get-started"');
   });
 });
 

@@ -49,13 +49,13 @@ function humanAuthError(raw: string): string {
 }
 
 /**
- * Sign-in only — in BOTH signup postures. When the owner opens public
- * signup (PUBLIC_SIGNUP_ENABLED, launch preparation 2026-11-07),
- * registration lives on /get-started (components/auth/SignupForm.tsx)
+ * Sign-in only — in BOTH signup postures. When public signup is
+ * open (owner decision 2026-11-30: PUBLIC_SIGNUP_ENABLED defaults
+ * ON), registration lives on /get-started (components/auth/SignupForm.tsx)
  * and the login page links to it; this form still never creates
  * users. Its footer copy is posture-aware via the signupOpen prop:
- * invite-only wording when signup is closed, an open-signup note when
- * it is not (the S-02 pin keeps the invite-only wording in source).
+ * a closed-signup note when signup is closed, an open-signup note when
+ * it is not.
  *
  * Audit fix (2026-11-08): a "Forgot password?" affordance swaps the
  * card to ForgotPasswordForm (the resetPasswordForEmail call lives
@@ -268,8 +268,8 @@ export function LoginForm({ signupOpen = false }: { signupOpen?: boolean }) {
                         </p>
                     ) : (
                         <p className="text-[11.5px] text-muted-foreground leading-relaxed">
-                            No account? Access is invite-only — an admin creates users in the
-                            Supabase dashboard <span className="text-foreground/70 font-medium">(Authentication → Users → Add user)</span>.
+                            No account? Signup is closed right now — if you were invited, sign in with the
+                            account created for you.
                         </p>
                     )}
                 </div>

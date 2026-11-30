@@ -66,6 +66,7 @@ const DUAL = { id: 'user-dual', email: 'dual@example.com' };
 const OUTSIDER = { id: 'user-outsider', email: 'out@example.com' };
 
 let savedFlag: string | undefined;
+let savedEnforced: string | undefined;
 
 function memberships(): Array<Record<string, unknown>> {
   return [
@@ -121,7 +122,13 @@ const memberParams = (workspaceId: string, userId: string) => ({ params: Promise
 
 beforeEach(() => {
   savedFlag = process.env['WORKSPACE_RUNTIME_ENABLED'];
+  savedEnforced = process.env['ENTITLEMENTS_ENFORCED'];
   process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
+  // This suite pins access control, not entitlements. The enforcement
+  // default flipped ON 2026-11-30 (P0 review fix C1), so pin it off
+  // explicitly here; the gate is covered by the entitlement-guard,
+  // customer-fixes and oauth-callback suites.
+  process.env['ENTITLEMENTS_ENFORCED'] = 'false';
   fake.calls.length = 0;
   fake.clearRpcHandlers();
   seedAll();
@@ -136,6 +143,8 @@ beforeEach(() => {
 afterEach(() => {
   if (savedFlag === undefined) delete process.env['WORKSPACE_RUNTIME_ENABLED'];
   else process.env['WORKSPACE_RUNTIME_ENABLED'] = savedFlag;
+  if (savedEnforced === undefined) delete process.env['ENTITLEMENTS_ENFORCED'];
+  else process.env['ENTITLEMENTS_ENFORCED'] = savedEnforced;
 });
 
 // ── Valid access + non-member denial ───────────────────────────────────────

@@ -14,8 +14,8 @@
  *     catalogue.ts through resolveEntitlement, so a catalogue change
  *     is reflected here with no code change,
  *   - the billing flags, reported honestly (including
- *     ENTITLEMENTS_ENFORCED, which stays OFF by default: decisions are
- *     computed and displayed, not yet enforced).
+ *     ENTITLEMENTS_ENFORCED, which is ON by default since 2026-11-30
+ *     (P0 review C1): decisions are computed, displayed AND enforced).
  *
  * Trial lapse is applied here: a `trialing` row past its trial_ends_at
  * is lazily persisted as `expired` and reported as lapsed, resolving

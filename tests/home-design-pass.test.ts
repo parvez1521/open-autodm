@@ -65,9 +65,11 @@ describe("design pass — FaqSection", () => {
   // now answers in hosted-service framing — Free plan / trial facts,
   // tokens encrypted at rest — and must carry NO self-hosted /
   // open-source / MIT wording.
-  it("answers stay product-truthful: Free plan, own Meta app, three permissions, shipped caps — hosted framing (owner, 2026-11-10)", () => {
+  // Updated 2026-11-30 (owner decision, P0 readiness): the Meta app
+  // is OpenDM's own, not the customer's; the trial is 30 days.
+  it("answers stay product-truthful: Free plan, OpenDM's own Meta app, three permissions, shipped caps — hosted framing (owner, 2026-11-10)", () => {
     expect(src).toContain("Free plan costs nothing");
-    expect(src).toContain("15-day free trial");
+    expect(src).toContain("30-day free trial");
     expect(src).toContain("AES-256-GCM");
     expect(src).toContain("exactly three Instagram permissions");
     expect(src).toContain("180 DMs per hour");
@@ -201,11 +203,12 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
   it("the landing pricing band shows every plan and stays honest", () => {
     expect(page).toContain("PLANS");
     // Round 5: prices are owner-approved — no DRAFT labelling; the
-    // honesty line changed 2026-11-21 because checkout is live.
+    // honesty line changed 2026-11-30 (owner decision, P0 readiness)
+    // because checkout is NOT live: the page must say checkout is
+    // being switched on and must not claim it is live.
     expect(page).not.toContain("DRAFT");
-    expect(page).toContain("Checkout is live");
-    expect(page).toContain("you can pay securely");
-    expect(page).not.toContain("checkout is being switched on");
+    expect(page).toContain("Checkout is being switched on");
+    expect(page).not.toContain("Checkout is live, and you can pay securely");
   });
 
   // Owner order 2026-11-29: the before/after chapter was removed
@@ -245,7 +248,8 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
  *     ₹799/mo = 5, Enterprise custom — positioned "For Business /
  *     Agency" with a Contact Us action instead of any price figure;
  *     Free stays with its limits; Creator Studio is included on
- *     every plan; paid plans start with a 15-day free trial.
+ *     every plan; paid plans start with a 30-day free trial (owner
+ *     decision 2026-11-30, superseding the 15-day trial).
  *     Prices are approved (DRAFT labels removed) but checkout is
  *     genuinely not live yet, and the copy says so.
  *  2. MOTION (2026-11-08): the owner said the landing's motion was

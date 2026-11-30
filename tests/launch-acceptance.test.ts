@@ -100,13 +100,15 @@ function wsSub(workspaceId: string, planId: string, status: SubscriptionStatus):
 describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
   // ── Scenario 1 ──────────────────────────────────────────────────────
   it('S01: new customer signs up in mock mode (flag-gated flow)', () => {
-    // Committed defaults: everything OFF — signup is invite-only today.
+    // Committed defaults: billing OFF; signup OPEN by default
+    // (owner decision 2026-11-30, P0 readiness); entitlements
+    // ENFORCED by default (owner decision 2026-11-30, P0 review C1).
     expect(DEFAULT_BILLING_FLAGS).toEqual({ billingEnabled: false, paymentsLiveMode: false });
-    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: false, entitlementsEnforced: false });
-    expect(readSaasFlags({}).publicSignupEnabled).toBe(false);
+    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: true, entitlementsEnforced: true });
+    expect(readSaasFlags({}).publicSignupEnabled).toBe(true);
     expect(assertBillingRouteEnabled(DEFAULT_BILLING_FLAGS)).toEqual({ ok: false, status: 503, reason: 'billing-disabled' });
-    expect(isStepReachable('signup', {})).toBe(false);
-    expect(isStepReachable('workspace-creation', {})).toBe(false);
+    expect(isStepReachable('signup', {})).toBe(true);
+    expect(isStepReachable('workspace-creation', {})).toBe(true);
     expect(isStepReachable('checkout', {})).toBe(false);
 
     // In-process flag flip (mock mode): signup + workspace open up;
@@ -142,11 +144,12 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     expect(customers[0]!.workspaceId).toBe('ws-new-1');
     expect(customers[0]!.subscriptionStatus).toBeNull(); // no subscription yet — signup alone grants nothing paid
 
-    // No silent auto-charge, ever: the owner selected the 15-day
-    // no-card trial on 2026-11-08 (superseding the draft state where
+    // No silent auto-charge, ever: the owner selected the 30-day
+    // no-card trial on 2026-11-30 (superseding the 2026-11-08
+    // 15-day selection and the draft state where
     // no option was selected), and every option still forbids
     // silent charging.
-    expect(SELECTED_TRIAL_OPTION_ID).toBe('15d-no-card-then-checkout-auto-downgrade-to-free');
+    expect(SELECTED_TRIAL_OPTION_ID).toBe('30d-no-card-then-checkout-auto-downgrade-to-free');
     for (const o of TRIAL_OPTIONS) expect(o.silentAutoChargeAllowed).toBe(false);
     // A fresh workspace with no subscription resolves to Free.
     expect(resolveEntitlement(null).plan.id).toBe('free');

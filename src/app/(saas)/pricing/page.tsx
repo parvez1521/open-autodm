@@ -61,6 +61,17 @@ export default async function PricingPage({
     flags.paymentsLiveMode &&
     resolveActiveBillingProvider(process.env) !== null;
 
+  // P0 review C2 (2026-11-30): the trial needs ONLY BILLING_ENABLED
+  // — the trial route (src/app/api/billing/trial) answers 503
+  // BILLING_DISABLED when it is off, while checkout needs billing
+  // AND live payments AND a provider. The two gates are different,
+  // so the page gets both booleans: checkoutLive decides the
+  // "being switched on" banner, trialAvailable decides whether the
+  // trial line and the "Start free trial" button may appear at
+  // all. Passing trialAvailable down is what stops this page
+  // advertising a trial the trial route would refuse.
+  const trialAvailable = flags.billingEnabled;
+
   // Plan-picker mode (owner directive, 2026-11-10): the dashboard
   // routes brand-new users here ONCE with ?welcome=1 when they
   // have no plan state and no recorded choice. The client renders
@@ -70,5 +81,5 @@ export default async function PricingPage({
   const params = await searchParams;
   const welcome = params.welcome === "1";
 
-  return <PricingClient checkoutLive={checkoutLive} welcome={welcome} />;
+  return <PricingClient checkoutLive={checkoutLive} trialAvailable={trialAvailable} welcome={welcome} />;
 }

@@ -62,6 +62,7 @@ const VIEWER = { id: 'user-viewer', email: 'viewer@example.com' };
 const OUTSIDER = { id: 'user-outsider', email: 'outsider@example.com' };
 
 const ORIGINAL_FLAG = process.env['WORKSPACE_RUNTIME_ENABLED'];
+const ORIGINAL_ENFORCED = process.env['ENTITLEMENTS_ENFORCED'];
 
 function seedMemberships(): void {
   fake.replaceRows('workspace_memberships', [
@@ -100,11 +101,18 @@ beforeEach(() => {
   });
   mockAuth.mockReset();
   process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
+  // These tests pin RPC plumbing, not entitlements. The enforcement
+  // default flipped ON 2026-11-30 (P0 review fix C1), so pin it off
+  // explicitly here; the gate is covered by the entitlement-guard,
+  // customer-fixes and oauth-callback suites.
+  process.env['ENTITLEMENTS_ENFORCED'] = 'false';
 });
 
 afterEach(() => {
   if (ORIGINAL_FLAG === undefined) delete process.env['WORKSPACE_RUNTIME_ENABLED'];
   else process.env['WORKSPACE_RUNTIME_ENABLED'] = ORIGINAL_FLAG;
+  if (ORIGINAL_ENFORCED === undefined) delete process.env['ENTITLEMENTS_ENFORCED'];
+  else process.env['ENTITLEMENTS_ENFORCED'] = ORIGINAL_ENFORCED;
 });
 
 describe('flag gate — every new endpoint is inert while the flag is OFF', () => {

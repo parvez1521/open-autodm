@@ -16,10 +16,11 @@ export const metadata: Metadata = {
 /**
  * Dedicated sign-in page. The landing page (/) explains the product;
  * this page is only for getting into the console. The form itself is
- * the shared LoginForm — sign-in only. When the owner has enabled
- * PUBLIC_SIGNUP_ENABLED, a create-account entry appears under the
- * form and points at the flag-gated /get-started page; with the flag
- * off (default) the page is exactly the invite-only sign-in.
+ * the shared LoginForm — sign-in only. Public signup is open by
+ * default (owner decision 2026-11-30), so a create-account entry
+ * appears under the form and points at /get-started; with
+ * PUBLIC_SIGNUP_ENABLED=false the page is exactly the closed
+ * sign-in.
  */
 export default function LoginPage() {
     const signupEnabled = readSaasFlags(process.env).publicSignupEnabled;
@@ -56,7 +57,7 @@ export default function LoginPage() {
                             Every comment answered. Every DM on time.
                         </h2>
                         <p className="mt-4 max-w-md text-[15px] leading-relaxed text-background/70">
-                            Comment-to-DM automation that runs on your own Meta app,
+                            Comment-to-DM automation that runs on OpenDM&apos;s own Meta app,
                             with the Creator Studio that makes the next video.
                         </p>
                     </div>
@@ -65,7 +66,7 @@ export default function LoginPage() {
                     <ul className="space-y-3.5 text-sm text-background/85">
                         <li className="flex items-center gap-3">
                             <Lightning className="h-4 w-4 shrink-0" />
-                            Automation on your own Meta app — exactly three permissions
+                            Automation on OpenDM&apos;s own Meta app — exactly three permissions
                         </li>
                         <li className="flex items-center gap-3">
                             <FilmStrip className="h-4 w-4 shrink-0" />

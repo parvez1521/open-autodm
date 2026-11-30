@@ -1,19 +1,25 @@
 /**
- * Signup protection — the in-code layer of the invite-only posture
+ * Signup protection — the in-code access gate for this app
  * (Phase 10.4 Workstream A, finding S-02).
  *
- * PRODUCT POSTURE: this app has NO self-registration. There is no
- * registration UI, no registration route, and no code path in this
- * codebase calls any Supabase Auth method that creates or provisions an
- * account — that invariant is pinned by tests/signup-protection.test.ts,
- * which source-scans the whole tree. Users are provisioned ONLY by the
- * instance owner in the Supabase dashboard (Authentication → Users →
- * Add user), and the owner must ALSO turn OFF "Allow new users to sign
- * up" in the dashboard (docs/SELF_HOSTING.md). That toggle lives in
- * Supabase project configuration: it cannot be read or set from this
- * codebase (no Management API credential exists in the app), so it
- * remains an owner action — see the verification procedure in
- * phase10.4-scratch-A-signup.md.
+ * PRODUCT POSTURE (owner decision 2026-11-30, P0 readiness):
+ * public signup is OPEN for the hosted service. Anyone may
+ * register with an email and password; the Supabase dashboard
+ * "Allow new users to sign up" toggle must be ON for registration
+ * to work (that toggle lives in Supabase project configuration:
+ * it cannot be read or set from this codebase, so it remains an
+ * owner action). The gate below still applies to every identity
+ * afterwards: anonymous identities are always denied, and an
+ * owner-configured allowlist still narrows who may operate the
+ * instance. The single self-registration call site remains
+ * src/components/auth/SignupForm.tsx (supabase.auth.signUp),
+ * pinned by tests/signup-protection.test.ts.
+ *
+ * Before 2026-11-30 the posture was invite-only (owner-created
+ * users in the Supabase dashboard). The change of default is
+ * recorded here so the old posture is not silently reintroduced:
+ * PUBLIC_SIGNUP_ENABLED now defaults ON (src/lib/billing/flags.ts)
+ * and only an explicit 'false' closes signup again.
  *
  * WHY THERE IS NO "PROVISIONED USER" CHECK: the data model cannot
  * distinguish a dashboard-created user from a self-registered one. The
@@ -58,10 +64,9 @@
  *     identities are accepted. Account creation, when the owner
  *     deliberately enables it (below), lives OUTSIDE this module.
  *
- * OWNER-DIRECTED CHANGE — flag-gated public signup (preview launch
- * preparation, 2026-11-07): the default posture above is unchanged,
- * but the owner can now set PUBLIC_SIGNUP_ENABLED=true (see
- * src/lib/billing/flags.ts), in which case /get-started renders the
+ * OWNER-DIRECTED CHANGE — public signup (owner decision
+ * 2026-11-30, P0 readiness): PUBLIC_SIGNUP_ENABLED now defaults
+ * ON (see src/lib/billing/flags.ts), so /get-started renders the
  * one component allowed to call supabase.auth.signUp
  * (src/components/auth/SignupForm.tsx — the S-02 source scan exempts
  * exactly that file for exactly that method, and pins that it stays

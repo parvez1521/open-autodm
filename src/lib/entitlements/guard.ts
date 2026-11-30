@@ -16,7 +16,8 @@
  *    subscription read, no usage count, no refusal — for EVERY
  *    dimension. The check is the caller's job; the gate trusts the
  *    flag the same way it trusts resolveContext's counts.
- *  - ENTITLEMENTS_ENFORCED off (the default): the gate is a pure
+ *  - ENTITLEMENTS_ENFORCED off (explicit 'false' only — the default
+ *    is ON since 2026-11-30, P0 review C1): the gate is a pure
  *    pass-through. resolveContext is NEVER invoked and no database
  *    read happens, so routes behave byte-for-byte as they did before
  *    this wiring existed (the service's log-only mode).

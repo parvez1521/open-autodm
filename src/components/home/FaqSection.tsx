@@ -7,11 +7,13 @@
  * height with the shared motion system (motion pass, 2026-11-08 —
  * previously the grid-rows trick). Answers stay strictly
  * product-truthful: the Free plan needs no card, the Meta
- * app is the user's own with exactly three permissions, data lives
+ * app is OpenDM's own with exactly three permissions, data lives
  * encrypted at rest in the hosted database, and sending caps are
  * the shipped ones. (Reworded 2026-11-10 by owner directive:
  * hosted-service framing only — the banned terms are pinned in
- * tests/owner-directive-2026-11-10.test.ts.)
+ * tests/owner-directive-2026-11-10.test.ts. Reworded again
+ * 2026-11-30, owner decision: the platform Meta app, not the
+ * customer's own app.)
  */
 
 import { useState } from "react";
@@ -27,11 +29,11 @@ import { EASE_OUT, SPRING_SNAPPY } from "@/lib/motion/presets";
 export const FAQS = [
   {
     q: "Is open-autoDM really free?",
-    a: "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 15-day free trial, no card upfront.",
+    a: "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront, once billing is switched on.",
   },
   {
     q: "Do I need my own Meta app?",
-    a: "Yes. The automation runs on your own Meta app, with exactly three Instagram permissions: basic profile access, managing messages and managing comments. Nothing runs on someone else's app, and no extra permissions are requested.",
+    a: "No. OpenDM runs on OpenDM's own Meta app, approved by Meta for Instagram. You connect your Instagram account and grant exactly three Instagram permissions — basic profile access, managing messages and managing comments. Nothing else is requested, and you can disconnect at any time.",
   },
   {
     q: "Where does my audience data live?",

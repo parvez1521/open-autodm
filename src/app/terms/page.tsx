@@ -23,7 +23,7 @@ export default function TermsOfServicePage() {
     <LegalLayout
       title="Terms of Service"
       subtitle="Usage conditions, compliance guidelines, and service boundaries for operating open-autoDM."
-      lastUpdated="October 23, 2026"
+      lastUpdated="November 30, 2026"
       activePath="/terms"
     >
       {/* Acceptance */}
@@ -131,21 +131,77 @@ export default function TermsOfServicePage() {
         </p>
       </section>
 
+      {/* Plans, Free Trial, Billing & Cancellation */}
+      <section className="space-y-3">
+        <h2 className="text-xl font-heading font-bold text-foreground">6. Plans, Free Trial, Billing &amp; Cancellation</h2>
+        <p>
+          <strong className="text-foreground">Plans.</strong> open-autoDM is offered on a Free plan
+          and on monthly paid plans (Starter, Growth and Pro, plus custom Enterprise pricing). The
+          current prices are shown on the pricing page. All plans include unlimited automated DMs and
+          unlimited automations; the limits that differ between plans (Instagram accounts, AI drafting
+          and Script Writer generations, follow-ups, data retention and support) are shown on the
+          pricing page.
+        </p>
+        <p>
+          <strong className="text-foreground">Free trial.</strong> Every paid plan starts with a
+          30-day free trial. No card and no payment method is needed to start a trial, and no payment
+          method is collected until you choose to start a paid plan. A trial is limited to one per
+          workspace and one per user.
+        </p>
+        <p>
+          <strong className="text-foreground">No automatic charges.</strong> You are never charged
+          automatically. A trial that ends without you choosing a paid plan returns your workspace to
+          the Free plan: your automations and settings are kept, and anything above the Free
+          plan&apos;s limits is paused until you choose a paid plan again. Nothing is deleted when a
+          trial ends.
+        </p>
+        <p>
+          <strong className="text-foreground">Paying for a plan.</strong> Paid plans are billed
+          monthly. Payments are processed by Cashfree; card and bank details are entered on
+          Cashfree&apos;s pages and are never received or stored by open-autoDM. A paid period
+          simply lapses at its end unless you make a renewal payment — there is no autopay.
+        </p>
+        <p>
+          <strong className="text-foreground">Cancellation.</strong> To cancel a paid plan, email{' '}
+          <a href="mailto:work.techhacksai@gmail.com" className="text-primary underline hover:text-foreground">
+            work.techhacksai@gmail.com
+          </a>{' '}
+          from the email address you sign in with and include your workspace name. We will confirm the
+          cancellation by email and tell you the date it takes effect, which is the end of your
+          current paid period. When a paid plan is cancelled, the workspace returns to the Free plan;
+          your automations and settings are kept and nothing is deleted. There is no self-serve
+          cancel button in the console yet. See the{' '}
+          <Link href="/refund" className="text-primary underline hover:text-foreground">
+            Refund &amp; Cancellation page
+          </Link>{' '}
+          for the full cancellation and refund process.
+        </p>
+        <p className="text-muted-foreground">
+          <strong className="text-foreground">Refunds.</strong> No refund window or eligibility rule
+          is defined in these Terms. To request a refund, email the address above with your workspace
+          name and payment date; every request is reviewed and answered by email, and payments are
+          processed by Cashfree.
+        </p>
+      </section>
+
       {/* Disclaimer of Warranties */}
       <section className="space-y-3">
-        <h2 className="text-xl font-heading font-bold text-foreground">6. Disclaimer of Warranties</h2>
-        <div className="p-4 rounded-lg bg-muted/40 border border-border text-[13.5px] leading-relaxed text-muted-foreground font-mono">
-          THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
-          NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO
-          EVENT SHALL THE AUTHORS, OPERATORS, OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, LOSS OF DATA,
-          ACCOUNT RESTRICTIONS, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
-          OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-        </div>
+        <h2 className="text-xl font-heading font-bold text-foreground">7. Disclaimer of Warranties</h2>
+        <p>
+          open-autoDM is a hosted service provided on an &quot;as is&quot; and &quot;as available&quot;
+          basis, without warranties of any kind, express or implied, including but not limited to
+          warranties of merchantability, fitness for a particular purpose, and non-infringement. We do
+          not warrant that the service will be uninterrupted, error-free, or free of harmful
+          components, or that any automated message will be delivered. To the maximum extent permitted
+          by applicable law, open-autoDM and its operators are not liable for any claim, damages,
+          loss of data, or account restrictions arising from the use of the service, including any
+          action taken by Meta Platforms, Inc. in connection with a connected Instagram account.
+        </p>
       </section>
 
       {/* Contact */}
       <section className="space-y-3 border-t border-border pt-6">
-        <h2 className="text-xl font-heading font-bold text-foreground">7. Questions &amp; Support</h2>
+        <h2 className="text-xl font-heading font-bold text-foreground">8. Questions &amp; Support</h2>
         <p>
           For inquiries regarding these Terms of Service or to report misuse of an automation operating through this
           system, please reach out to open-autoDM Administration:

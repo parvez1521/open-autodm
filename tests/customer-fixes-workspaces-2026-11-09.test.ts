@@ -87,7 +87,9 @@ beforeEach(() => {
   });
   mockAuth.mockReset();
   process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
-  delete process.env['ENTITLEMENTS_ENFORCED'];
+  // Default flipped ON 2026-11-30 (P0 review fix C1) — "flag OFF" tests
+  // must pin it off explicitly; deleting the var no longer means off.
+  process.env['ENTITLEMENTS_ENFORCED'] = 'false';
   createRpcCalls.count = 0;
   fake.setRpcHandler('create_workspace', () => {
     createRpcCalls.count += 1;

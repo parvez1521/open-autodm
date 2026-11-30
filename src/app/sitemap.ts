@@ -31,6 +31,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/cookie-policy", 0.3, "yearly"),
     entry("/accessibility", 0.3, "yearly"),
     entry("/security", 0.3, "yearly"),
+    entry("/refund", 0.3, "yearly"),
     entry("/support", 0.5, "monthly"),
   ];
 }
