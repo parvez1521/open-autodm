@@ -11,6 +11,7 @@
  */
 
 import { createServiceClient } from '@/lib/supabase/service';
+import { isSocialAccountOwnedByAnotherUser } from '@/lib/publish/socialAccountOwnership';
 import { encrypt } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { verifyOAuthState } from '@/lib/instagram/oauth';
@@ -47,6 +48,11 @@ export async function GET(request: Request): Promise<Response> {
     const profile = await getRedditUser(tokens.access_token);
 
     const db = createServiceClient();
+    // P0-1: never let one user steal another's connected account —
+    // the upsert conflicts on (platform, platform_user_id).
+    if (await isSocialAccountOwnedByAnotherUser(db, 'reddit', profile.username, userId)) {
+      return publishRedirect('reddit_error=already_connected');
+    }
     const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
     const { error: upsertError } = await db.from('social_accounts').upsert(
       {
