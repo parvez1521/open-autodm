@@ -58,6 +58,8 @@ import {
 } from '@/lib/publish/fields';
 import { platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
+import { PlatformPreview } from '@/components/publish/PlatformPreview';
+import { previewTextFor } from '@/lib/publish/preview';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from './publishStyles';
 import { PlatformSelector } from './PlatformSelector';
 
@@ -211,6 +213,28 @@ export function ComposeTab() {
         .map((a) => ({ id: a.id, label: a.display_name ?? a.platform_user_id }));
     },
     [pages, instagramAccounts, socialAccounts]
+  );
+
+  /** P1-10: the selected account's label + avatar for the preview card. */
+  const previewAccountFor = useCallback(
+    (platform: string): { label: string | null; avatarUrl: string | null } => {
+      const id = accountByPlatform[platform];
+      if (!id) return { label: null, avatarUrl: null };
+      if (platform === 'facebook') {
+        const page = pages.find((pg) => pg.id === id);
+        return { label: page?.name ?? null, avatarUrl: page?.profile_picture_url ?? null };
+      }
+      if (platform === 'instagram') {
+        const acc = instagramAccounts.find((a) => a.id === id);
+        return {
+          label: acc?.username ? `@${acc.username}` : (acc?.name ?? null),
+          avatarUrl: acc?.profile_picture_url ?? null,
+        };
+      }
+      const acc = socialAccounts.find((a) => a.id === id);
+      return { label: acc?.display_name ?? acc?.platform_user_id ?? null, avatarUrl: acc?.avatar_url ?? null };
+    },
+    [accountByPlatform, pages, instagramAccounts, socialAccounts]
   );
 
   const onTogglePlatform = useCallback((platformId: string) => {
@@ -864,45 +888,26 @@ export function ComposeTab() {
           <div>
             <h3 className="text-[14px] font-semibold">Preview</h3>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              How each post will look. Text is shown as the platform will receive it.
+              How each post will look on that platform — full text with hashtags, cut only at the
+              platform&apos;s own limit, media at the platform&apos;s aspect.
             </p>
             <div className="mt-3 space-y-3">
               {selected.map((platform) => {
                 const def = platformDef(platform);
                 const fields = buildTargetFields(platform);
-                const previewText =
-                  typeof fields.text === 'string'
-                    ? fields.text
-                    : typeof fields.caption === 'string'
-                      ? fields.caption
-                      : typeof fields.commentary === 'string'
-                        ? fields.commentary
-                        : typeof fields.description === 'string'
-                          ? fields.description
-                          : typeof fields.content === 'string'
-                            ? fields.content
-                            : '';
-                const previewTitle = typeof fields.title === 'string' ? fields.title : title.trim();
+                const preview = previewTextFor(platform, fields, title.trim(), postKind !== 'text');
+                const account = previewAccountFor(platform);
                 return (
-                  <div key={platform} className="rounded-lg border border-border bg-background p-4">
-                    <p className="text-[13px] font-semibold">{def?.name ?? platform}</p>
-                    {mediaThumb && (
-                      postKind === 'image' ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={mediaThumb} alt="" className="mt-2 max-h-40 rounded-lg object-cover" />
-                      ) : (
-                        <video src={mediaThumb} muted className="mt-2 max-h-40 rounded-lg" />
-                      )
-                    )}
-                    {previewTitle && <p className="mt-2 text-[13px] font-medium">{previewTitle}</p>}
-                    {previewText ? (
-                      <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">
-                        {previewText.length > 200 ? `${previewText.slice(0, 200)}…` : previewText}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-[13px] text-muted-foreground">No text yet — add a global caption or per-platform text.</p>
-                    )}
-                  </div>
+                  <PlatformPreview
+                    key={platform}
+                    platform={platform}
+                    platformName={def?.name ?? platform}
+                    accountLabel={account.label}
+                    accountAvatarUrl={account.avatarUrl}
+                    postKind={postKind}
+                    mediaUrl={mediaThumb}
+                    preview={preview}
+                  />
                 );
               })}
             </div>
