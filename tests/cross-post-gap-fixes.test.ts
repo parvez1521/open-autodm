@@ -32,6 +32,7 @@ import { GET as activityGET } from '../src/app/api/publish/activity/route';
 import { POST as publishNowPOST } from '../src/app/api/publish/[draftId]/publish-now/route';
 import { POST as mediaPOST } from '../src/app/api/publish/media/route';
 import { listRedditFlairTemplates } from '../src/lib/reddit/publish';
+import { REDDIT_USER_AGENT } from '../src/lib/reddit/oauth';
 
 type Row = Record<string, unknown>;
 
@@ -237,7 +238,7 @@ describe('listRedditFlairTemplates', () => {
     ]);
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(String(url)).toBe('https://oauth.reddit.com/r/test/api/link_flair_v2');
-    expect((init?.headers as Record<string, string>)['User-Agent']).toBe('OpenDM/1.0');
+    expect((init?.headers as Record<string, string>)['User-Agent']).toBe(REDDIT_USER_AGENT);
   });
 
   it('returns [] when the subreddit has no templates', async () => {

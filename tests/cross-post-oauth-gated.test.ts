@@ -200,7 +200,7 @@ describe('Pinterest OAuth', () => {
     expect(url.searchParams.get('response_type')).toBe('code');
     expect(url.searchParams.get('client_id')).toBe('pin-id');
     expect(url.searchParams.get('scope')).toBe(PINTEREST_SCOPES);
-    expect(url.searchParams.get('scope')).toBe('boards:read,boards:write,pins:read,pins:write');
+    expect(url.searchParams.get('scope')).toBe('boards:read,boards:write,pins:read,pins:write,user_accounts:read');
     expect(url.searchParams.get('redirect_uri')).toBe('https://opendm.in/api/pinterest/callback');
     expect(url.searchParams.get('state')).toBe('state-3');
   });

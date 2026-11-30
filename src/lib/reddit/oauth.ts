@@ -8,8 +8,9 @@
  * SaaS, so this code ships fail-closed until that contract exists.
  *
  * Reddit REQUIRES a descriptive User-Agent on every call — every
- * function in this lib (and in publish.ts) sends `User-Agent:
- * OpenDM/1.0`.
+ * function in this lib (and in publish.ts) sends
+ * `REDDIT_USER_AGENT`, in Reddit's required format
+ * `<platform>:<app ID>:<version> (by /u/<username>)`.
  */
 
 const REDDIT_AUTH_URL = 'https://www.reddit.com/api/v1/authorize';
@@ -20,8 +21,18 @@ const TOKEN_TIMEOUT_MS = 15_000;
 
 export const REDDIT_SCOPES = 'identity submit read';
 
-/** Descriptive User-Agent Reddit requires on every API call. */
-export const REDDIT_USER_AGENT = 'OpenDM/1.0';
+/**
+ * Descriptive User-Agent Reddit requires on every API call, in the
+ * required `<platform>:<app ID>:<version> (by /u/<username>)` format.
+ *
+ * TODO(owner): the username below is a placeholder, NOT a real
+ * account — replace `REPLACE_WITH_OWNER_REDDIT_USERNAME` with the
+ * owner's real Reddit username before any live Reddit call. No
+ * username was invented here; Reddit rejects calls whose by-line
+ * names an account that does not exist.
+ */
+export const REDDIT_USER_AGENT =
+  'web:com.opendm.app:1.0.0 (by /u/REPLACE_WITH_OWNER_REDDIT_USERNAME)';
 
 function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
