@@ -42,6 +42,7 @@ import {
   buildInstagramCaption,
   crossPostStoragePath,
   graphemeLength,
+  isScheduleBeyondMediaRetention,
   normalizeHashtags,
   validateBlueskyFields,
   validateDiscordFields,
@@ -791,6 +792,15 @@ export function ComposeTab() {
           <p className="mt-1.5 text-[13px] text-muted-foreground">
             Leave empty to publish now. Scheduled posts must be in the future and no more than 30 days ahead.
           </p>
+          {hasMedia &&
+            scheduleValue !== '' &&
+            !Number.isNaN(new Date(scheduleValue).getTime()) &&
+            isScheduleBeyondMediaRetention(new Date(scheduleValue)) && (
+              <p className="mt-1.5 text-[13px] leading-relaxed text-amber-600">
+                This {postKind} is scheduled more than 7 days ahead, but uploaded media is deleted after 7 days — it
+                will fail at publish time unless you upload the file again closer to the date.
+              </p>
+            )}
         </div>
 
         {formError && <p className="text-[13px] text-red-600">{formError}</p>}

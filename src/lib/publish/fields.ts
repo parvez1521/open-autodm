@@ -608,6 +608,17 @@ export function validateImageFile(file: { size: number; type: string; name: stri
   return null;
 }
 
+/** Uploaded media is deleted 7 days after the draft is created
+ * (delete_after). A media post scheduled beyond that window can never
+ * publish — its file is gone by then. (P1-4 warning, 2026-12-01.) */
+export const MEDIA_RETENTION_DAYS = 7;
+export const MEDIA_RETENTION_MS = MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
+/** True when a scheduled time falls after the media retention window. */
+export function isScheduleBeyondMediaRetention(scheduledAt: Date, now: Date = new Date()): boolean {
+  return scheduledAt.getTime() - now.getTime() > MEDIA_RETENTION_MS;
+}
+
 /** The video URL is only usable while the file still exists (the
  * 7-day cleanup deletes it). Drafts past delete_after with terminal
  * targets are not re-publishable — the create API enforces this by

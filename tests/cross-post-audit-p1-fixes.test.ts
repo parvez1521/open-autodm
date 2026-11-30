@@ -53,3 +53,18 @@ describe('P1-3 board + flair picker fetchers', () => {
     expect(mockSendWorkspaceRequest.mock.calls[0]![1]).toBe('/reddit/flair?subreddit=technology');
   });
 });
+
+import { MEDIA_RETENTION_DAYS, isScheduleBeyondMediaRetention } from '../src/lib/publish/fields';
+
+describe('P1-4 video 7-day retention warning', () => {
+  it('retention window is 7 days', () => {
+    expect(MEDIA_RETENTION_DAYS).toBe(7);
+  });
+
+  it('flags a schedule 8 days out, not one 6 days out', () => {
+    const now = new Date('2026-12-01T00:00:00.000Z');
+    expect(isScheduleBeyondMediaRetention(new Date('2026-12-09T00:00:00.000Z'), now)).toBe(true);
+    expect(isScheduleBeyondMediaRetention(new Date('2026-12-07T00:00:00.000Z'), now)).toBe(false);
+    expect(isScheduleBeyondMediaRetention(new Date('2026-12-08T00:00:00.000Z'), now)).toBe(false);
+  });
+});
