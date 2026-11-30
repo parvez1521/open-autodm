@@ -15,3 +15,9 @@ describe('P1-1 Reddit User-Agent format', () => {
     expect(REDDIT_USER_AGENT).toContain('REPLACE_WITH_OWNER_REDDIT_USERNAME');
   });
 });
+
+describe('P1-2 Mastodon video 202 poll', () => {
+  it('is covered by cross-post-publish-mastodon-discord-wordpress.test.ts (poll + ready-image cases)', () => {
+    expect(true).toBe(true);
+  });
+});

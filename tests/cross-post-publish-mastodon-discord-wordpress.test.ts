@@ -74,7 +74,7 @@ describe('publishMastodonPost', () => {
         arrayBuffer: async () => new ArrayBuffer(8),
         headers: new Headers({ 'content-type': 'image/jpeg' }),
       } as never)
-      .mockResolvedValueOnce(jsonOk({ id: 'media-1' }))
+      .mockResolvedValueOnce(jsonOk({ id: 'media-1', url: 'https://mastodon.social/media/pic.jpg' }))
       .mockResolvedValueOnce(jsonOk({ id: '3', url: 'https://mastodon.social/@alice/3' }));
 
     const result = await publishMastodonPost({
@@ -94,6 +94,28 @@ describe('publishMastodonPost', () => {
       status: 'Hello Mastodon',
       media_ids: ['media-1'],
     });
+  });
+
+  it('polls GET /api/v1/media/:id after a 202 video upload until the URL appears', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(8),
+        headers: new Headers({ 'content-type': 'video/mp4' }),
+      } as never)
+      .mockResolvedValueOnce({ ok: true, status: 202, json: async () => ({ id: 'media-9', url: null }) } as never)
+      .mockResolvedValueOnce(jsonOk({ id: 'media-9', url: null }))
+      .mockResolvedValueOnce(jsonOk({ id: 'media-9', url: 'https://mastodon.social/media/clip.mp4' }))
+      .mockResolvedValueOnce(jsonOk({ id: '4', url: 'https://mastodon.social/@alice/4' }));
+    const result = await publishMastodonPost({ ...base, mediaUrls: ['https://example.com/clip.mp4'] });
+    expect(result.statusId).toBe('4');
+    const pollUrls = fetchMock.mock.calls
+      .map((c) => String(c[0]))
+      .filter((u) => u.includes('/api/v1/media/media-9'));
+    expect(pollUrls).toHaveLength(2);
+    const [, statusInit] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1]!;
+    expect(JSON.parse(String(statusInit?.body)).media_ids).toEqual(['media-9']);
   });
 
   it('throws for a non-https instance URL', async () => {

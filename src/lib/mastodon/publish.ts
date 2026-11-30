@@ -69,6 +69,27 @@ function basenameFromUrl(url: string): string {
   return name && name.length > 0 ? name : 'media';
 }
 
+/** Poll GET /api/v1/media/:id until the processed file URL appears (P1-2). */
+const MEDIA_POLL_ATTEMPTS = 15;
+const MEDIA_POLL_INTERVAL_MS = 2000;
+
+async function pollMastodonMediaReady(instance: string, accessToken: string, mediaId: string): Promise<void> {
+  for (let attempt = 0; attempt < MEDIA_POLL_ATTEMPTS; attempt++) {
+    const res = await fetchWithTimeout(
+      `${instance}/api/v1/media/${mediaId}`,
+      { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } },
+      DEFAULT_TIMEOUT_MS
+    );
+    if (!res.ok) fail('media status', res, await errorSnippet(res));
+    const json = (await res.json()) as { url?: string | null };
+    if (json.url) return;
+    if (attempt < MEDIA_POLL_ATTEMPTS - 1) {
+      await new Promise((resolve) => setTimeout(resolve, MEDIA_POLL_INTERVAL_MS));
+    }
+  }
+  throw new Error('Mastodon media is still processing — try again shortly');
+}
+
 /** Fetch media bytes and upload them to the instance. Returns the media id. */
 export async function uploadMastodonMedia(
   instance: string,
@@ -95,9 +116,14 @@ export async function uploadMastodonMedia(
     DEFAULT_TIMEOUT_MS
   );
   if (!res.ok) fail('media upload', res, await errorSnippet(res));
-  const json = (await res.json()) as { id?: string };
+  const json = (await res.json()) as { id?: string; url?: string | null };
   if (!json.id) {
     throw new Error('Mastodon media upload failed: no media id returned');
+  }
+  // Videos return 202 with url null until processing finishes — the
+  // status must not be posted until the file URL exists (P1-2 fix).
+  if (res.status === 202 || !json.url) {
+    await pollMastodonMediaReady(instance, accessToken, json.id);
   }
   return json.id;
 }
