@@ -1,0 +1,110 @@
+/**
+ * Reddit OAuth (cross-post Publish, gated 2026-11-30).
+ *
+ * GATED: app registration is self-serve, but commercial use of the
+ * Reddit Data API needs a negotiated contract with Reddit — the free
+ * tier is non-commercial only (100 queries/min per OAuth client ID,
+ * shared across all users of one client ID). OpenDM is a commercial
+ * SaaS, so this code ships fail-closed until that contract exists.
+ *
+ * Reddit REQUIRES a descriptive User-Agent on every call — every
+ * function in this lib (and in publish.ts) sends `User-Agent:
+ * OpenDM/1.0`.
+ */
+
+const REDDIT_AUTH_URL = 'https://www.reddit.com/api/v1/authorize';
+const REDDIT_TOKEN_URL = 'https://www.reddit.com/api/v1/access_token';
+const REDDIT_USER_URL = 'https://oauth.reddit.com/api/v1/me';
+
+const TOKEN_TIMEOUT_MS = 15_000;
+
+export const REDDIT_SCOPES = 'identity submit read';
+
+/** Descriptive User-Agent Reddit requires on every API call. */
+export const REDDIT_USER_AGENT = 'OpenDM/1.0';
+
+function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
+/** Builds the Reddit consent URL (permanent duration → refresh token). */
+export function buildRedditOAuthUrl(clientId: string, redirectUri: string, state: string): string {
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    scope: REDDIT_SCOPES,
+    redirect_uri: redirectUri,
+    state,
+    duration: 'permanent',
+  });
+  return `${REDDIT_AUTH_URL}?${params.toString()}`;
+}
+
+export interface RedditTokenResponse {
+  access_token: string;
+  refresh_token?: string;
+  expires_in: number;
+  token_type?: string;
+  scope?: string;
+}
+
+/** Exchanges the authorization code for access + refresh tokens. */
+export async function exchangeRedditCodeForTokens(
+  code: string,
+  clientId: string,
+  clientSecret: string,
+  redirectUri: string
+): Promise<RedditTokenResponse> {
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: redirectUri,
+  });
+  const res = await fetchWithTimeout(
+    REDDIT_TOKEN_URL,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': REDDIT_USER_AGENT,
+      },
+      body,
+    },
+    TOKEN_TIMEOUT_MS
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Reddit token exchange failed: ${res.status} ${text}`);
+  }
+  const json = (await res.json()) as RedditTokenResponse;
+  if (!json.access_token) throw new Error('Reddit token exchange returned no access_token');
+  return json;
+}
+
+export interface RedditUser {
+  username: string;
+}
+
+/** Fetches the Reddit username (for the account card). */
+export async function getRedditUser(accessToken: string): Promise<RedditUser> {
+  const res = await fetchWithTimeout(
+    REDDIT_USER_URL,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'User-Agent': REDDIT_USER_AGENT,
+      },
+    },
+    TOKEN_TIMEOUT_MS
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Reddit user fetch failed: ${res.status} ${text}`);
+  }
+  const json = (await res.json()) as { name?: string };
+  if (!json.name) throw new Error('Reddit user fetch returned no username');
+  return { username: json.name };
+}
