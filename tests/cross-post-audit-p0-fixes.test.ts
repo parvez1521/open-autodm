@@ -71,6 +71,16 @@ beforeEach(() => {
     fake.replaceRows(table, []);
   }
   vi.mocked(createServiceClient).mockImplementation(() => fake as unknown as SupabaseClient);
+  // P1-7: the publish route stats the object in Storage — the fake has
+  // no storage client, so stub one that returns the uploaded file.
+  (fake as unknown as Record<string, unknown>)['storage'] = {
+    from: () => ({
+      list: async (_folder: string, opts: { search?: string }) => ({
+        data: [{ name: opts.search, metadata: { size: 1000, mimetype: 'video/mp4' } }],
+        error: null,
+      }),
+    }),
+  };
   process.env['NEXT_PUBLIC_SUPABASE_URL'] = 'https://example.supabase.co';
 });
 

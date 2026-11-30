@@ -21,6 +21,8 @@ import { resolveRouteWorkspaceContext } from '@/lib/tenancy/routeContext';
 import { listMembershipsForUser } from '@/lib/tenancy/context';
 import { enqueueCrossPostTarget } from '@/lib/publish/queue';
 import {
+  CROSS_POST_BUCKET,
+  CROSS_POST_IMAGE_BUCKET,
   DEFAULT_YOUTUBE_CATEGORY_ID,
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_IMAGE_BYTES,
@@ -45,6 +47,7 @@ import {
   validateYouTubeFields,
 } from '@/lib/publish/fields';
 import { isPublishablePlatform, platformAcceptsMedia, platformDef } from '@/lib/publish/platforms';
+import { statCrossPostMedia } from '@/lib/publish/mediaStat';
 import { countYouTubeUploadsToday } from '@/lib/youtube/publish';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CrossPostDraftRow, CrossPostPlatform, CrossPostTargetRow, InstagramAccountRow, SocialAccountRow } from '@/lib/types';
@@ -350,7 +353,9 @@ export async function POST(request: Request): Promise<Response> {
 
   const title = asNonEmptyString(body.title);
   const storagePath = asNonEmptyString(body.storagePath);
-  const fileSizeBytes = asNumber(body.fileSizeBytes);
+  // NOTE (P1-7): body.fileSizeBytes is intentionally ignored — the
+  // server stats the object in Storage instead. It stays in the
+  // request shape so old clients keep working.
   const durationSec = asNumber(body.durationSec);
   const width = asNumber(body.width);
   const height = asNumber(body.height);
@@ -408,15 +413,33 @@ export async function POST(request: Request): Promise<Response> {
         { status: 400 }
       );
     }
+    // P1-7: never trust the client-asserted fileSizeBytes — stat the
+    // object in Storage and use the real size + MIME type. An unknown
+    // path (no such object in the caller's folder) is rejected.
+    const bucket = postKind === 'image' ? CROSS_POST_IMAGE_BUCKET : CROSS_POST_BUCKET;
+    const stat = await statCrossPostMedia(db, bucket, storagePath);
+    if (!stat) {
+      return Response.json(
+        { error: 'Media file not found. Upload it again before publishing.' },
+        { status: 400 }
+      );
+    }
     const cap = postKind === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
-    if (fileSizeBytes === null || fileSizeBytes <= 0 || fileSizeBytes > cap) {
+    if (stat.sizeBytes <= 0 || stat.sizeBytes > cap) {
       return Response.json(
         { error: postKind === 'image' ? 'Image must be between 1 byte and 50 MB.' : 'Video must be between 1 byte and 50 MB.' },
         { status: 400 }
       );
     }
+    const expectedMimePrefix = postKind === 'image' ? 'image/' : 'video/';
+    if (stat.mimeType && !stat.mimeType.startsWith(expectedMimePrefix)) {
+      return Response.json(
+        { error: `This file is not a ${postKind} (${stat.mimeType}).` },
+        { status: 400 }
+      );
+    }
     mediaPath = storagePath;
-    mediaSizeBytes = fileSizeBytes;
+    mediaSizeBytes = stat.sizeBytes;
     try {
       // video_url holds the draft's public media URL (video or image —
       // the column name is historical). The processor reads it first.

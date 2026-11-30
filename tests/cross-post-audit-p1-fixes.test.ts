@@ -221,3 +221,48 @@ describe('P1-6 workspace role gate on account connect/disconnect', () => {
     expect(res?.status).toBe(403);
   });
 });
+
+import { statCrossPostMedia } from '../src/lib/publish/mediaStat';
+
+describe('P1-7 server-side file-size verification', () => {
+  function stubDb(files: { name: string; size?: number; mimetype?: string }[] | null, error: unknown = null) {
+    // Real Supabase FileObjects nest size/mimetype under metadata.
+    const data =
+      files?.map((f) => ({
+        name: f.name,
+        metadata: f.size === undefined && f.mimetype === undefined ? null : { size: f.size, mimetype: f.mimetype },
+      })) ?? null;
+    return {
+      storage: {
+        from: () => ({
+          list: async () => ({ data, error }),
+        }),
+      },
+    } as never;
+  }
+
+  it('returns the real size + mime for an exact name match', async () => {
+    const db = stubDb([
+      { name: 'clip.mp4', size: 2048, mimetype: 'video/mp4' },
+      { name: 'clip2.mp4', size: 999, mimetype: 'video/mp4' },
+    ]);
+    await expect(statCrossPostMedia(db, 'cross-post-videos', 'user-1/clip.mp4')).resolves.toEqual({
+      sizeBytes: 2048,
+      mimeType: 'video/mp4',
+    });
+  });
+
+  it('returns null for an unknown path (no exact match)', async () => {
+    const db = stubDb([{ name: 'other.mp4', size: 100, mimetype: 'video/mp4' }]);
+    await expect(statCrossPostMedia(db, 'cross-post-videos', 'user-1/clip.mp4')).resolves.toBeNull();
+  });
+
+  it('returns null on a listing error or a missing size', async () => {
+    await expect(
+      statCrossPostMedia(stubDb(null, { message: 'boom' }), 'cross-post-videos', 'user-1/clip.mp4')
+    ).resolves.toBeNull();
+    await expect(
+      statCrossPostMedia(stubDb([{ name: 'clip.mp4' }]), 'cross-post-videos', 'user-1/clip.mp4')
+    ).resolves.toBeNull();
+  });
+});
