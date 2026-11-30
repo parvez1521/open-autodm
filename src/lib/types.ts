@@ -385,6 +385,44 @@ export interface CrossPostInstagramFields {
   _containerId?: string;
 }
 
+/** YouTube target fields (P2). */
+export interface CrossPostYouTubeFields {
+  /** Video title (max 100 chars). */
+  title: string;
+  /** Description (max 5,000 chars). */
+  description: string;
+  /** Tags without '#' (total max 500 chars). */
+  tags: string[];
+  /** YouTube category id (e.g. '28' Science & Technology). */
+  categoryId: string;
+  /** public | unlisted | private. */
+  privacy: 'public' | 'unlisted' | 'private';
+}
+
+/** A connected YouTube / LinkedIn account (social_accounts table,
+ * migration 20261130000002). Tokens are AES-256-GCM encrypted and
+ * never logged. YouTube refresh tokens do not expire unless revoked;
+ * LinkedIn member tokens expire after 60 days and must be
+ * reconnected (LinkedIn issues no refresh token for member tokens). */
+export interface SocialAccountRow {
+  id: string;
+  user_id: string;
+  workspace_id: string | null;
+  platform: 'youtube' | 'linkedin' | 'tiktok' | 'x';
+  platform_user_id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  access_token_encrypted: string;
+  refresh_token_encrypted: string | null;
+  token_expires_at: string | null;
+  scopes: string | null;
+  is_active: boolean;
+  last_error: string | null;
+  connected_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Payload of a job_queue row with job_type 'cross_post'. The processor
  * loads everything else (draft, target, Page) from the DB by targetId,
  * so the payload carries no secrets and no user-supplied text. */
@@ -426,7 +464,7 @@ export interface CrossPostTargetRow {
    * social_accounts row id for later platforms. No FK by design. */
   social_account_id: string;
   status: CrossPostTargetStatus;
-  fields: CrossPostFacebookFields | CrossPostInstagramFields | Record<string, unknown>;
+  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | Record<string, unknown>;
   platform_post_id: string | null;
   platform_post_url: string | null;
   error_message: string | null;

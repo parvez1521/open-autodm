@@ -9,14 +9,19 @@ import {
   workspaceRequestScopeFromSelection,
 } from '@/lib/tenancy/clientRequest';
 import { createBrowserClient } from '@/lib/supabase/clients';
-import { useFacebookPageOptions, useInstagramAccountOptions, usePublishDrafts } from '@/hooks/usePublish';
+import { useFacebookPageOptions, useInstagramAccountOptions, usePublishDrafts, useYouTubeAccountOptions } from '@/hooks/usePublish';
 import {
   CROSS_POST_BUCKET,
+  DEFAULT_YOUTUBE_CATEGORY_ID,
   INSTAGRAM_MANUAL_STEPS_NOTE,
   INSTAGRAM_PUBLISH_GATE_NOTE,
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_FACEBOOK_TITLE_CHARS,
   MAX_INSTAGRAM_CAPTION_CHARS,
+  MAX_YOUTUBE_DESCRIPTION_CHARS,
+  MAX_YOUTUBE_TITLE_CHARS,
+  YOUTUBE_CATEGORIES,
+  YOUTUBE_DAILY_UPLOADS_PER_USER,
   buildInstagramCaption,
   crossPostStoragePath,
   normalizeHashtags,
@@ -130,10 +135,12 @@ export function PublishClient() {
   });
   const pagesQuery = useFacebookPageOptions();
   const instagramQuery = useInstagramAccountOptions();
+  const youtubeQuery = useYouTubeAccountOptions();
   const draftsQuery = usePublishDrafts();
 
   const [pageId, setPageId] = useState('');
   const [instagramAccountId, setInstagramAccountId] = useState('');
+  const [youtubeAccountId, setYoutubeAccountId] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -141,6 +148,11 @@ export function PublishClient() {
   const [hashtags, setHashtags] = useState('');
   const [instagramCaption, setInstagramCaption] = useState('');
   const [instagramHashtags, setInstagramHashtags] = useState('');
+  const [youtubeDescription, setYoutubeDescription] = useState('');
+  const [youtubeTags, setYoutubeTags] = useState('');
+  const [youtubeCategoryId, setYoutubeCategoryId] = useState(DEFAULT_YOUTUBE_CATEGORY_ID);
+  const [youtubePrivacy, setYoutubePrivacy] = useState<'public' | 'unlisted' | 'private'>('public');
+  const [youtubeConnectError, setYoutubeConnectError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [retryingDraftId, setRetryingDraftId] = useState<string | null>(null);
@@ -152,6 +164,18 @@ export function PublishClient() {
   const instagramAccounts = instagramQuery.data ?? [];
   const selectedInstagramAccount = instagramAccounts.find((a) => a.id === instagramAccountId) ?? null;
   const pausedSelectedInstagramAccount = selectedInstagramAccount?.is_paused ?? false;
+  const youtubeAccounts = youtubeQuery.data ?? [];
+
+  const onConnectYouTube = useCallback(async () => {
+    setYoutubeConnectError(null);
+    try {
+      const res = await sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, '/youtube/connect');
+      if (!res.url) throw new Error(res.message ?? 'YouTube connect failed.');
+      window.location.href = res.url;
+    } catch (err) {
+      setYoutubeConnectError(err instanceof Error ? err.message : 'YouTube connect failed.');
+    }
+  }, [requestScope]);
 
   const onPickFile = useCallback((picked: File | null) => {
     setFormError(null);
@@ -171,7 +195,7 @@ export function PublishClient() {
   }, []);
 
   const onPublish = useCallback(async () => {
-    if (busy || !file || (pageId === '' && instagramAccountId === '')) return;
+    if (busy || !file || (pageId === '' && instagramAccountId === '' && youtubeAccountId === '')) return;
     setFormError(null);
     setBusy(true);
     const supabase = createBrowserClient();
@@ -191,6 +215,7 @@ export function PublishClient() {
       }
       const tags = normalizeHashtags(hashtags);
       const igTags = normalizeHashtags(instagramHashtags);
+      const ytTags = normalizeHashtags(youtubeTags);
       const body: Record<string, unknown> = {
         title: title.trim(),
         storagePath,
@@ -199,7 +224,7 @@ export function PublishClient() {
         width: meta.width,
         height: meta.height,
       };
-      if (pageId !== '' && instagramAccountId === '') {
+      if (pageId !== '' && instagramAccountId === '' && youtubeAccountId === '') {
         // Legacy P0 shape — Facebook only, unchanged behaviour.
         body.description = description;
         body.hashtags = tags;
@@ -221,6 +246,19 @@ export function PublishClient() {
             fields: { caption: instagramCaption, hashtags: igTags },
           });
         }
+        if (youtubeAccountId !== '') {
+          targets.push({
+            platform: 'youtube',
+            accountId: youtubeAccountId,
+            fields: {
+              title: title.trim(),
+              description: youtubeDescription,
+              tags: ytTags,
+              categoryId: youtubeCategoryId,
+              privacy: youtubePrivacy,
+            },
+          });
+        }
         body.targets = targets;
       }
       await sendWorkspaceRequest(requestScope, '/publish', {
@@ -236,6 +274,10 @@ export function PublishClient() {
       setHashtags('');
       setInstagramCaption('');
       setInstagramHashtags('');
+      setYoutubeDescription('');
+      setYoutubeTags('');
+      setYoutubeCategoryId(DEFAULT_YOUTUBE_CATEGORY_ID);
+      setYoutubePrivacy('public');
       if (fileInputRef.current) fileInputRef.current.value = '';
       await queryClient.invalidateQueries({ queryKey: ['publish-drafts'] });
     } catch (err) {
@@ -248,7 +290,7 @@ export function PublishClient() {
     } finally {
       setBusy(false);
     }
-  }, [busy, file, pageId, instagramAccountId, title, description, hashtags, instagramCaption, instagramHashtags, requestScope, queryClient]);
+  }, [busy, file, pageId, instagramAccountId, youtubeAccountId, title, description, hashtags, instagramCaption, instagramHashtags, youtubeDescription, youtubeTags, youtubeCategoryId, youtubePrivacy, requestScope, queryClient]);
 
   const onRetry = useCallback(async (draftId: string) => {
     setRetryingDraftId(draftId);
@@ -263,11 +305,12 @@ export function PublishClient() {
   }, [requestScope, queryClient]);
 
   const canPublish =
-    !busy && file !== null && (pageId !== '' || instagramAccountId !== '') && title.trim() !== '' &&
+    !busy && file !== null && (pageId !== '' || instagramAccountId !== '' || youtubeAccountId !== '') && title.trim() !== '' &&
     !pausedSelectedPage && !pausedSelectedInstagramAccount;
   const selectedPlatforms = [
     ...(pageId !== '' ? ['Facebook'] : []),
     ...(instagramAccountId !== '' ? ['Instagram'] : []),
+    ...(youtubeAccountId !== '' ? ['YouTube'] : []),
   ];
   const publishLabel =
     selectedPlatforms.length === 0
@@ -276,7 +319,7 @@ export function PublishClient() {
         ? `Publish to ${selectedPlatforms[0]}`
         : `Publish to ${selectedPlatforms.join(' + ')}`;
   const drafts = draftsQuery.data ?? [];
-  const hasAnyAccount = pages.length > 0 || instagramAccounts.length > 0;
+  const hasAnyAccount = pages.length > 0 || instagramAccounts.length > 0 || youtubeAccounts.length > 0;
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6 pb-16">
@@ -287,13 +330,13 @@ export function PublishClient() {
         </p>
       </div>
 
-      {pagesQuery.isPending || instagramQuery.isPending ? (
+      {pagesQuery.isPending || instagramQuery.isPending || youtubeQuery.isPending ? (
         <p className="text-sm text-muted-foreground">Loading your connected accounts…</p>
       ) : !hasAnyAccount ? (
         <div className="rounded-xl border border-border bg-card p-6">
           <h2 className="text-[15px] font-semibold">No account connected yet</h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Publishing needs a connected account. Connect a Facebook Page or an Instagram account in Settings — publishing uses the same logins as your automations.
+            Publishing needs a connected account. Connect a Facebook Page, an Instagram account or a YouTube channel in Settings — publishing uses the same logins as your automations.
           </p>
           <Link href="/settings" className={cn(primaryButtonClass, 'mt-4')}>
             Connect an account in Settings
@@ -473,14 +516,110 @@ export function PublishClient() {
             )}
           </div>
 
-          {formError && <p className="text-[13px] text-red-600">{formError}</p>}
+          {/* ── YouTube ──────────────────────────────────────────── */}
+          <div className="space-y-5 border-t border-border pt-5">
+            <h2 className="text-[14px] font-semibold">YouTube</h2>
+            {youtubeAccounts.length === 0 ? (
+              <>
+                <p className="text-[13px] text-muted-foreground">
+                  No YouTube channel connected — connect one to post videos and Shorts.
+                </p>
+                <button type="button" onClick={onConnectYouTube} className={secondaryButtonClass}>
+                  Connect YouTube channel
+                </button>
+                {youtubeConnectError && <p className="text-[13px] text-red-600">{youtubeConnectError}</p>}
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="publish-youtube" className="mb-1.5 block text-[13px] font-medium\">YouTube channel</label>
+                  <select
+                    id="publish-youtube"
+                    value={youtubeAccountId}
+                    onChange={(e) => setYoutubeAccountId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Don&apos;t post to YouTube</option>
+                    {youtubeAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.display_name ?? 'YouTube channel'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {youtubeAccountId !== '' && (
+                  <>
+                    <div>
+                      <label htmlFor="publish-youtube-description" className="mb-1.5 block text-[13px] font-medium\">Description</label>
+                      <textarea
+                        id="publish-youtube-description"
+                        value={youtubeDescription}
+                        maxLength={MAX_YOUTUBE_DESCRIPTION_CHARS}
+                        onChange={(e) => setYoutubeDescription(e.target.value)}
+                        placeholder="What is this video about?"
+                        rows={4}
+                        className={cn(inputClass, 'resize-y')}
+                      />
+                      <p className="mt-1 text-[12px] text-muted-foreground">
+                        {youtubeDescription.length}/{MAX_YOUTUBE_DESCRIPTION_CHARS} — the title above is used for YouTube too (max {MAX_YOUTUBE_TITLE_CHARS} chars).
+                      </p>
+                    </div>
+                    <div>
+                      <label htmlFor="publish-youtube-tags" className="mb-1.5 block text-[13px] font-medium\">Tags</label>
+                      <input
+                        id="publish-youtube-tags"
+                        type="text"
+                        value={youtubeTags}
+                        onChange={(e) => setYoutubeTags(e.target.value)}
+                        placeholder="travel, food, tech (commas or spaces)"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="publish-youtube-category" className="mb-1.5 block text-[13px] font-medium\">Category</label>
+                        <select
+                          id="publish-youtube-category"
+                          value={youtubeCategoryId}
+                          onChange={(e) => setYoutubeCategoryId(e.target.value)}
+                          className={inputClass}
+                        >
+                          {YOUTUBE_CATEGORIES.map((c) => (
+                            <option key={c.id} value={c.id}>{c.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="publish-youtube-privacy" className="mb-1.5 block text-[13px] font-medium\">Visibility</label>
+                        <select
+                          id="publish-youtube-privacy"
+                          value={youtubePrivacy}
+                          onChange={(e) => setYoutubePrivacy(e.target.value as 'public' | 'unlisted' | 'private')}
+                          className={inputClass}
+                        >
+                          <option value="public">Public</option>
+                          <option value="unlisted">Unlisted</option>
+                          <option value="private">Private</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-muted-foreground\">
+                      Vertical videos up to 60 seconds post as Shorts (YouTube detects this from the video — #Shorts is added to the description for you). Limit: {YOUTUBE_DAILY_UPLOADS_PER_USER} YouTube uploads a day per user, because the 100/day app quota is shared.
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          {formError && <p className="text-[13px] text-red-600\">{formError}</p>}
 
           <div className="flex items-center gap-3">
             <button type="button" onClick={onPublish} disabled={!canPublish} className={primaryButtonClass}>
               {busy ? 'Publishing…' : publishLabel}
             </button>
-            <p className="text-[12px] text-muted-foreground">
-              Pick at least one platform. YouTube and LinkedIn are coming next.
+            <p className="text-[12px] text-muted-foreground\">
+              Pick at least one platform. LinkedIn is coming next.
             </p>
           </div>
         </div>

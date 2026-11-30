@@ -21,16 +21,20 @@ import { resolveRouteWorkspaceContext } from '@/lib/tenancy/routeContext';
 import { listMembershipsForUser } from '@/lib/tenancy/context';
 import { enqueueCrossPostTarget } from '@/lib/publish/queue';
 import {
+  DEFAULT_YOUTUBE_CATEGORY_ID,
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_VIDEO_BYTES,
+  YOUTUBE_DAILY_UPLOADS_PER_USER,
   buildFacebookDescription,
   crossPostPublicUrl,
   normalizeHashtags,
   validateFacebookFields,
   validateInstagramFields,
+  validateYouTubeFields,
 } from '@/lib/publish/fields';
+import { countYouTubeUploadsToday } from '@/lib/youtube/publish';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CrossPostDraftRow, CrossPostPlatform, CrossPostTargetRow, InstagramAccountRow } from '@/lib/types';
+import type { CrossPostDraftRow, CrossPostPlatform, CrossPostTargetRow, InstagramAccountRow, SocialAccountRow } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -223,6 +227,72 @@ function asNonEmptyString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
+type SocialAccountLookup =
+  | { ok: true; account: SocialAccountRow; workspaceId: string | null }
+  | { ok: false; response: Response };
+
+/**
+ * Loads one YouTube / LinkedIn account (social_accounts, P2/P3) for
+ * the caller — same scoping as the Instagram helper (legacy
+ * user_id, or the resolved workspace in workspace mode). A caller
+ * supplied id is never trusted on its own. social_accounts rows
+ * created by the OAuth callbacks carry workspace_id NULL (user
+ * scoped); they match only in legacy mode, or when the resolved
+ * workspace is the caller's default one — the processor still
+ * enforces user ownership before any upload.
+ */
+async function getSocialAccountForRequest(
+  db: SupabaseClient,
+  user: { id: string },
+  request: Request,
+  accountId: string,
+  platform: 'youtube' | 'linkedin'
+): Promise<SocialAccountLookup> {
+  const label = platform === 'youtube' ? 'YouTube channel' : 'LinkedIn account';
+  const notFound = () => Response.json({ error: `${label} not found` }, { status: 404 });
+  if (!readWorkspaceFlags(process.env).workspaceRuntimeEnabled) {
+    const { data: account, error } = await db
+      .from('social_accounts')
+      .select('*')
+      .eq('id', accountId)
+      .eq('user_id', user.id)
+      .eq('platform', platform)
+      .maybeSingle<SocialAccountRow>();
+    if (error || !account) return { ok: false, response: notFound() };
+    if (!account.is_active) return { ok: false, response: notFound() };
+    const workspaceId =
+      (account as SocialAccountRow & { workspace_id?: string | null }).workspace_id ?? null;
+    return { ok: true, account, workspaceId };
+  }
+
+  const header = request.headers.get('x-workspace-id');
+  let selector =
+    header && header.trim().length > 0
+      ? header
+      : new URL(request.url).searchParams.get('workspace');
+  if (!selector) {
+    const memberships = await listMembershipsForUser(db, user.id);
+    if (memberships.length === 1) selector = memberships[0]!.workspaceId;
+  }
+  const resolved = await resolveRouteWorkspaceContext(db, user.id, selector);
+  if (!resolved.ok) {
+    return {
+      ok: false,
+      response: Response.json({ error: resolved.message, code: resolved.code }, { status: resolved.status }),
+    };
+  }
+  const { data: account, error } = await db
+    .from('social_accounts')
+    .select('*')
+    .eq('id', accountId)
+    .eq('platform', platform)
+    .eq('workspace_id', resolved.ctx.workspaceId)
+    .maybeSingle<SocialAccountRow>();
+  if (error || !account) return { ok: false, response: notFound() };
+  if (!account.is_active) return { ok: false, response: notFound() };
+  return { ok: true, account, workspaceId: resolved.ctx.workspaceId };
+}
+
 function asNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
@@ -380,6 +450,60 @@ async function createMultiTargetPost(
         socialAccountId: accountLookup.account.id,
         fields: { caption, hashtags: igHashtags },
         workspaceId: accountLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'youtube') {
+      const ytTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
+      const ytDescription = typeof entry.fields['description'] === 'string' ? entry.fields['description'] : '';
+      const ytTags = normalizeHashtags(
+        Array.isArray(entry.fields['tags'])
+          ? (entry.fields['tags'] as unknown[]).join(' ')
+          : typeof entry.fields['tags'] === 'string'
+            ? entry.fields['tags']
+            : ''
+      );
+      const ytCategoryId =
+        typeof entry.fields['categoryId'] === 'string' && entry.fields['categoryId'].trim()
+          ? entry.fields['categoryId'].trim()
+          : DEFAULT_YOUTUBE_CATEGORY_ID;
+      const ytPrivacy =
+        typeof entry.fields['privacy'] === 'string' ? entry.fields['privacy'] : 'public';
+      const ytFieldErrors = validateYouTubeFields({
+        title: ytTitle,
+        description: ytDescription,
+        tags: ytTags,
+        categoryId: ytCategoryId,
+        privacy: ytPrivacy,
+      });
+      if (ytFieldErrors.title) return Response.json({ error: ytFieldErrors.title }, { status: 400 });
+      if (ytFieldErrors.description) return Response.json({ error: ytFieldErrors.description }, { status: 400 });
+      if (ytFieldErrors.tags) return Response.json({ error: ytFieldErrors.tags }, { status: 400 });
+      if (ytFieldErrors.categoryId) return Response.json({ error: ytFieldErrors.categoryId }, { status: 400 });
+      if (ytFieldErrors.privacy) return Response.json({ error: ytFieldErrors.privacy }, { status: 400 });
+      // Daily cap (shared 100/day app bucket): refuse before writing
+      // anything; the processor re-checks before the upload starts.
+      const ytUsedToday = await countYouTubeUploadsToday(db, user.id);
+      if (ytUsedToday >= YOUTUBE_DAILY_UPLOADS_PER_USER) {
+        return Response.json(
+          { error: `YouTube daily limit reached (${YOUTUBE_DAILY_UPLOADS_PER_USER} uploads/day per user). Try again tomorrow.` },
+          { status: 429 }
+        );
+      }
+      const ytLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'youtube');
+      if (!ytLookup.ok) return ytLookup.response;
+      resolved.push({
+        platform: 'youtube',
+        socialAccountId: ytLookup.account.id,
+        fields: {
+          title: ytTitle,
+          description: ytDescription,
+          tags: ytTags,
+          categoryId: ytCategoryId,
+          privacy: ytPrivacy as 'public' | 'unlisted' | 'private',
+        },
+        workspaceId: ytLookup.workspaceId,
       });
       continue;
     }

@@ -21,6 +21,15 @@ const serverEnvSchema = z.object({
   // src/lib/owner.ts). Either may be set; OWNER_USER_ID wins when both are.
   OWNER_EMAIL: z.string().email().optional().or(z.literal('').transform(() => undefined)),
   OWNER_USER_ID: z.string().uuid().optional().or(z.literal('').transform(() => undefined)),
+  // Optional cross-post OAuth clients (Publish P2/P3, 2026-11-30).
+  // The app boots without them; the YouTube / LinkedIn connect routes
+  // answer "not configured" until the owner sets them (Cloudflare
+  // worker vars) and registers the callback URLs in the Google Cloud
+  // OAuth client / LinkedIn app.
+  GOOGLE_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
+  GOOGLE_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
+  LINKEDIN_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
+  LINKEDIN_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
 });
 
 const publicEnvSchema = z.object({
@@ -42,6 +51,10 @@ export function getEnv(): ServerEnv {
     CRON_SECRET: process.env['CRON_SECRET'],
     OWNER_EMAIL: process.env['OWNER_EMAIL'],
     OWNER_USER_ID: process.env['OWNER_USER_ID'],
+    GOOGLE_CLIENT_ID: process.env['GOOGLE_CLIENT_ID'],
+    GOOGLE_CLIENT_SECRET: process.env['GOOGLE_CLIENT_SECRET'],
+    LINKEDIN_CLIENT_ID: process.env['LINKEDIN_CLIENT_ID'],
+    LINKEDIN_CLIENT_SECRET: process.env['LINKEDIN_CLIENT_SECRET'],
   });
 
   const publicResult = publicEnvSchema.safeParse({

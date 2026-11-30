@@ -24,7 +24,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServiceClient } from '@/lib/supabase/service';
 import { createLogger } from '@/lib/logger';
 import { debugLog } from '@/lib/debugLog';
-import { decrypt } from '@/lib/crypto';
+import { decrypt, encrypt } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { AccountOnPause, pauseAccount } from '@/lib/automation/processJob';
 import { AccountPausedMetaError, NonRetryableMetaError } from '@/lib/instagram/errors';
@@ -36,15 +36,26 @@ import {
   getInstagramMediaPermalink,
   publishInstagramContainer,
 } from '@/lib/instagram/publish';
-import { buildFacebookDescription, buildInstagramCaption, crossPostPublicUrl } from '@/lib/publish/fields';
+import { refreshYouTubeAccessToken } from '@/lib/youtube/oauth';
+import { uploadYouTubeVideo, assertYouTubeDailyCap } from '@/lib/youtube/publish';
+import {
+  buildFacebookDescription,
+  buildInstagramCaption,
+  buildYouTubeDescription,
+  crossPostPublicUrl,
+  isShortsVideo,
+  mimeTypeForVideoPath,
+} from '@/lib/publish/fields';
 import type {
   CrossPostDraftRow,
   CrossPostFacebookFields,
   CrossPostInstagramFields,
   CrossPostJobPayload,
   CrossPostTargetRow,
+  CrossPostYouTubeFields,
   FacebookPageRow,
   InstagramAccountRow,
+  SocialAccountRow,
 } from '@/lib/types';
 
 const logger = createLogger('cross-post');
@@ -114,6 +125,10 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
   // An unknown platform fails closed.
   if (targetRow.platform === 'instagram') {
     await processInstagramTarget(db, targetRow, draftRow, payload);
+    return;
+  }
+  if (targetRow.platform === 'youtube') {
+    await processYouTubeTarget(db, targetRow, draftRow, payload);
     return;
   }
   if (targetRow.platform !== 'facebook') {
@@ -449,5 +464,167 @@ async function processInstagramTarget(
     .eq('id', targetRow.id);
   debugLog('instagram', 'info', 'cross_post_published', 'ok',
     `Cross-post published to Instagram - mediaId=${mediaId}`, { targetId: targetRow.id, draftId: draftRow.id });
+  await rollupDraftStatus(db, draftRow.id);
+}
+
+/**
+ * YouTube target (P2, 2026-11-30): resumable upload via the YouTube
+ * Data API v3. Shorts are detected from the draft's dimensions +
+ * duration (vertical + ≤60s) and get #Shorts appended to the
+ * description — YouTube has no separate Shorts endpoint.
+ *
+ * Idempotency: a platform_post_id already stored means the upload
+ * succeeded in an earlier attempt, so the video is marked published
+ * without re-uploading (a retry can never publish the same video
+ * twice). The 1h access token is refreshed from the stored refresh
+ * token when expired; a missing refresh token fails terminally with
+ * a reconnect prompt. The per-user daily cap (2/day) is re-checked
+ * before the upload starts.
+ */
+async function processYouTubeTarget(
+  db: SupabaseClient,
+  targetRow: CrossPostTargetRow,
+  draftRow: CrossPostDraftRow,
+  _payload: CrossPostJobPayload
+): Promise<void> {
+  const env = getEnv();
+
+  if (targetRow.status === 'pending') {
+    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
+  }
+
+  // Idempotency level 1: an earlier attempt already uploaded it.
+  if (targetRow.platform_post_id) {
+    await db
+      .from('cross_post_targets')
+      .update({
+        status: 'published',
+        platform_post_url: `https://www.youtube.com/watch?v=${targetRow.platform_post_id}`,
+        published_at: new Date().toISOString(),
+        error_message: null,
+      })
+      .eq('id', targetRow.id);
+    debugLog('worker', 'info', 'cross_post_published', 'ok',
+      `Cross-post already published to YouTube - videoId=${targetRow.platform_post_id}`,
+      { targetId: targetRow.id, draftId: draftRow.id });
+    await rollupDraftStatus(db, draftRow.id);
+    return;
+  }
+
+  const { data: accountRow, error: accountError } = await db
+    .from('social_accounts')
+    .select('*')
+    .eq('id', targetRow.social_account_id)
+    .maybeSingle<SocialAccountRow>();
+  if (accountError || !accountRow || !accountRow.is_active || accountRow.platform !== 'youtube') {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'YouTube channel is no longer connected. Reconnect it on the Publish page and try again.');
+    return;
+  }
+  if (accountRow.user_id !== draftRow.user_id) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'YouTube channel does not belong to this post.');
+    return;
+  }
+  const accountWorkspaceId = (accountRow as SocialAccountRow & { workspace_id?: string | null }).workspace_id ?? null;
+  if (draftRow.workspace_id && accountWorkspaceId && draftRow.workspace_id !== accountWorkspaceId) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'YouTube channel belongs to a different workspace.');
+    return;
+  }
+
+  // Daily cap (shared 100/day app bucket): re-checked here so a
+  // queued job cannot silently eat the bucket.
+  try {
+    await assertYouTubeDailyCap(db, draftRow.user_id);
+  } catch (err) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, err instanceof Error ? err.message : 'YouTube daily limit reached.');
+    return;
+  }
+
+  // Access token: refresh from the stored refresh token when expired.
+  let accessToken: string;
+  const refreshToken = accountRow.refresh_token_encrypted
+    ? decrypt(accountRow.refresh_token_encrypted, env.TOKEN_ENCRYPTION_KEY)
+    : null;
+  const tokenExpired = accountRow.token_expires_at
+    ? new Date(accountRow.token_expires_at).getTime() <= Date.now()
+    : true;
+  if (tokenExpired) {
+    if (!refreshToken) {
+      await markTargetFailed(db, targetRow.id, draftRow.id, 'YouTube access expired and no refresh token is stored. Reconnect the channel on the Publish page and try again.');
+      return;
+    }
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+      await markTargetFailed(db, targetRow.id, draftRow.id, 'YouTube is not configured yet — GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are missing.');
+      return;
+    }
+    try {
+      const refreshed = await refreshYouTubeAccessToken(refreshToken, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
+      accessToken = refreshed.accessToken;
+      await db
+        .from('social_accounts')
+        .update({
+          access_token_encrypted: encrypt(accessToken, env.TOKEN_ENCRYPTION_KEY),
+          token_expires_at: new Date(Date.now() + refreshed.expiresIn * 1000).toISOString(),
+        })
+        .eq('id', accountRow.id);
+    } catch (err) {
+      // A revoked refresh token (or a Google outage) — the message
+      // tells the owner to reconnect; a transient Google 5xx throws
+      // and the engine retries.
+      const message = err instanceof Error ? err.message : 'YouTube token refresh failed';
+      if (/invalid_grant|revoked|deleted/i.test(message)) {
+        await markTargetFailed(db, targetRow.id, draftRow.id, 'YouTube access was revoked. Reconnect the channel on the Publish page and try again.');
+        return;
+      }
+      throw err;
+    }
+  } else {
+    accessToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
+  }
+
+  const fields = targetRow.fields as CrossPostYouTubeFields;
+  const isShorts = isShortsVideo({
+    width: draftRow.width,
+    height: draftRow.height,
+    durationSec: draftRow.duration_sec,
+  });
+  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path);
+
+  let result;
+  try {
+    result = await uploadYouTubeVideo({
+      accessToken,
+      videoUrl,
+      fileSizeBytes: draftRow.file_size_bytes,
+      mimeType: mimeTypeForVideoPath(draftRow.storage_path),
+      title: fields.title ?? draftRow.title,
+      description: buildYouTubeDescription(fields.description ?? '', isShorts),
+      tags: fields.tags ?? [],
+      categoryId: fields.categoryId ?? '28',
+      privacy: fields.privacy ?? 'public',
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'YouTube upload failed';
+    // 403 quota / 400 bad metadata are non-retryable; a 5xx or
+    // network error is transient and the engine retries it.
+    if (/YouTube upload (init )?failed: (400|401|403)/.test(message)) {
+      await markTargetFailed(db, targetRow.id, draftRow.id, message);
+      return;
+    }
+    throw err;
+  }
+
+  await db
+    .from('cross_post_targets')
+    .update({
+      status: 'published',
+      platform_post_id: result.videoId,
+      platform_post_url: result.videoUrl,
+      published_at: new Date().toISOString(),
+      error_message: null,
+    })
+    .eq('id', targetRow.id);
+  debugLog('worker', 'info', 'cross_post_published', 'ok',
+    `Cross-post published to YouTube - videoId=${result.videoId}${isShorts ? ' (Short)' : ''}`,
+    { targetId: targetRow.id, draftId: draftRow.id });
   await rollupDraftStatus(db, draftRow.id);
 }

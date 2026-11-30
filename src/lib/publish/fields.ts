@@ -138,6 +138,116 @@ export function validateInstagramFields(input: {
   return errors;
 }
 
+// ── YouTube (P2) ────────────────────────────────────────────────────────────
+
+export const MAX_YOUTUBE_TITLE_CHARS = 100;
+export const MAX_YOUTUBE_DESCRIPTION_CHARS = 5000;
+/** YouTube tags: 500 characters total across all tags. */
+export const MAX_YOUTUBE_TAGS_CHARS = 500;
+
+/** YouTube's 100 uploads/day quota is shared app-wide, so each user
+ * gets a small daily cap (plan suggestion: 2/day) to stop one user
+ * eating the whole bucket. */
+export const YOUTUBE_DAILY_UPLOADS_PER_USER = 2;
+
+/** Common YouTube categories (US ids). Default: 28 Science & Technology. */
+export const YOUTUBE_CATEGORIES: readonly { id: string; label: string }[] = [
+  { id: '1', label: 'Film & Animation' },
+  { id: '2', label: 'Autos & Vehicles' },
+  { id: '10', label: 'Music' },
+  { id: '15', label: 'Pets & Animals' },
+  { id: '17', label: 'Sports' },
+  { id: '19', label: 'Travel & Events' },
+  { id: '20', label: 'Gaming' },
+  { id: '22', label: 'People & Blogs' },
+  { id: '23', label: 'Comedy' },
+  { id: '24', label: 'Entertainment' },
+  { id: '25', label: 'News & Politics' },
+  { id: '26', label: 'Howto & Style' },
+  { id: '27', label: 'Education' },
+  { id: '28', label: 'Science & Technology' },
+];
+
+export const DEFAULT_YOUTUBE_CATEGORY_ID = '28';
+
+export const YOUTUBE_PRIVACY_VALUES = ['public', 'unlisted', 'private'] as const;
+export type YouTubePrivacy = (typeof YOUTUBE_PRIVACY_VALUES)[number];
+
+/**
+ * A Short is a vertical video of 60 seconds or less (YouTube's own
+ * rule — the #Shorts tag is optional but helps discovery, so it is
+ * appended to the description, never the title).
+ */
+export function isShortsVideo(input: {
+  width: number | null;
+  height: number | null;
+  durationSec: number | null;
+}): boolean {
+  if (input.width === null || input.height === null) return false;
+  if (input.height <= input.width) return false;
+  if (input.durationSec === null) return false;
+  return input.durationSec <= 60;
+}
+
+/** Description with #Shorts appended for Shorts (when not already there). */
+export function buildYouTubeDescription(description: string, isShorts: boolean): string {
+  const base = description.trim();
+  if (!isShorts || /#shorts/i.test(base)) return base;
+  return base ? `${base}\n\n#Shorts` : '#Shorts';
+}
+
+/** MIME type for a stored video, derived from its file extension. */
+export function mimeTypeForVideoPath(storagePath: string): string {
+  const ext = storagePath.split('.').pop()?.toLowerCase() ?? '';
+  switch (ext) {
+    case 'mov':
+      return 'video/quicktime';
+    case 'webm':
+      return 'video/webm';
+    case 'avi':
+      return 'video/x-msvideo';
+    default:
+      return 'video/mp4';
+  }
+}
+
+export interface YouTubeFieldErrors {
+  title?: string;
+  description?: string;
+  tags?: string;
+  categoryId?: string;
+  privacy?: string;
+}
+
+/** Returns field errors (empty object = valid). */
+export function validateYouTubeFields(input: {
+  title: string;
+  description: string;
+  tags: string[];
+  categoryId: string;
+  privacy: string;
+}): YouTubeFieldErrors {
+  const errors: YouTubeFieldErrors = {};
+  if (!input.title.trim()) errors.title = 'Title is required.';
+  else if (input.title.trim().length > MAX_YOUTUBE_TITLE_CHARS) {
+    errors.title = `Title must be ${MAX_YOUTUBE_TITLE_CHARS} characters or fewer.`;
+  }
+  if (input.description.length > MAX_YOUTUBE_DESCRIPTION_CHARS) {
+    errors.description = `Description must be ${MAX_YOUTUBE_DESCRIPTION_CHARS} characters or fewer.`;
+  }
+  const tagsTotal = input.tags.join(',').length;
+  if (tagsTotal > MAX_YOUTUBE_TAGS_CHARS) {
+    errors.tags = `Tags must total ${MAX_YOUTUBE_TAGS_CHARS} characters or fewer.`;
+  }
+  if (!YOUTUBE_CATEGORIES.some((c) => c.id === input.categoryId)) {
+    errors.categoryId = 'Choose a category.';
+  }
+  if (!(YOUTUBE_PRIVACY_VALUES as readonly string[]).includes(input.privacy)) {
+    errors.privacy = 'Choose public, unlisted or private.';
+  }
+  return errors;
+}
+
 /** Storage path for a draft's video: {userId}/{draftId}/{safe-name}.
  * The first segment is the owner's id — the bucket's RLS policy only
  * lets an authenticated user write inside their own folder, and the

@@ -72,6 +72,43 @@ export function useInstagramAccountOptions() {
   });
 }
 
+/** Connected YouTube / LinkedIn accounts (GET /api/social-accounts).
+ * The token is never returned — this hook only needs id + name for
+ * the picker. */
+export interface SocialAccountOption {
+  id: string;
+  platform: 'youtube' | 'linkedin';
+  platform_user_id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_active: boolean;
+}
+
+export function useSocialAccountOptions(platform: 'youtube' | 'linkedin') {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? [`publish-${platform}-accounts`, requestScope.workspaceId]
+        : [`publish-${platform}-accounts`],
+    queryFn: () =>
+      sendWorkspaceRequest<{ accounts: SocialAccountOption[] }>(
+        requestScope,
+        `/social-accounts?platform=${platform}`
+      ).then((r) => r.accounts.filter((a) => a.is_active)),
+    enabled: requestScope.kind !== 'unavailable',
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useYouTubeAccountOptions() {
+  return useSocialAccountOptions('youtube');
+}
+
 /** The caller's cross-post drafts with per-platform targets. Polls
  * every 10s while any target is still queued/publishing, so the
  * status flips to Published without a manual refresh; idle otherwise. */
