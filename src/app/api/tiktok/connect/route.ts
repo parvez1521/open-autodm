@@ -39,5 +39,12 @@ export async function GET(request: Request): Promise<Response> {
 
   const redirectUri = `${getAppUrl(request)}/api/tiktok/callback`;
   const state = await signOAuthState(user.id);
-  return Response.json({ url: buildTikTokOAuthUrl(clientKey, redirectUri, state) });
+  return Response.json({
+    url: buildTikTokOAuthUrl(clientKey, redirectUri, state),
+    // P0-6: Direct Post uses PULL_FROM_URL — TikTok downloads the video
+    // from OpenDM's public media URL, so that domain must be verified
+    // in the TikTok developer app or video/init is rejected at publish time.
+    prerequisite:
+      'Direct Post downloads the video from OpenDM (PULL_FROM_URL). Verify the OpenDM media domain in your TikTok developer app before publishing, or TikTok will reject the upload.',
+  });
 }
