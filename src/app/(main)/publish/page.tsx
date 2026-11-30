@@ -1,4 +1,4 @@
-import { PublishClient } from '@/components/publish/PublishClient';
+import { PublishModule } from '@/components/publish/PublishModule';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,5 +7,5 @@ export const metadata = {
 };
 
 export default function PublishPage() {
-  return <PublishClient />;
+  return <PublishModule />;
 }
