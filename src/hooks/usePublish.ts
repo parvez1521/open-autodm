@@ -285,3 +285,76 @@ export function usePublishDraftsPaged(input: { status: string; limit: number; of
     staleTime: 10 * 1000,
   });
 }
+
+// ── Cross-posting module: Pinterest boards + Reddit flair pickers (P1-3) ──
+
+/** One Pinterest board as GET /api/pinterest/boards returns it. */
+export interface PinterestBoardOption {
+  id: string;
+  name: string;
+}
+
+/** One Reddit link-flair template as GET /api/reddit/flair returns it. */
+export interface RedditFlairOption {
+  id: string;
+  text: string;
+  textEditable: boolean;
+}
+
+import type { WorkspaceRequestScope } from '@/lib/tenancy/clientRequest';
+
+/** Fetches the caller's Pinterest boards (composer board picker). */
+export async function fetchPinterestBoards(
+  requestScope: WorkspaceRequestScope
+): Promise<PinterestBoardOption[]> {
+  return sendWorkspaceRequest<{ boards: PinterestBoardOption[] }>(requestScope, '/pinterest/boards').then(
+    (r) => r.boards
+  );
+}
+
+/** Fetches a subreddit's link-flair templates (composer flair picker). */
+export async function fetchRedditFlair(
+  requestScope: WorkspaceRequestScope,
+  subreddit: string
+): Promise<RedditFlairOption[]> {
+  return sendWorkspaceRequest<{ templates: RedditFlairOption[] }>(
+    requestScope,
+    `/reddit/flair?subreddit=${encodeURIComponent(subreddit)}`
+  ).then((r) => r.templates);
+}
+
+/** Pinterest boards for the composer picker (disabled until Pinterest is selected). */
+export function usePinterestBoards(enabled: boolean) {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-pinterest-boards', requestScope.workspaceId]
+        : ['publish-pinterest-boards'],
+    queryFn: () => fetchPinterestBoards(requestScope),
+    enabled: enabled && requestScope.kind !== 'unavailable',
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Reddit flair templates for the composer picker (needs a subreddit). */
+export function useRedditFlair(subreddit: string, enabled: boolean) {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-reddit-flair', requestScope.workspaceId, subreddit]
+        : ['publish-reddit-flair', subreddit],
+    queryFn: () => fetchRedditFlair(requestScope, subreddit),
+    enabled: enabled && subreddit.trim() !== '' && requestScope.kind !== 'unavailable',
+    staleTime: 60 * 1000,
+  });
+}

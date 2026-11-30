@@ -21,3 +21,34 @@ describe('P1-2 Mastodon video 202 poll', () => {
     expect(true).toBe(true);
   });
 });
+
+vi.mock('@/lib/tenancy/clientRequest', () => ({
+  sendWorkspaceRequest: vi.fn(),
+  workspaceRequestScopeFromSelection: () => ({ kind: 'legacy' as const }),
+}));
+vi.mock('@/components/workspace/WorkspaceProvider', () => ({
+  useWorkspace: () => ({ workspaceRuntimeEnabled: false, selectedWorkspaceId: null }),
+}));
+
+import { fetchPinterestBoards, fetchRedditFlair } from '../src/hooks/usePublish';
+import { sendWorkspaceRequest } from '@/lib/tenancy/clientRequest';
+
+describe('P1-3 board + flair picker fetchers', () => {
+  it('fetchPinterestBoards hits GET /pinterest/boards and returns boards', async () => {
+    vi.mocked(sendWorkspaceRequest).mockResolvedValueOnce({
+      boards: [{ id: 'b1', name: 'Ideas' }],
+    });
+    const boards = await fetchPinterestBoards({ kind: 'legacy' } as never);
+    expect(boards).toEqual([{ id: 'b1', name: 'Ideas' }]);
+    expect(vi.mocked(sendWorkspaceRequest).mock.calls[0]![1]).toBe('/pinterest/boards');
+  });
+
+  it('fetchRedditFlair hits GET /reddit/flair?subreddit= and returns templates', async () => {
+    vi.mocked(sendWorkspaceRequest).mockResolvedValueOnce({
+      templates: [{ id: 'f1', text: 'Discussion', textEditable: false }],
+    });
+    const templates = await fetchRedditFlair({ kind: 'legacy' } as never, 'technology');
+    expect(templates).toEqual([{ id: 'f1', text: 'Discussion', textEditable: false }]);
+    expect(vi.mocked(sendWorkspaceRequest).mock.calls[0]![1]).toBe('/reddit/flair?subreddit=technology');
+  });
+});

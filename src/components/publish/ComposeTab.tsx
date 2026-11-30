@@ -11,8 +11,10 @@ import { createBrowserClient } from '@/lib/supabase/clients';
 import {
   useFacebookPageOptions,
   useInstagramAccountOptions,
+  usePinterestBoards,
   usePublishAccounts,
   usePublishMedia,
+  useRedditFlair,
   type PublishMediaItem,
 } from '@/hooks/usePublish';
 import {
@@ -322,6 +324,7 @@ export function ComposeTab() {
             kind: eff(platform, 'kind', 'self'),
             text,
             url: eff(platform, 'url', ''),
+            flairId: eff(platform, 'flairId', ''),
             flairText: eff(platform, 'flairText', ''),
             nsfw: effBool(platform, 'nsfw', false),
             spoiler: effBool(platform, 'spoiler', false),
@@ -834,6 +837,10 @@ function PlatformEditor({
 }) {
   const def = platformDef(platform);
   const name = def?.name ?? platform;
+  // P1-3: board + flair pickers — fetched only when their platform is open.
+  const boardsQuery = usePinterestBoards(platform === 'pinterest');
+  const subreddit = eff(platform, 'subreddit', '');
+  const flairQuery = useRedditFlair(subreddit, platform === 'reddit');
   const text = eff(platform, 'text', globalCaption);
   const limit = textLimitFor(platform, hasMedia);
   const count = countChars(platform, text);
@@ -1099,17 +1106,37 @@ function PlatformEditor({
           {titleField('Pin title')}
           {textField('Description')}
           <div>
-            <label className="mb-1.5 block text-[13px] font-medium">Board ID</label>
-            <input
-              type="text"
-              value={eff(platform, 'boardId', '')}
-              onChange={(e) => setOverride(platform, 'boardId', e.target.value)}
-              placeholder="Pinterest board ID (required)"
-              className={inputClass}
-            />
-            <p className="mt-1 text-[12px] text-muted-foreground">
-              The board ID is the number at the end of the board URL on pinterest.com.
-            </p>
+            <label htmlFor="pinterest-board" className="mb-1.5 block text-[13px] font-medium">Board</label>
+            {boardsQuery.data && boardsQuery.data.length > 0 ? (
+              <select
+                id="pinterest-board"
+                value={eff(platform, 'boardId', '')}
+                onChange={(e) => setOverride(platform, 'boardId', e.target.value)}
+                className={inputClass}
+              >
+                <option value="">Choose a board…</option>
+                {boardsQuery.data.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  value={eff(platform, 'boardId', '')}
+                  onChange={(e) => setOverride(platform, 'boardId', e.target.value)}
+                  placeholder="Pinterest board ID (required)"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-[12px] text-muted-foreground">
+                  {boardsQuery.isPending
+                    ? 'Loading your boards…'
+                    : 'Could not load your boards — the board ID is the number at the end of the board URL on pinterest.com.'}
+                </p>
+              </>
+            )}
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -1178,14 +1205,54 @@ function PlatformEditor({
             </div>
           )}
           <div>
-            <label className="mb-1.5 block text-[13px] font-medium">Flair text (optional)</label>
-            <input
-              type="text"
-              value={eff(platform, 'flairText', '')}
-              onChange={(e) => setOverride(platform, 'flairText', e.target.value)}
-              placeholder="Flair text for the post"
-              className={inputClass}
-            />
+            <label htmlFor="reddit-flair" className="mb-1.5 block text-[13px] font-medium">Flair (optional)</label>
+            {flairQuery.data && flairQuery.data.length > 0 ? (
+              <>
+                <select
+                  id="reddit-flair"
+                  value={eff(platform, 'flairId', '')}
+                  onChange={(e) => {
+                    const template = flairQuery.data?.find((t) => t.id === e.target.value);
+                    setOverride(platform, 'flairId', e.target.value);
+                    setOverride(platform, 'flairText', template ? template.text : '');
+                  }}
+                  className={inputClass}
+                >
+                  <option value="">No flair</option>
+                  {flairQuery.data.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.text}
+                    </option>
+                  ))}
+                </select>
+                {flairQuery.data.find((t) => t.id === eff(platform, 'flairId', ''))?.textEditable && (
+                  <input
+                    type="text"
+                    value={eff(platform, 'flairText', '')}
+                    onChange={(e) => setOverride(platform, 'flairText', e.target.value)}
+                    placeholder="Flair text for the post"
+                    className={cn(inputClass, 'mt-2')}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  value={eff(platform, 'flairText', '')}
+                  onChange={(e) => setOverride(platform, 'flairText', e.target.value)}
+                  placeholder="Flair text for the post"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-[12px] text-muted-foreground">
+                  {flairQuery.isPending
+                    ? 'Loading flair templates…'
+                    : subreddit.trim() !== ''
+                      ? 'This subreddit has no flair templates — free text is sent instead.'
+                      : 'Enter a subreddit above to load its flair templates.'}
+                </p>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 text-[13px]">
