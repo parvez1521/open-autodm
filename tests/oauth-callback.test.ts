@@ -216,7 +216,8 @@ describe('GET /api/instagram/callback — plan account limit (Bug 2, 2026-11-09)
   });
 
   it('same seed with ENTITLEMENTS_ENFORCED off ⇒ the connect succeeds exactly as before the fix', async () => {
-    delete process.env['ENTITLEMENTS_ENFORCED'];
+    // Default flipped ON 2026-11-30 (P0 review fix C1) — pin off explicitly.
+    process.env['ENTITLEMENTS_ENFORCED'] = 'false';
     fake.seed('instagram_accounts', [
       { id: 'row-first', user_id: CALLER_ID, instagram_user_id: 'IG-OTHER', username: 'first', access_token_encrypted: 'enc', is_active: true },
     ]);

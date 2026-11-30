@@ -535,25 +535,28 @@ describe('S-02 (3)(4)(6)(7): getAuthenticatedUser (real src/lib/auth.ts, mocked 
 
 describe('S-02 (7): middleware treats a gated-out identity as unauthenticated', () => {
   it('anonymous session is redirected off /dashboard; invited session passes; stranger off the allowlist is redirected', async () => {
+    // Requests run against the LIVE host opendm.in: app.opendm.in is
+    // retired and 301s to opendm.in before any auth check (P0 review
+    // fix C3), so the auth assertions below only hold on opendm.in.
     process.env['NEXT_PUBLIC_SUPABASE_URL'] = 'https://project-ref.example.supabase.co';
     process.env['NEXT_PUBLIC_SUPABASE_ANON_KEY'] = 'anon-key-for-tests-only-0123456789';
     const { NextRequest } = await import('next/server');
     const { middleware } = await import('@/middleware');
 
     mocks.cookieGetUser.mockResolvedValue({ data: { user: ANONYMOUS }, error: null });
-    const anonRes = await middleware(new NextRequest('https://app.opendm.in/dashboard'));
+    const anonRes = await middleware(new NextRequest('https://opendm.in/dashboard'));
     expect(anonRes.status).toBe(307);
-    expect(anonRes.headers.get('location')).toBe('https://app.opendm.in/login');
+    expect(anonRes.headers.get('location')).toBe('https://opendm.in/login');
 
     mocks.cookieGetUser.mockResolvedValue({ data: { user: INVITED }, error: null });
-    const invitedRes = await middleware(new NextRequest('https://app.opendm.in/dashboard'));
+    const invitedRes = await middleware(new NextRequest('https://opendm.in/dashboard'));
     expect(invitedRes.headers.get('location')).toBeNull();
 
     process.env['INSTANCE_ALLOWED_EMAILS'] = 'invited@example.com';
     mocks.cookieGetUser.mockResolvedValue({ data: { user: STRANGER }, error: null });
-    const strangerRes = await middleware(new NextRequest('https://app.opendm.in/dashboard'));
+    const strangerRes = await middleware(new NextRequest('https://opendm.in/dashboard'));
     expect(strangerRes.status).toBe(307);
-    expect(strangerRes.headers.get('location')).toBe('https://app.opendm.in/login');
+    expect(strangerRes.headers.get('location')).toBe('https://opendm.in/login');
   });
 
   it('middleware source routes its decision through the shared gate', () => {

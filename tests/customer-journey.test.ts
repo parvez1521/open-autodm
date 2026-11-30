@@ -211,12 +211,18 @@ describe('prototype pages under default flags (signup open since 2026-11-30)', (
     expect(html).toContain('Free trial opens once billing is switched on');
     expect(html).toContain('Opens with billing');
   });
-  it('onboarding page renders the checklist in journey order', async () => {
+  it('onboarding page renders the 4-step user guide in order (P0-8 rewrite, 2026-11-30)', async () => {
+    // The P0 rewrite replaced the journey-checklist rendering with a
+    // plain 4-step user guide, so this pins the guide's own titles in
+    // order instead of the internal journey step titles.
     const html = await renderPage('src/app/(saas)/onboarding/page.tsx');
-    const positions = ONBOARDING_STEP_IDS.map((id) => {
-      const step = JOURNEY_STEPS.find((s) => s.id === id)!;
-      return html.indexOf(step.title);
-    });
+    const titles = [
+      'Create your account',
+      'Choose a plan',
+      'Connect Instagram',
+      'Turn on your first automation',
+    ];
+    const positions = titles.map((t) => html.indexOf(t));
     for (const p of positions) expect(p).toBeGreaterThanOrEqual(0);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });

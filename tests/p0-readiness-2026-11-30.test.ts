@@ -168,7 +168,7 @@ describe('P0 review fixes (2026-11-30)', () => {
   it('C3: retired-host redirect runs before getUser and covers /auth/callback', () => {
     const mw = read('src/middleware.ts');
     const hostCheck = mw.indexOf("hostname === 'app.opendm.in'");
-    const getUser = mw.indexOf('supabase.auth.getUser()');
+    const getUser = mw.indexOf('await supabase.auth.getUser()');
     expect(hostCheck).toBeGreaterThan(-1);
     expect(getUser).toBeGreaterThan(-1);
     expect(hostCheck).toBeLessThan(getUser);

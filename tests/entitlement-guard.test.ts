@@ -31,7 +31,9 @@ import {
 const WS = '50000000-0000-4000-8000-000000000001';
 const USER = 'user-guard-1';
 const ON = { ENTITLEMENTS_ENFORCED: 'true' };
-const OFF = {};
+// Default flipped ON 2026-11-30 (P0 review fix C1) — "flag off" must now
+// be pinned explicitly; an empty env no longer means off.
+const OFF = { ENTITLEMENTS_ENFORCED: 'false' };
 const FUTURE = '2027-01-01T00:00:00.000Z';
 const PAST = '2026-01-01T00:00:00.000Z';
 

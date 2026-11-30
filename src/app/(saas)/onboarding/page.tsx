@@ -3,8 +3,7 @@
  * (rewritten 2026-11-30, P0 readiness, owner decision).
  *
  * The previous version of this page rendered internal engineering
- * notes (feature flags, RPCs, migrations, "owner directive"
- * dates) from the journey state machine. This version is a plain
+ * notes from the journey state machine. This version is a plain
  * 4-step user guide: create an account, choose a plan, connect
  * Instagram, turn on your first automation. No internal
  * terminology appears on the page.
