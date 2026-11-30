@@ -55,6 +55,9 @@ import {
   validateTikTokFields,
   validateVideoFile,
   validateWordPressFields,
+  mediaLimitHint,
+  validateMediaForPlatforms,
+  type MediaMeta,
 } from '@/lib/publish/fields';
 import { platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
@@ -89,6 +92,27 @@ function readVideoMetadata(file: File): Promise<{ durationSec: number | null; wi
       done({ durationSec: null, width: null, height: null });
     };
     video.src = url;
+  });
+}
+
+function readImageMetadata(file: File): Promise<{ width: number | null; height: number | null }> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    const done = (value: { width: number | null; height: number | null }) => {
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    const timer = setTimeout(() => done({ width: null, height: null }), 10_000);
+    img.onload = () => {
+      clearTimeout(timer);
+      done({ width: img.naturalWidth || null, height: img.naturalHeight || null });
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      done({ width: null, height: null });
+    };
+    img.src = url;
   });
 }
 
@@ -162,6 +186,14 @@ export function ComposeTab() {
   const lastSavedRef = useRef<{ title: string; caption: string } | null>(null);
   const draftStoragePathRef = useRef<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // P1-11: metadata of the picked file (dimensions/duration) for
+  // per-platform media validation. Library picks only know size.
+  const [mediaMeta, setMediaMeta] = useState<MediaMeta>({
+    sizeBytes: null,
+    durationSec: null,
+    width: null,
+    height: null,
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pages = pagesQuery.data ?? [];
@@ -250,6 +282,7 @@ export function ComposeTab() {
       if (!picked) {
         setFile(null);
         setFileError(null);
+        setMediaMeta({ sizeBytes: null, durationSec: null, width: null, height: null });
         return;
       }
       const error =
@@ -263,6 +296,16 @@ export function ComposeTab() {
       }
       setFile(picked);
       setFileError(null);
+      setMediaMeta({ sizeBytes: picked.size, durationSec: null, width: null, height: null });
+      if (postKind === 'video') {
+        void readVideoMetadata(picked).then((meta) =>
+          setMediaMeta({ sizeBytes: picked.size, ...meta })
+        );
+      } else {
+        void readImageMetadata(picked).then((meta) =>
+          setMediaMeta({ sizeBytes: picked.size, durationSec: null, ...meta })
+        );
+      }
     },
     [postKind]
   );
@@ -271,6 +314,12 @@ export function ComposeTab() {
     setFile(null);
     setFileError(null);
     setLibraryPick(item);
+    setMediaMeta({
+      sizeBytes: item?.sizeBytes ?? null,
+      durationSec: null,
+      width: null,
+      height: null,
+    });
     if (fileInputRef.current) fileInputRef.current.value = '';
   }, []);
 
@@ -482,10 +531,21 @@ export function ComposeTab() {
     return () => clearTimeout(timer);
   }, [title, globalCaption, saveDraftNow]);
 
+  // P1-11: per-platform media validation for the picked file, re-run
+  // whenever the selection or the file metadata changes.
+  const mediaErrors = useMemo(
+    () => validateMediaForPlatforms(selected, postKind, mediaMeta),
+    [selected, postKind, mediaMeta]
+  );
+  const mediaHint = useMemo(() => mediaLimitHint(selected, postKind), [selected, postKind]);
+
   /** Client-side validation mirroring the API validators. Returns the
    * first error message, or null when the form is valid. */
   const validateForm = useCallback((): { errors: Record<string, string>; general: string | null } => {
     const errors: Record<string, string> = {};
+    for (const [platform, problems] of Object.entries(mediaErrors)) {
+      errors[platform] = problems.join(' ');
+    }
     if (!title.trim()) return { errors, general: 'Title is required.' };
     if (selected.length === 0) return { errors, general: 'Pick at least one platform.' };
     if (postKind !== 'text' && !file && !libraryPick) {
@@ -596,7 +656,7 @@ export function ComposeTab() {
       }
     }
     return { errors, general: null };
-  }, [title, selected, postKind, file, libraryPick, accountByPlatform, buildTargetFields, hasMedia, eff]);
+  }, [title, selected, postKind, file, libraryPick, accountByPlatform, buildTargetFields, hasMedia, eff, mediaErrors]);
 
   const onSubmit = useCallback(
     async (schedule: boolean) => {
@@ -762,6 +822,7 @@ export function ComposeTab() {
                   setFile(null);
                   setFileError(null);
                   setLibraryPick(null);
+                  setMediaMeta({ sizeBytes: null, durationSec: null, width: null, height: null });
                   if (fileInputRef.current) fileInputRef.current.value = '';
                 }}
                 className={cn(
@@ -794,7 +855,13 @@ export function ComposeTab() {
               {postKind === 'image'
                 ? 'JPG, PNG, WebP or GIF — up to 50 MB.'
                 : 'MP4, MOV, WebM or AVI — up to 50 MB. The video is deleted automatically 7 days after publishing.'}
+              {mediaHint && ` ${mediaHint}`}
             </p>
+            {Object.entries(mediaErrors).map(([platform, problems]) => (
+              <p key={platform} className="mt-1.5 text-[13px] leading-relaxed text-red-600">
+                {platformDef(platform)?.name ?? platform}: {problems.join(' ')}
+              </p>
+            ))}
             {file && (
               <p className="mt-1.5 text-[13px] text-foreground">
                 {file.name} · {(file.size / 1_048_576).toFixed(1)} MB

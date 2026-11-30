@@ -614,6 +614,138 @@ export function validateImageFile(file: { size: number; type: string; name: stri
 export const MEDIA_RETENTION_DAYS = 7;
 export const MEDIA_RETENTION_MS = MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
+/** Per-platform media limits (P1-11, 2026-12-01). Only limits the
+ * platforms document publicly are encoded; a null means "no
+ * platform limit beyond the 50 MB bucket cap". Durations are seconds,
+ * sizes bytes. Bluesky's 1 MB image cap and Discord's 25 MB file cap
+ * are the ones that bite most often — the upload would otherwise
+ * succeed here and fail at publish time. */
+export interface PlatformMediaLimits {
+  videoMinDurationSec?: number;
+  videoMaxDurationSec?: number;
+  /** Reels-style vertical video required (Instagram, TikTok). */
+  videoVerticalOnly?: boolean;
+  videoMaxBytes?: number;
+  imageMaxBytes?: number;
+  imageMinWidth?: number;
+}
+
+export const PLATFORM_MEDIA_LIMITS: Record<string, PlatformMediaLimits> = {
+  instagram: { videoMinDurationSec: 3, videoMaxDurationSec: 900, videoVerticalOnly: true },
+  tiktok: { videoMinDurationSec: 3, videoMaxDurationSec: 600, videoVerticalOnly: true },
+  pinterest: { videoMinDurationSec: 4, videoMaxDurationSec: 900, imageMinWidth: 600 },
+  threads: { videoMaxDurationSec: 300 },
+  bluesky: { videoMaxDurationSec: 60, imageMaxBytes: 1_000_000 },
+  linkedin: { videoMinDurationSec: 3, videoMaxDurationSec: 600 },
+  reddit: { videoMaxDurationSec: 900 },
+  discord: { videoMaxBytes: 26_214_400, imageMaxBytes: 26_214_400 },
+  mastodon: { videoMaxBytes: 41_943_040, imageMaxBytes: 10_485_760 },
+};
+
+export interface MediaMeta {
+  sizeBytes: number | null;
+  durationSec: number | null;
+  width: number | null;
+  height: number | null;
+}
+
+function formatDuration(sec: number): string {
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const rest = sec % 60;
+  return rest === 0 ? `${m} min` : `${m} min ${rest}s`;
+}
+
+/**
+ * Validates one picked file against one platform's media limits.
+ * Returns the problems (empty when fine). Unknown metadata (null
+ * duration/dimensions, e.g. a library pick) is skipped, never failed:
+ * the server still checks what it can at publish time.
+ */
+export function validateMediaForPlatform(
+  platform: string,
+  kind: 'video' | 'image' | 'text',
+  meta: MediaMeta
+): string[] {
+  if (kind === 'text') return [];
+  const limits = PLATFORM_MEDIA_LIMITS[platform];
+  if (!limits) return [];
+  const errors: string[] = [];
+  if (kind === 'video') {
+    if (limits.videoMaxBytes !== undefined && meta.sizeBytes !== null && meta.sizeBytes > limits.videoMaxBytes) {
+      errors.push(`Video is ${(meta.sizeBytes / 1_048_576).toFixed(1)} MB — ${platform} accepts up to ${(limits.videoMaxBytes / 1_048_576).toFixed(0)} MB.`);
+    }
+    if (meta.durationSec !== null) {
+      if (limits.videoMinDurationSec !== undefined && meta.durationSec < limits.videoMinDurationSec) {
+        errors.push(`Video is ${formatDuration(Math.round(meta.durationSec))} — ${platform} needs at least ${formatDuration(limits.videoMinDurationSec)}.`);
+      }
+      if (limits.videoMaxDurationSec !== undefined && meta.durationSec > limits.videoMaxDurationSec) {
+        errors.push(`Video is ${formatDuration(Math.round(meta.durationSec))} — ${platform} accepts up to ${formatDuration(limits.videoMaxDurationSec)}.`);
+      }
+    }
+    if (
+      limits.videoVerticalOnly &&
+      meta.width !== null &&
+      meta.height !== null &&
+      meta.height <= meta.width
+    ) {
+      errors.push(`Video is landscape — ${platform} Reels need vertical video (9:16).`);
+    }
+  } else {
+    if (limits.imageMaxBytes !== undefined && meta.sizeBytes !== null && meta.sizeBytes > limits.imageMaxBytes) {
+      errors.push(`Image is ${(meta.sizeBytes / 1_048_576).toFixed(1)} MB — ${platform} accepts up to ${(limits.imageMaxBytes / 1_048_576).toFixed(1)} MB.`);
+    }
+    if (limits.imageMinWidth !== undefined && meta.width !== null && meta.width < limits.imageMinWidth) {
+      errors.push(`Image is ${meta.width}px wide — ${platform} needs at least ${limits.imageMinWidth}px.`);
+    }
+  }
+  return errors;
+}
+
+/** Validates the picked media against every selected platform. */
+export function validateMediaForPlatforms(
+  platforms: string[],
+  kind: 'video' | 'image' | 'text',
+  meta: MediaMeta
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const platform of platforms) {
+    const errors = validateMediaForPlatform(platform, kind, meta);
+    if (errors.length > 0) out[platform] = errors;
+  }
+  return out;
+}
+
+/**
+ * One-line hint for the file picker, naming the strictest limits of
+ * the selected platforms (empty when nothing selected is limited).
+ */
+export function mediaLimitHint(platforms: string[], kind: 'video' | 'image' | 'text'): string {
+  if (kind === 'text' || platforms.length === 0) return '';
+  const parts: string[] = [];
+  for (const platform of platforms) {
+    const limits = PLATFORM_MEDIA_LIMITS[platform];
+    if (!limits) continue;
+    if (kind === 'video') {
+      const bits: string[] = [];
+      if (limits.videoMinDurationSec !== undefined || limits.videoMaxDurationSec !== undefined) {
+        bits.push(
+          `${limits.videoMinDurationSec !== undefined ? formatDuration(limits.videoMinDurationSec) : '0'}–${limits.videoMaxDurationSec !== undefined ? formatDuration(limits.videoMaxDurationSec) : 'no max'}`
+        );
+      }
+      if (limits.videoVerticalOnly) bits.push('vertical');
+      if (limits.videoMaxBytes !== undefined) bits.push(`up to ${(limits.videoMaxBytes / 1_048_576).toFixed(0)} MB`);
+      if (bits.length > 0) parts.push(`${platform}: ${bits.join(', ')}`);
+    } else if (limits.imageMaxBytes !== undefined || limits.imageMinWidth !== undefined) {
+      const bits: string[] = [];
+      if (limits.imageMaxBytes !== undefined) bits.push(`up to ${(limits.imageMaxBytes / 1_048_576).toFixed(1)} MB`);
+      if (limits.imageMinWidth !== undefined) bits.push(`at least ${limits.imageMinWidth}px wide`);
+      parts.push(`${platform}: ${bits.join(', ')}`);
+    }
+  }
+  return parts.length > 0 ? `Platform limits — ${parts.join('; ')}.` : '';
+}
+
 /** True when a scheduled time falls after the media retention window. */
 export function isScheduleBeyondMediaRetention(scheduledAt: Date, now: Date = new Date()): boolean {
   return scheduledAt.getTime() - now.getTime() > MEDIA_RETENTION_MS;
