@@ -11,6 +11,7 @@ import { usePublishDraftsPaged } from '@/hooks/usePublish';
 import type { PublishDraftWithTargets } from '@/app/api/publish/route';
 import type { CrossPostTargetRow } from '@/lib/types';
 import { platformDef } from '@/lib/publish/platforms';
+import { isMissedSchedule } from '@/lib/publish/missedSchedule';
 import { cn } from '@/lib/utils';
 import { formatBytes, inputClass, secondaryButtonClass, statusPillClass } from './publishStyles';
 import { CancelDraftButton, DraftEditor } from './DraftEditor';
@@ -138,6 +139,11 @@ export function PostsTab() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className={statusPillClass(draft.status)}>{STATUS_LABEL[draft.status] ?? draft.status}</span>
+              {isMissedSchedule(draft.scheduled_at, draft.status, targets.map((t) => t.status)) && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[12px] font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
+                  Missed schedule — still waiting to publish
+                </span>
+              )}
               {draft.scheduled_at && (
                 <span className="text-[13px] text-muted-foreground">
                   Scheduled for {new Date(draft.scheduled_at).toLocaleString()}

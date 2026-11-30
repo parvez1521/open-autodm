@@ -8,6 +8,7 @@ import { platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
 import { secondaryButtonClass, statusPillClass } from './publishStyles';
 import { CancelDraftButton, DraftEditor } from './DraftEditor';
+import { isMissedSchedule } from '@/lib/publish/missedSchedule';
 
 function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -31,7 +32,10 @@ export function CalendarTab() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [selectedDay, setSelectedDay] = useState<string>(dayKey(now));
-  const draftsQuery = usePublishDraftsPaged({ status: '', limit: 100, offset: 0 });
+  // P1-12: the calendar used to cap at 100 drafts with no way to see
+  // the rest. Load more grows the window by 100 at a time.
+  const [draftLimit, setDraftLimit] = useState(100);
+  const draftsQuery = usePublishDraftsPaged({ status: '', limit: draftLimit, offset: 0 });
   const drafts = draftsQuery.data ?? [];
 
   const byDay = useMemo(() => {
@@ -152,6 +156,11 @@ export function CalendarTab() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{draft.title}</span>
                     <span className={statusPillClass(draft.status)}>{draft.status}</span>
+                    {isMissedSchedule(draft.scheduled_at, draft.status, targets.map((t) => t.status)) && (
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[12px] font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
+                        Missed schedule
+                      </span>
+                    )}
                     <span className="text-[12px] text-muted-foreground">
                       {draft.scheduled_at
                         ? `Scheduled ${new Date(draft.scheduled_at).toLocaleTimeString()}`
@@ -180,6 +189,15 @@ export function CalendarTab() {
                   )}
                 </div>
               ))
+            )}
+            {drafts.length >= draftLimit && (
+              <button
+                type="button"
+                onClick={() => setDraftLimit((prev) => prev + 100)}
+                className={cn(secondaryButtonClass, 'mt-3')}
+              >
+                Load more posts
+              </button>
             )}
           </div>
         </>

@@ -52,6 +52,13 @@ export const maxDuration = 60;
  * minute, so the backlog clears steadily at 1 job/minute plus whatever
  * the webhook inline drain picks up.
  *
+ * P1-12 (2026-12-01): batching a draft's cross-post targets in one
+ * invocation was considered and rejected — one cross-post job costs
+ * ~8-10 subrequests, so 13 targets would land at ~100+, far over the
+ * 50 cap. The composer message instead states the real behaviour
+ * (about one platform a minute) and overdue drafts get a
+ * missed-schedule flag in the Posts/Calendar tabs.
+ *
  * NOTE: intentionally NOT exported — Next.js route modules may only
  * export route handlers/config, and the generated .next/types check
  * rejects any other export. Tests assert the literal value instead.

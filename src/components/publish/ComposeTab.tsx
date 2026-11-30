@@ -751,8 +751,8 @@ export function ComposeTab() {
         });
         setSuccess(
           scheduledAtIso
-            ? `Scheduled for ${new Date(scheduledAtIso).toLocaleString()}. It will publish automatically at that time.`
-            : 'Post created — publishing now. Watch its status in the Posts tab.'
+            ? `Scheduled for ${new Date(scheduledAtIso).toLocaleString()}. Platforms publish one by one from that time (about one a minute), so a multi-platform post takes a few minutes to finish — watch its status in the Posts tab.`
+            : 'Post created — publishing now. Platforms publish one by one (about one a minute), so watch its status in the Posts tab.'
         );
         // P1-9: publishing supersedes the autosaved draft — remove it
         // so it does not linger as a stale 'draft' row.
