@@ -159,7 +159,7 @@ function orCustom(plan: Plan, value: string): string {
   return plan.customPricing ? "Custom" : value;
 }
 
-const DIMENSIONS: { label: string; value: (plan: Plan) => string }[] = [
+const DIMENSIONS: { label: string; value: (plan: Plan, trialAvailable: boolean) => string }[] = [
   { label: "Workspaces", value: (p) => orCustom(p, String(p.limits.workspaces)) },
   { label: "Instagram accounts", value: (p) => orCustom(p, String(p.limits.instagramAccounts)) },
   { label: "Team seats", value: (p) => orCustom(p, String(p.limits.teamSeats)) },
@@ -173,7 +173,18 @@ const DIMENSIONS: { label: string; value: (plan: Plan) => string }[] = [
   { label: "Support", value: (p) => SUPPORT_LABELS[p.supportLevel] },
   {
     label: "Free trial",
-    value: (p) => (p.customPricing ? "Talk to us" : isSelfServePaidPlan(p) ? `${TRIAL_DAYS} days, no card needed` : "—"),
+    // P0 review C2 (2026-11-30): the trial line must follow the
+    // same BILLING_ENABLED state the trial route enforces — when
+    // billing is off the trial route answers 503, so the table
+    // must not promise a trial that cannot start.
+    value: (p, trialAvailable) =>
+      p.customPricing
+        ? "Talk to us"
+        : isSelfServePaidPlan(p)
+          ? trialAvailable
+            ? `${TRIAL_DAYS} days, no card needed`
+            : "Opens with billing"
+          : "—",
   },
   {
     label: "Creator Studio",
@@ -222,7 +233,7 @@ const ENTERPRISE_FACTS: readonly string[] = [
  * ~18:36 IST) is the highlighted pick: a flat brand "Best value"
  * banner across the top of its column and a stronger outline.
  */
-function PlanColumn({ plan, currency, signedIn, welcome = false }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean }) {
+function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean; trialAvailable: boolean }) {
   const highlighted = plan.id === "creator-pro";
   const columnClassName = `flex h-full flex-col p-6 ${
     highlighted ? "border-2 border-primary" : "border border-border"
@@ -288,7 +299,9 @@ function PlanColumn({ plan, currency, signedIn, welcome = false }: { plan: Plan;
         </p>
         {isSelfServePaidPlan(plan) && (
           <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
-            Starts with a {TRIAL_DAYS}-day free trial — no card needed.
+            {trialAvailable
+              ? `Starts with a ${TRIAL_DAYS}-day free trial — no card needed.`
+              : "Free trial opens once billing is switched on."}
           </p>
         )}
         {signedIn ? (
@@ -319,13 +332,26 @@ function PlanColumn({ plan, currency, signedIn, welcome = false }: { plan: Plan;
               Current plan
             </span>
             )
-          ) : (
+          ) : trialAvailable ? (
+            // P0 review C2 (2026-11-30): the trial CTA must follow
+            // the same BILLING_ENABLED state the trial route
+            // enforces — when billing is off the route answers 503
+            // BILLING_DISABLED, so the button must not send a
+            // signed-in user to a dead end. It points at signup
+            // instead, where the Free plan is available now.
             <a
               href={`/billing?plan=${plan.id}`}
               onClick={welcome ? recordPlanChoice : undefined}
               className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
             >
               Start free trial
+            </a>
+          ) : (
+            <a
+              href="/get-started"
+              className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+            >
+              Get started
             </a>
           )
         ) : (
@@ -351,7 +377,13 @@ function PlanColumn({ plan, currency, signedIn, welcome = false }: { plan: Plan;
   );
 }
 
-export default function PricingClient({ checkoutLive, welcome = false }: { checkoutLive: boolean; welcome?: boolean }) {
+export default function PricingClient({ checkoutLive, trialAvailable, welcome = false }: { checkoutLive: boolean; trialAvailable: boolean; welcome?: boolean }) {
+  // trialAvailable is computed server-side by the pricing wrapper
+  // (src/app/(saas)/pricing/page.tsx) from the SAME BILLING_ENABLED
+  // state the trial route enforces (src/app/api/billing/trial):
+  // the trial starts only when BILLING_ENABLED is on. Passing it
+  // down — instead of hard-coding the trial offer — is what keeps
+  // this page honest when billing is off (P0 review C2).
   const currency = useDisplayCurrency();
   const [signedIn, setSignedIn] = useState(false);
 
@@ -401,8 +433,10 @@ export default function PricingClient({ checkoutLive, welcome = false }: { check
           <div className="mt-4 max-w-2xl rounded-xl border border-primary/30 bg-primary/5 p-4" data-testid="plan-picker-banner">
             <p className="font-heading text-[15px] font-semibold">Choose your plan</p>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              One step before your console: pick a plan for your workspace. Paid plans start
-              with a free trial, and you can change plans any time in Billing.
+              One step before your console: pick a plan for your workspace.{" "}
+              {trialAvailable
+                ? "Paid plans start with a free trial, and you can change plans any time in Billing."
+                : "Paid plans will start with a free trial once billing is switched on; for now, the Free plan is available."}
             </p>
             <button
               type="button"
@@ -426,7 +460,7 @@ export default function PricingClient({ checkoutLive, welcome = false }: { check
           animate="show"
         >
           {PLANS.map((plan) => (
-            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} />
+            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} trialAvailable={trialAvailable} />
           ))}
         </motion.div>
       </div>
@@ -460,7 +494,7 @@ export default function PricingClient({ checkoutLive, welcome = false }: { check
                 </th>
                 {PLANS.map((plan) => (
                   <td key={plan.id} className="py-3 pr-4">
-                    {dim.value(plan)}
+                    {dim.value(plan, trialAvailable)}
                   </td>
                 ))}
               </tr>

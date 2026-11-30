@@ -53,6 +53,36 @@ function hasSupabaseSessionCookie(request: NextRequest): boolean {
 }
 
 export async function middleware(request: NextRequest) {
+  // P0 readiness (owner decision, 2026-11-30; fixed 2026-11-30, P0
+  // review C3): app.opendm.in is RETIRED. It served the old
+  // self-hosted product and contradicts the hosted service at
+  // opendm.in. This host check runs FIRST — before the Supabase
+  // client is created and before getUser() — so a request to the
+  // retired host is redirected without a Supabase Auth round-trip
+  // that could fail or time out and take the redirect down with it.
+  // Every request to that host is permanently redirected to the
+  // same path on opendm.in (the console now lives at
+  // opendm.in/login). /auth/callback is covered: the matcher below
+  // no longer excludes auth/, so an email-confirmation link that
+  // still points at app.opendm.in lands on opendm.in/auth/callback
+  // and the Supabase session cookie is minted on opendm.in — the
+  // host the user actually stays on.
+  // /api/* is DELIBERATELY still excluded (see matcher below):
+  // Meta webhook deliveries and Instagram/Facebook OAuth callbacks
+  // must keep reaching the host Meta has on file until the Meta
+  // dashboard callback/redirect URIs are updated to opendm.in
+  // (deploy checklist). Redirecting /api/* before that dashboard
+  // change would break live webhook delivery and OAuth.
+  // Deploy note: this redirect only takes effect when the worker
+  // serving app.opendm.in is redeployed from this branch; until
+  // then the old instance keeps serving. The DNS record for
+  // app.opendm.in can be removed once the owner confirms no
+  // console traffic still targets it.
+  if (request.nextUrl.hostname === 'app.opendm.in') {
+    const redirectUrl = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://opendm.in');
+    return NextResponse.redirect(redirectUrl, 301);
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -89,23 +119,6 @@ export async function middleware(request: NextRequest) {
       : null;
 
   const pathname = request.nextUrl.pathname;
-
-  // P0 readiness (owner decision, 2026-11-30): app.opendm.in is
-  // RETIRED. It served the old self-hosted product and contradicts
-  // the hosted service at opendm.in. Every request to that host is
-  // permanently redirected to the same path on opendm.in (the
-  // console now lives at opendm.in/login). This runs before any
-  // auth-based redirect decision, so a request to the retired host
-  // never lands on a protected route there.
-  // Deploy note: this redirect only takes effect when the worker
-  // serving app.opendm.in is redeployed from this branch; until
-  // then the old instance keeps serving. The DNS record for
-  // app.opendm.in can be removed once the owner confirms no
-  // console traffic still targets it.
-  if (request.nextUrl.hostname === 'app.opendm.in') {
-    const redirectUrl = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://opendm.in');
-    return NextResponse.redirect(redirectUrl, 301);
-  }
 
   const isProtectedRoute =
     pathname.startsWith('/dashboard') ||
@@ -210,9 +223,16 @@ export const config = {
   matcher: [
     /*
      * Everything EXCEPT:
-     *  - /api/* (webhook + cron + Bearer-authenticated app APIs)
-     *  - _next static assets, favicon, auth callback
+     *  - /api/* (webhook + cron + Bearer-authenticated app APIs, and
+     *    Meta OAuth callbacks — see the app.opendm.in note at the
+     *    top of middleware(): /api/* is deliberately NOT redirected
+     *    until the Meta dashboard callback/redirect URIs point at
+     *    opendm.in)
+     *  - _next static assets, favicon
+     * NOTE (P0 review C3, 2026-11-30): auth/ is NOT excluded any
+     * more — /auth/callback must run through middleware so the
+     * retired-host redirect applies to it (see above).
      */
-    '/((?!api/|_next/static|_next/image|favicon.ico|icon.svg|logo.svg|auth/).*)',
+    '/((?!api/|_next/static|_next/image|favicon.ico|icon.svg|logo.svg).*)',
   ],
 };

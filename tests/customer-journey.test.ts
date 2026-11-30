@@ -82,9 +82,10 @@ describe('journey model', () => {
 });
 
 describe('flag gating', () => {
-  it('signup flag defaults ON (owner decision 2026-11-30); entitlements still default OFF', () => {
-    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: true, entitlementsEnforced: false });
-    expect(readSaasFlags({})).toEqual({ publicSignupEnabled: true, entitlementsEnforced: false });
+  it('signup flag defaults ON (owner decision 2026-11-30); entitlements now default ON too (P0 review C1)', () => {
+    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: true, entitlementsEnforced: true });
+    expect(readSaasFlags({})).toEqual({ publicSignupEnabled: true, entitlementsEnforced: true });
+    expect(readSaasFlags({ ENTITLEMENTS_ENFORCED: 'false' }).entitlementsEnforced).toBe(false);
     expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'true' }).publicSignupEnabled).toBe(true);
     expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'false' }).publicSignupEnabled).toBe(false);
   });
@@ -128,10 +129,12 @@ describe('prototype pages under default flags (signup open since 2026-11-30)', (
   it('pricing page renders every catalogue plan at the owner-approved prices', async () => {
     // The route file is now a thin server wrapper (it computes the
     // checkoutLive gate from the billing flags); the harness renders
-    // the client component it loads, with checkout CLOSED — the
-    // default-flags posture.
+    // the client component it loads, with checkout CLOSED but the
+    // trial AVAILABLE — the BILLING_ENABLED-on, PAYMENTS_LIVE_MODE-off
+    // posture (trial startable, checkout not live).
     const html = await renderComponent('src/components/pricing/PricingClient.tsx', {
       checkoutLive: false,
+      trialAvailable: true,
     });
     for (const id of ['free', 'starter', 'creator-pro', 'agency', 'enterprise']) {
       expect(html).toContain(`plan-${id}`);
@@ -179,6 +182,7 @@ describe('prototype pages under default flags (signup open since 2026-11-30)', (
     // sentence renders only while that gate is closed.
     const html = await renderComponent('src/components/pricing/PricingClient.tsx', {
       checkoutLive: true,
+      trialAvailable: true,
     });
     expect(html).not.toContain('Checkout is being switched on');
     expect(html).not.toContain('no plan can be purchased');
@@ -193,6 +197,19 @@ describe('prototype pages under default flags (signup open since 2026-11-30)', (
     for (const id of ['free', 'starter', 'creator-pro', 'agency', 'enterprise']) {
       expect(html).toContain(`plan-${id}`);
     }
+  });
+  it('pricing hides the trial offer when BILLING_ENABLED is off (P0 review C2, 2026-11-30)', async () => {
+    // The trial route answers 503 BILLING_DISABLED in this state,
+    // so the page must not advertise a trial or offer a trial
+    // button — the "Start free trial" CTA becomes "Get started".
+    const html = await renderComponent('src/components/pricing/PricingClient.tsx', {
+      checkoutLive: false,
+      trialAvailable: false,
+    });
+    expect(html).not.toContain('Starts with a 30-day free trial');
+    expect(html).not.toContain('Start free trial');
+    expect(html).toContain('Free trial opens once billing is switched on');
+    expect(html).toContain('Opens with billing');
   });
   it('onboarding page renders the checklist in journey order', async () => {
     const html = await renderPage('src/app/(saas)/onboarding/page.tsx');

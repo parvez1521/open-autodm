@@ -101,9 +101,10 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
   // ── Scenario 1 ──────────────────────────────────────────────────────
   it('S01: new customer signs up in mock mode (flag-gated flow)', () => {
     // Committed defaults: billing OFF; signup OPEN by default
-    // (owner decision 2026-11-30, P0 readiness).
+    // (owner decision 2026-11-30, P0 readiness); entitlements
+    // ENFORCED by default (owner decision 2026-11-30, P0 review C1).
     expect(DEFAULT_BILLING_FLAGS).toEqual({ billingEnabled: false, paymentsLiveMode: false });
-    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: true, entitlementsEnforced: false });
+    expect(DEFAULT_SAAS_FLAGS).toEqual({ publicSignupEnabled: true, entitlementsEnforced: true });
     expect(readSaasFlags({}).publicSignupEnabled).toBe(true);
     expect(assertBillingRouteEnabled(DEFAULT_BILLING_FLAGS)).toEqual({ ok: false, status: 503, reason: 'billing-disabled' });
     expect(isStepReachable('signup', {})).toBe(true);

@@ -143,3 +143,54 @@ describe('P0-10 no open-source / self-hosted customer-facing copy', () => {
     }
   });
 });
+
+describe('P0 review fixes (2026-11-30)', () => {
+  it('C1: entitlements are ENFORCED by default for the hosted service', () => {
+    expect(DEFAULT_SAAS_FLAGS.entitlementsEnforced).toBe(true);
+    expect(readSaasFlags({}).entitlementsEnforced).toBe(true);
+    expect(readSaasFlags({ ENTITLEMENTS_ENFORCED: 'false' }).entitlementsEnforced).toBe(false);
+  });
+  it('C2: pricing gates the trial on a server-computed trialAvailable (BILLING_ENABLED)', () => {
+    const wrapper = read('src/app/(saas)/pricing/page.tsx');
+    expect(wrapper).toContain('trialAvailable');
+    expect(wrapper).toContain('flags.billingEnabled');
+    const client = read('src/components/pricing/PricingClient.tsx');
+    expect(client).toContain('trialAvailable');
+    expect(client).toContain('Free trial opens once billing is switched on');
+  });
+  it('C2: homepage intro is flag-driven from /api/public/site-state', () => {
+    expect(fs.existsSync(path.join(process.cwd(), 'src/app/api/public/site-state/route.ts'))).toBe(true);
+    const route = read('src/app/api/public/site-state/route.ts');
+    expect(route).toContain('trialAvailable');
+    expect(route).toContain('checkoutLive');
+    expect(read('src/app/page.tsx')).toContain('/api/public/site-state');
+  });
+  it('C3: retired-host redirect runs before getUser and covers /auth/callback', () => {
+    const mw = read('src/middleware.ts');
+    const hostCheck = mw.indexOf("hostname === 'app.opendm.in'");
+    const getUser = mw.indexOf('supabase.auth.getUser()');
+    expect(hostCheck).toBeGreaterThan(-1);
+    expect(getUser).toBeGreaterThan(-1);
+    expect(hostCheck).toBeLessThan(getUser);
+    expect(mw).not.toContain('|auth/');
+  });
+  it('H1: Terms has a billing/trial/refund section and no MIT boilerplate', () => {
+    const terms = read('src/app/terms/page.tsx');
+    expect(terms).toContain('6. Plans, Free Trial, Billing');
+    expect(terms).toContain('30-day free trial');
+    expect(terms).toContain('never charged');
+    expect(terms).toContain('November 30, 2026');
+    expect(terms).not.toContain('THE SOFTWARE IS PROVIDED');
+    expect(terms).not.toContain('AUTHORS, OPERATORS, OR COPYRIGHT HOLDERS');
+  });
+  it('H4: /refund states cancellation takes effect at the end of the paid period', () => {
+    expect(read('src/app/refund/page.tsx')).toContain('end of your');
+    expect(read('src/app/refund/page.tsx')).toContain('current paid period');
+  });
+  it('M1: get-started closed render names no flag and no invite', () => {
+    const page = read('src/app/(saas)/get-started/page.tsx');
+    const closed = page.slice(page.indexOf('signup-disabled'));
+    expect(closed).not.toContain('PUBLIC_SIGNUP_ENABLED');
+    expect(closed).not.toMatch(/invit/i);
+  });
+});

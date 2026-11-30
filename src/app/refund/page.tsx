@@ -56,12 +56,14 @@ export default function RefundPage() {
             work.techhacksai@gmail.com
           </a>{' '}
           from the email address you sign in with, and include your workspace name. We will confirm the
-          cancellation by email and tell you the date it takes effect.
+          cancellation by email and tell you the date it takes effect, which is the end of your
+          current paid period.
         </p>
         <p className="text-muted-foreground">
-          When a paid plan is cancelled, the workspace returns to the Free plan. Your automations and
-          settings are kept. Anything above the Free plan&apos;s limits — such as additional Instagram
-          accounts — is paused until you choose a paid plan again. Nothing is deleted when you cancel.
+          When a paid plan is cancelled, the workspace returns to the Free plan at the end of the
+          current paid period. Your automations and settings are kept. Anything above the Free
+          plan&apos;s limits — such as additional Instagram accounts — is paused until you choose a
+          paid plan again. Nothing is deleted when you cancel.
         </p>
         <p className="text-muted-foreground">
           You can also disconnect a connected Instagram account at any time in{' '}

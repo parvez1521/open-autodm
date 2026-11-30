@@ -47,7 +47,7 @@ const AUTO_DM_FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is open-autoDM free?",
-    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs, and the limited Creator Studio. Paid plans start at ₹299/mo, and every paid plan begins with a 30-day free trial, no card upfront.",
+    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs, and the limited Creator Studio. Paid plans start at ₹299/mo, and every paid plan begins with a 30-day free trial, no card upfront, once billing is switched on.",
   },
   {
     q: "Are auto DMs safe for my Instagram account?",
@@ -116,7 +116,7 @@ const WHY_POINTS: { title: string; body: string }[] = [
   },
   {
     title: "Priced for Indian creators",
-    body: "₹299, ₹500 and ₹799 a month, in rupees, with a 30-day free trial and no card asked upfront.",
+    body: "₹299, ₹500 and ₹799 a month, in rupees, with a 30-day free trial and no card asked upfront, once billing is switched on.",
   },
   {
     title: "Creator Studio included",
@@ -366,7 +366,7 @@ export default function AutoDmPage() {
                 Start Free if you run one account and want the loop working today.
                 Move up when you add accounts or teammates — DMs and automations
                 stay unlimited on every tier. Every paid plan starts with a
-                30-day free trial, no card needed.
+                30-day free trial, no card needed, once billing is switched on.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

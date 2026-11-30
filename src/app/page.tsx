@@ -262,6 +262,34 @@ export default function LandingPage() {
     // Geo display currency for the pricing band (INR until the
     // client resolves the visitor's country on mount).
     const currency = useDisplayCurrency();
+    // Billing state for the pricing intro (P0 review C2,
+    // 2026-11-30): the homepage is a client component, so it
+    // cannot read the billing flags server-side at render time.
+    // It fetches /api/public/site-state on mount — the same
+    // BILLING_ENABLED / PAYMENTS_LIVE_MODE / provider state the
+    // checkout and trial routes enforce — and renders the intro
+    // from it. Until the fetch resolves, siteState is null and
+    // the intro renders the conservative fallback (checkout being
+    // switched on, trial opening with billing): the state that
+    // understates rather than over-promises. That fallback is
+    // also what crawlers and no-JS visitors see.
+    const [siteState, setSiteState] = useState<{ checkoutLive: boolean; trialAvailable: boolean } | null>(null);
+    useEffect(() => {
+        let cancelled = false;
+        fetch("/api/public/site-state")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (!cancelled && json && typeof json.checkoutLive === "boolean" && typeof json.trialAvailable === "boolean") {
+                    setSiteState(json);
+                }
+            })
+            .catch(() => {
+                /* offline / blocked: keep the conservative fallback */
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
     // Continuous numbering for the Creator Studio index (01-10 across groups).
     let toolNumber = 0;
 
@@ -761,11 +789,29 @@ export default function LandingPage() {
                                     Simple, <em>honest</em> pricing
                                 </h2>
                                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                                    The plans below are hosted and managed for you.
-                                    Checkout is being switched on — for now, start on the Free plan,
-                                    and paid plans open with a 30-day free trial, no card needed, as
-                                    soon as checkout is live. No per-seat pricing and no per-message
-                                    charges, either way.
+                                    The plans below are hosted and managed for you.{" "}
+                                    {siteState?.checkoutLive ? (
+                                        <>
+                                            Checkout is live. Paid plans start with a {TRIAL_DAYS}-day
+                                            free trial, no card needed, and payments are processed
+                                            securely. No per-seat pricing and no per-message charges,
+                                            either way.
+                                        </>
+                                    ) : siteState?.trialAvailable ? (
+                                        <>
+                                            Checkout is being switched on, but paid plans already
+                                            open with a {TRIAL_DAYS}-day free trial, no card needed.
+                                            Start on the Free plan or start a trial today. No
+                                            per-seat pricing and no per-message charges, either way.
+                                        </>
+                                    ) : (
+                                        <>
+                                            Checkout is being switched on — for now, start on the Free
+                                            plan, and paid plans open with a {TRIAL_DAYS}-day free
+                                            trial, no card needed, as soon as checkout is live. No
+                                            per-seat pricing and no per-message charges, either way.
+                                        </>
+                                    )}
                                 </p>
                                 <RevealRule className="mt-6 max-w-24" />
                             </div>
@@ -868,9 +914,19 @@ export default function LandingPage() {
                             )}
                         </div>
                         <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
-                            Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
-                            needed. Safety and compliance features are included on every
-                            plan, Free included, and are never metered.
+                            {siteState?.trialAvailable ? (
+                                <>
+                                    Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
+                                    needed. Safety and compliance features are included on every
+                                    plan, Free included, and are never metered.
+                                </>
+                            ) : (
+                                <>
+                                    Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
+                                    needed — once billing is switched on. Safety and compliance features
+                                    are included on every plan, Free included, and are never metered.
+                                </>
+                            )}
                         </p>
                     </div>
                 </section>

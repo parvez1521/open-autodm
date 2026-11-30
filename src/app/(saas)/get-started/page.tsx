@@ -58,11 +58,8 @@ export default function GetStartedPage() {
       <div className="mx-auto max-w-md space-y-4 rounded-xl border border-border bg-card p-6" data-testid="signup-disabled">
         <h1 className="font-heading text-xl font-semibold">Signup is not open yet</h1>
         <p className="text-sm text-muted-foreground">
-          Signup is closed right now. If you were invited, sign in with the
-          account that was created for you.
-        </p>
-        <p className="text-[12px] text-muted-foreground">
-          (Public signup is controlled by PUBLIC_SIGNUP_ENABLED, which is on by default for the hosted service.)
+          Signup is closed right now. Please check back soon, or sign in if you already have an
+          account.
         </p>
       </div>
     );

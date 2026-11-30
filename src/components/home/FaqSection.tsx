@@ -29,7 +29,7 @@ import { EASE_OUT, SPRING_SNAPPY } from "@/lib/motion/presets";
 export const FAQS = [
   {
     q: "Is open-autoDM really free?",
-    a: "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront.",
+    a: "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront, once billing is switched on.",
   },
   {
     q: "Do I need my own Meta app?",

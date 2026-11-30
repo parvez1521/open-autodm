@@ -15,9 +15,18 @@ export function assertBillingRouteEnabled(flags: BillingFlags): { ok: true } | {
  *    defaults ON. Setting PUBLIC_SIGNUP_ENABLED=false explicitly
  *    closes signup again (e.g. a maintenance window). The (saas)
  *    signup prototype renders the real SignupForm while open.
- *  - ENTITLEMENTS_ENFORCED: default OFF, same pattern as before:
- *    when off the entitlement service still COMPUTES every decision
- *    but reports it in log-only mode and never blocks.
+ *  - ENTITLEMENTS_ENFORCED: owner decision 2026-11-30 (P0 review
+ *    finding C1): the hosted service ENFORCES entitlements by
+ *    default. When it was OFF, the entitlement service still
+ *    COMPUTED every decision but reported it in log-only mode and
+ *    never blocked — so a lapsed trial's workspace could still
+ *    connect extra Instagram accounts and exceed AI-drafting caps,
+ *    and the /refund page's "anything above the Free plan's limits
+ *    is paused" promise was not kept by the code. Setting
+ *    ENTITLEMENTS_ENFORCED=false explicitly restores log-only mode
+ *    (local dev / tests that need a pass-through). Production must
+ *    confirm ENTITLEMENTS_ENFORCED is not set to 'false' in the
+ *    Cloudflare dashboard — see the deploy checklist.
  */
 export interface SaasFlags {
   publicSignupEnabled: boolean;
@@ -28,7 +37,10 @@ export function readSaasFlags(env: Record<string, string | undefined> = {}): Saa
     // Owner decision 2026-11-30: signup is OPEN by default for the
     // hosted service. Only an explicit 'false' closes it.
     publicSignupEnabled: env.PUBLIC_SIGNUP_ENABLED !== 'false',
-    entitlementsEnforced: env.ENTITLEMENTS_ENFORCED === 'true',
+    // Owner decision 2026-11-30 (P0 review C1): entitlements are
+    // ENFORCED by default for the hosted service. Only an explicit
+    // 'false' restores log-only mode.
+    entitlementsEnforced: env.ENTITLEMENTS_ENFORCED !== 'false',
   };
 }
-export const DEFAULT_SAAS_FLAGS: SaasFlags = { publicSignupEnabled: true, entitlementsEnforced: false };
+export const DEFAULT_SAAS_FLAGS: SaasFlags = { publicSignupEnabled: true, entitlementsEnforced: true };
