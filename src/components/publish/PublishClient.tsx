@@ -9,11 +9,21 @@ import {
   workspaceRequestScopeFromSelection,
 } from '@/lib/tenancy/clientRequest';
 import { createBrowserClient } from '@/lib/supabase/clients';
-import { useFacebookPageOptions, usePublishDrafts } from '@/hooks/usePublish';
+import { useFacebookPageOptions, useInstagramAccountOptions, useLinkedInAccountOptions, usePublishDrafts, useYouTubeAccountOptions } from '@/hooks/usePublish';
 import {
   CROSS_POST_BUCKET,
+  DEFAULT_YOUTUBE_CATEGORY_ID,
+  INSTAGRAM_MANUAL_STEPS_NOTE,
+  INSTAGRAM_PUBLISH_GATE_NOTE,
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_FACEBOOK_TITLE_CHARS,
+  MAX_INSTAGRAM_CAPTION_CHARS,
+  MAX_LINKEDIN_COMMENTARY_CHARS,
+  MAX_YOUTUBE_DESCRIPTION_CHARS,
+  MAX_YOUTUBE_TITLE_CHARS,
+  YOUTUBE_CATEGORIES,
+  YOUTUBE_DAILY_UPLOADS_PER_USER,
+  buildInstagramCaption,
   crossPostStoragePath,
   normalizeHashtags,
   validateVideoFile,
@@ -72,10 +82,19 @@ const STATUS_LABEL: Record<CrossPostTargetRow['status'], string> = {
   failed: 'Failed',
 };
 
+const PLATFORM_LABEL: Record<CrossPostTargetRow['platform'], string> = {
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  youtube: 'YouTube',
+  linkedin: 'LinkedIn',
+  tiktok: 'TikTok',
+  x: 'X',
+};
+
 function TargetStatus({ target, onRetry, retrying }: { target: CrossPostTargetRow; onRetry: () => void; retrying: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-      <span className="text-sm font-medium">Facebook</span>
+      <span className="text-sm font-medium">{PLATFORM_LABEL[target.platform]}</span>
       <span
         className={cn(
           'rounded-full px-2 py-0.5 text-[11px] font-semibold',
@@ -116,14 +135,31 @@ export function PublishClient() {
     selectedWorkspaceId,
   });
   const pagesQuery = useFacebookPageOptions();
+  const instagramQuery = useInstagramAccountOptions();
+  const youtubeQuery = useYouTubeAccountOptions();
+  const linkedinQuery = useLinkedInAccountOptions();
   const draftsQuery = usePublishDrafts();
 
   const [pageId, setPageId] = useState('');
+  const [instagramAccountId, setInstagramAccountId] = useState('');
+  const [youtubeAccountId, setYoutubeAccountId] = useState('');
+  const [linkedinAccountId, setLinkedinAccountId] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [hashtags, setHashtags] = useState('');
+  const [instagramCaption, setInstagramCaption] = useState('');
+  const [instagramHashtags, setInstagramHashtags] = useState('');
+  const [youtubeDescription, setYoutubeDescription] = useState('');
+  const [youtubeTags, setYoutubeTags] = useState('');
+  const [youtubeCategoryId, setYoutubeCategoryId] = useState(DEFAULT_YOUTUBE_CATEGORY_ID);
+  const [youtubePrivacy, setYoutubePrivacy] = useState<'public' | 'unlisted' | 'private'>('public');
+  const [youtubeConnectError, setYoutubeConnectError] = useState<string | null>(null);
+  const [linkedinCommentary, setLinkedinCommentary] = useState('');
+  const [linkedinHashtags, setLinkedinHashtags] = useState('');
+  const [linkedinVisibility, setLinkedinVisibility] = useState<'PUBLIC' | 'CONNECTIONS'>('PUBLIC');
+  const [linkedinConnectError, setLinkedinConnectError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [retryingDraftId, setRetryingDraftId] = useState<string | null>(null);
@@ -132,6 +168,33 @@ export function PublishClient() {
   const pages = pagesQuery.data ?? [];
   const selectedPage = pages.find((p) => p.id === pageId) ?? null;
   const pausedSelectedPage = selectedPage?.is_paused ?? false;
+  const instagramAccounts = instagramQuery.data ?? [];
+  const selectedInstagramAccount = instagramAccounts.find((a) => a.id === instagramAccountId) ?? null;
+  const pausedSelectedInstagramAccount = selectedInstagramAccount?.is_paused ?? false;
+  const youtubeAccounts = youtubeQuery.data ?? [];
+  const linkedinAccounts = linkedinQuery.data ?? [];
+
+  const onConnectYouTube = useCallback(async () => {
+    setYoutubeConnectError(null);
+    try {
+      const res = await sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, '/youtube/connect');
+      if (!res.url) throw new Error(res.message ?? 'YouTube connect failed.');
+      window.location.href = res.url;
+    } catch (err) {
+      setYoutubeConnectError(err instanceof Error ? err.message : 'YouTube connect failed.');
+    }
+  }, [requestScope]);
+
+  const onConnectLinkedIn = useCallback(async () => {
+    setLinkedinConnectError(null);
+    try {
+      const res = await sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, '/linkedin/connect');
+      if (!res.url) throw new Error(res.message ?? 'LinkedIn connect failed.');
+      window.location.href = res.url;
+    } catch (err) {
+      setLinkedinConnectError(err instanceof Error ? err.message : 'LinkedIn connect failed.');
+    }
+  }, [requestScope]);
 
   const onPickFile = useCallback((picked: File | null) => {
     setFormError(null);
@@ -151,7 +214,7 @@ export function PublishClient() {
   }, []);
 
   const onPublish = useCallback(async () => {
-    if (busy || !file || !pageId) return;
+    if (busy || !file || (pageId === '' && instagramAccountId === '' && youtubeAccountId === '' && linkedinAccountId === '')) return;
     setFormError(null);
     setBusy(true);
     const supabase = createBrowserClient();
@@ -170,20 +233,70 @@ export function PublishClient() {
         throw new Error(`Video upload failed: ${uploadError.message}`);
       }
       const tags = normalizeHashtags(hashtags);
+      const igTags = normalizeHashtags(instagramHashtags);
+      const ytTags = normalizeHashtags(youtubeTags);
+      const liTags = normalizeHashtags(linkedinHashtags);
+      const body: Record<string, unknown> = {
+        title: title.trim(),
+        storagePath,
+        fileSizeBytes: file.size,
+        durationSec: meta.durationSec,
+        width: meta.width,
+        height: meta.height,
+      };
+      if (pageId !== '' && instagramAccountId === '' && youtubeAccountId === '' && linkedinAccountId === '') {
+        // Legacy P0 shape — Facebook only, unchanged behaviour.
+        body.description = description;
+        body.hashtags = tags;
+        body.facebookPageId = pageId;
+      } else {
+        // Multi-target shape (P1+): one entry per selected platform.
+        const targets: { platform: string; accountId: string; fields: Record<string, unknown> }[] = [];
+        if (pageId !== '') {
+          targets.push({
+            platform: 'facebook',
+            accountId: pageId,
+            fields: { title: title.trim(), description, hashtags: tags },
+          });
+        }
+        if (instagramAccountId !== '') {
+          targets.push({
+            platform: 'instagram',
+            accountId: instagramAccountId,
+            fields: { caption: instagramCaption, hashtags: igTags },
+          });
+        }
+        if (youtubeAccountId !== '') {
+          targets.push({
+            platform: 'youtube',
+            accountId: youtubeAccountId,
+            fields: {
+              title: title.trim(),
+              description: youtubeDescription,
+              tags: ytTags,
+              categoryId: youtubeCategoryId,
+              privacy: youtubePrivacy,
+            },
+          });
+        }
+        if (linkedinAccountId !== '') {
+          targets.push({
+            platform: 'linkedin',
+            accountId: linkedinAccountId,
+            fields: {
+              title: title.trim(),
+              commentary: linkedinCommentary,
+              hashtags: liTags,
+              visibility: linkedinVisibility,
+            },
+          });
+        }
+        body.targets = targets;
+      }
       await sendWorkspaceRequest(requestScope, '/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: title.trim(),
-          description,
-          hashtags: tags,
-          facebookPageId: pageId,
-          storagePath,
-          fileSizeBytes: file.size,
-          durationSec: meta.durationSec,
-          width: meta.width,
-          height: meta.height,
-        }),
+        body: JSON.stringify(body),
       });
       // Success: clear the form and refresh the list (the new draft
       // polls itself to Published via usePublishDrafts).
@@ -191,6 +304,15 @@ export function PublishClient() {
       setTitle('');
       setDescription('');
       setHashtags('');
+      setInstagramCaption('');
+      setInstagramHashtags('');
+      setYoutubeDescription('');
+      setYoutubeTags('');
+      setYoutubeCategoryId(DEFAULT_YOUTUBE_CATEGORY_ID);
+      setYoutubePrivacy('public');
+      setLinkedinCommentary('');
+      setLinkedinHashtags('');
+      setLinkedinVisibility('PUBLIC');
       if (fileInputRef.current) fileInputRef.current.value = '';
       await queryClient.invalidateQueries({ queryKey: ['publish-drafts'] });
     } catch (err) {
@@ -203,7 +325,7 @@ export function PublishClient() {
     } finally {
       setBusy(false);
     }
-  }, [busy, file, pageId, title, description, hashtags, requestScope, queryClient]);
+  }, [busy, file, pageId, instagramAccountId, youtubeAccountId, linkedinAccountId, title, description, hashtags, instagramCaption, instagramHashtags, youtubeDescription, youtubeTags, youtubeCategoryId, youtubePrivacy, linkedinCommentary, linkedinHashtags, linkedinVisibility, requestScope, queryClient]);
 
   const onRetry = useCallback(async (draftId: string) => {
     setRetryingDraftId(draftId);
@@ -218,8 +340,22 @@ export function PublishClient() {
   }, [requestScope, queryClient]);
 
   const canPublish =
-    !busy && file !== null && pageId !== '' && title.trim() !== '' && !pausedSelectedPage;
+    !busy && file !== null && (pageId !== '' || instagramAccountId !== '' || youtubeAccountId !== '' || linkedinAccountId !== '') && title.trim() !== '' &&
+    !pausedSelectedPage && !pausedSelectedInstagramAccount;
+  const selectedPlatforms = [
+    ...(pageId !== '' ? ['Facebook'] : []),
+    ...(instagramAccountId !== '' ? ['Instagram'] : []),
+    ...(youtubeAccountId !== '' ? ['YouTube'] : []),
+    ...(linkedinAccountId !== '' ? ['LinkedIn'] : []),
+  ];
+  const publishLabel =
+    selectedPlatforms.length === 0
+      ? 'Publish'
+      : selectedPlatforms.length === 1
+        ? `Publish to ${selectedPlatforms[0]}`
+        : `Publish to ${selectedPlatforms.join(' + ')}`;
   const drafts = draftsQuery.data ?? [];
+  const hasAnyAccount = pages.length > 0 || instagramAccounts.length > 0 || youtubeAccounts.length > 0 || linkedinAccounts.length > 0;
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6 pb-16">
@@ -230,42 +366,20 @@ export function PublishClient() {
         </p>
       </div>
 
-      {pagesQuery.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading your connected pages…</p>
-      ) : pages.length === 0 ? (
+      {pagesQuery.isPending || instagramQuery.isPending || youtubeQuery.isPending || linkedinQuery.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading your connected accounts…</p>
+      ) : !hasAnyAccount ? (
         <div className="rounded-xl border border-border bg-card p-6">
-          <h2 className="text-[15px] font-semibold">No Facebook Page connected yet</h2>
+          <h2 className="text-[15px] font-semibold">No account connected yet</h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Publishing needs a connected Facebook Page. Connect yours in Settings — it uses the same Facebook login as your automations.
+            Publishing needs a connected account. Connect a Facebook Page, an Instagram account, a YouTube channel or a LinkedIn profile in Settings — publishing uses the same logins as your automations.
           </p>
           <Link href="/settings" className={cn(primaryButtonClass, 'mt-4')}>
-            Connect a Page in Settings
+            Connect an account in Settings
           </Link>
         </div>
       ) : (
         <div className="rounded-xl border border-border bg-card p-6 space-y-5">
-          <div>
-            <label htmlFor="publish-page" className="mb-1.5 block text-[13px] font-medium">Facebook Page</label>
-            <select
-              id="publish-page"
-              value={pageId}
-              onChange={(e) => setPageId(e.target.value)}
-              className={inputClass}
-            >
-              <option value="">Choose a Page…</option>
-              {pages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}{p.is_paused ? ' (paused)' : ''}
-                </option>
-              ))}
-            </select>
-            {pausedSelectedPage && (
-              <p className="mt-1.5 text-[13px] text-amber-600">
-                This Page is paused by the safety circuit breaker. Publishing will wait until the pause lifts.
-              </p>
-            )}
-          </div>
-
           <div>
             <label htmlFor="publish-video" className="mb-1.5 block text-[13px] font-medium">Video</label>
             <input
@@ -295,50 +409,333 @@ export function PublishClient() {
               value={title}
               maxLength={MAX_FACEBOOK_TITLE_CHARS}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Video title on Facebook"
+              placeholder="Post title (shown on Facebook; used as the post name)"
               className={inputClass}
             />
             <p className="mt-1 text-[12px] text-muted-foreground">{title.length}/{MAX_FACEBOOK_TITLE_CHARS}</p>
           </div>
 
-          <div>
-            <label htmlFor="publish-description" className="mb-1.5 block text-[13px] font-medium">Description</label>
-            <textarea
-              id="publish-description"
-              value={description}
-              maxLength={MAX_FACEBOOK_DESCRIPTION_CHARS}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What is this video about?"
-              rows={4}
-              className={cn(inputClass, 'resize-y')}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="publish-hashtags" className="mb-1.5 block text-[13px] font-medium">Hashtags</label>
-            <input
-              id="publish-hashtags"
-              type="text"
-              value={hashtags}
-              onChange={(e) => setHashtags(e.target.value)}
-              placeholder="travel, food, tech (commas or spaces — the # is added for you)"
-              className={inputClass}
-            />
-            {normalizeHashtags(hashtags).length > 0 && (
-              <p className="mt-1.5 text-[13px] text-muted-foreground">
-                Will post as: {normalizeHashtags(hashtags).map((t) => `#${t}`).join(' ')}
+          {/* ── Facebook ─────────────────────────────────────────── */}
+          <div className="space-y-5 border-t border-border pt-5">
+            <h2 className="text-[14px] font-semibold">Facebook</h2>
+            {pages.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">
+                No Facebook Page connected — connect one in Settings to post to Facebook.
               </p>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="publish-page" className="mb-1.5 block text-[13px] font-medium">Facebook Page</label>
+                  <select
+                    id="publish-page"
+                    value={pageId}
+                    onChange={(e) => setPageId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Don&apos;t post to Facebook</option>
+                    {pages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{p.is_paused ? ' (paused)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {pausedSelectedPage && (
+                    <p className="mt-1.5 text-[13px] text-amber-600">
+                      This Page is paused by the safety circuit breaker. Publishing will wait until the pause lifts.
+                    </p>
+                  )}
+                </div>
+                {pageId !== '' && (
+                  <>
+                    <div>
+                      <label htmlFor="publish-description" className="mb-1.5 block text-[13px] font-medium">Description</label>
+                      <textarea
+                        id="publish-description"
+                        value={description}
+                        maxLength={MAX_FACEBOOK_DESCRIPTION_CHARS}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="What is this video about?"
+                        rows={4}
+                        className={cn(inputClass, 'resize-y')}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="publish-hashtags" className="mb-1.5 block text-[13px] font-medium">Hashtags</label>
+                      <input
+                        id="publish-hashtags"
+                        type="text"
+                        value={hashtags}
+                        onChange={(e) => setHashtags(e.target.value)}
+                        placeholder="travel, food, tech (commas or spaces — the # is added for you)"
+                        className={inputClass}
+                      />
+                      {normalizeHashtags(hashtags).length > 0 && (
+                        <p className="mt-1.5 text-[13px] text-muted-foreground">
+                          Will post as: {normalizeHashtags(hashtags).map((t) => `#${t}`).join(' ')}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
             )}
           </div>
 
-          {formError && <p className="text-[13px] text-red-600">{formError}</p>}
+          {/* ── Instagram ────────────────────────────────────────── */}
+          <div className="space-y-5 border-t border-border pt-5">
+            <h2 className="text-[14px] font-semibold">Instagram</h2>
+            <p className="text-[13px] leading-relaxed text-amber-600">{INSTAGRAM_PUBLISH_GATE_NOTE}</p>
+            {instagramAccounts.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">
+                No Instagram account connected — connect one in Settings to post Reels.
+              </p>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="publish-instagram" className="mb-1.5 block text-[13px] font-medium">Instagram account</label>
+                  <select
+                    id="publish-instagram"
+                    value={instagramAccountId}
+                    onChange={(e) => setInstagramAccountId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Don&apos;t post to Instagram</option>
+                    {instagramAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.username ? `@${a.username}` : (a.name ?? 'Instagram account')}{a.is_paused ? ' (paused)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {pausedSelectedInstagramAccount && (
+                    <p className="mt-1.5 text-[13px] text-amber-600">
+                      This account is paused by the safety circuit breaker. Publishing will wait until the pause lifts.
+                    </p>
+                  )}
+                </div>
+                {instagramAccountId !== '' && (
+                  <>
+                    <div>
+                      <label htmlFor="publish-instagram-caption" className="mb-1.5 block text-[13px] font-medium">Caption</label>
+                      <textarea
+                        id="publish-instagram-caption"
+                        value={instagramCaption}
+                        maxLength={MAX_INSTAGRAM_CAPTION_CHARS}
+                        onChange={(e) => setInstagramCaption(e.target.value)}
+                        placeholder="Caption for the Reel"
+                        rows={4}
+                        className={cn(inputClass, 'resize-y')}
+                      />
+                      <p className="mt-1 text-[12px] text-muted-foreground">
+                        {buildInstagramCaption(instagramCaption, normalizeHashtags(instagramHashtags)).length}/{MAX_INSTAGRAM_CAPTION_CHARS} with hashtags
+                      </p>
+                    </div>
+                    <div>
+                      <label htmlFor="publish-instagram-hashtags" className="mb-1.5 block text-[13px] font-medium">Hashtags</label>
+                      <input
+                        id="publish-instagram-hashtags"
+                        type="text"
+                        value={instagramHashtags}
+                        onChange={(e) => setInstagramHashtags(e.target.value)}
+                        placeholder="travel, food, tech (commas or spaces — the # is added for you)"
+                        className={inputClass}
+                      />
+                      {normalizeHashtags(instagramHashtags).length > 0 && (
+                        <p className="mt-1.5 text-[13px] text-muted-foreground">
+                          Will post as: {normalizeHashtags(instagramHashtags).map((t) => `#${t}`).join(' ')}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-muted-foreground">{INSTAGRAM_MANUAL_STEPS_NOTE}</p>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* ── YouTube ──────────────────────────────────────────── */}
+          <div className="space-y-5 border-t border-border pt-5">
+            <h2 className="text-[14px] font-semibold">YouTube</h2>
+            {youtubeAccounts.length === 0 ? (
+              <>
+                <p className="text-[13px] text-muted-foreground">
+                  No YouTube channel connected — connect one to post videos and Shorts.
+                </p>
+                <button type="button" onClick={onConnectYouTube} className={secondaryButtonClass}>
+                  Connect YouTube channel
+                </button>
+                {youtubeConnectError && <p className="text-[13px] text-red-600">{youtubeConnectError}</p>}
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="publish-youtube" className="mb-1.5 block text-[13px] font-medium\">YouTube channel</label>
+                  <select
+                    id="publish-youtube"
+                    value={youtubeAccountId}
+                    onChange={(e) => setYoutubeAccountId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Don&apos;t post to YouTube</option>
+                    {youtubeAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.display_name ?? 'YouTube channel'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {youtubeAccountId !== '' && (
+                  <>
+                    <div>
+                      <label htmlFor="publish-youtube-description" className="mb-1.5 block text-[13px] font-medium\">Description</label>
+                      <textarea
+                        id="publish-youtube-description"
+                        value={youtubeDescription}
+                        maxLength={MAX_YOUTUBE_DESCRIPTION_CHARS}
+                        onChange={(e) => setYoutubeDescription(e.target.value)}
+                        placeholder="What is this video about?"
+                        rows={4}
+                        className={cn(inputClass, 'resize-y')}
+                      />
+                      <p className="mt-1 text-[12px] text-muted-foreground">
+                        {youtubeDescription.length}/{MAX_YOUTUBE_DESCRIPTION_CHARS} — the title above is used for YouTube too (max {MAX_YOUTUBE_TITLE_CHARS} chars).
+                      </p>
+                    </div>
+                    <div>
+                      <label htmlFor="publish-youtube-tags" className="mb-1.5 block text-[13px] font-medium\">Tags</label>
+                      <input
+                        id="publish-youtube-tags"
+                        type="text"
+                        value={youtubeTags}
+                        onChange={(e) => setYoutubeTags(e.target.value)}
+                        placeholder="travel, food, tech (commas or spaces)"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="publish-youtube-category" className="mb-1.5 block text-[13px] font-medium\">Category</label>
+                        <select
+                          id="publish-youtube-category"
+                          value={youtubeCategoryId}
+                          onChange={(e) => setYoutubeCategoryId(e.target.value)}
+                          className={inputClass}
+                        >
+                          {YOUTUBE_CATEGORIES.map((c) => (
+                            <option key={c.id} value={c.id}>{c.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="publish-youtube-privacy" className="mb-1.5 block text-[13px] font-medium\">Visibility</label>
+                        <select
+                          id="publish-youtube-privacy"
+                          value={youtubePrivacy}
+                          onChange={(e) => setYoutubePrivacy(e.target.value as 'public' | 'unlisted' | 'private')}
+                          className={inputClass}
+                        >
+                          <option value="public">Public</option>
+                          <option value="unlisted">Unlisted</option>
+                          <option value="private">Private</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-muted-foreground\">
+                      Vertical videos up to 60 seconds post as Shorts (YouTube detects this from the video — #Shorts is added to the description for you). Limit: {YOUTUBE_DAILY_UPLOADS_PER_USER} YouTube uploads a day per user, because the 100/day app quota is shared.
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* ── LinkedIn ─────────────────────────────────────────── */}
+          <div className="space-y-5 border-t border-border pt-5">
+            <h2 className="text-[14px] font-semibold">LinkedIn</h2>
+            {linkedinAccounts.length === 0 ? (
+              <>
+                <p className="text-[13px] text-muted-foreground">
+                  No LinkedIn account connected — connect your personal profile to post videos there. Company Pages are not supported.
+                </p>
+                <button type="button" onClick={onConnectLinkedIn} className={secondaryButtonClass}>
+                  Connect LinkedIn profile
+                </button>
+                {linkedinConnectError && <p className="text-[13px] text-red-600">{linkedinConnectError}</p>}
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="publish-linkedin" className="mb-1.5 block text-[13px] font-medium">LinkedIn profile</label>
+                  <select
+                    id="publish-linkedin"
+                    value={linkedinAccountId}
+                    onChange={(e) => setLinkedinAccountId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Don&apos;t post to LinkedIn</option>
+                    {linkedinAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.display_name ?? 'LinkedIn profile'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {linkedinAccountId !== '' && (
+                  <>
+                    <div>
+                      <label htmlFor="publish-linkedin-commentary" className="mb-1.5 block text-[13px] font-medium">Post text</label>
+                      <textarea
+                        id="publish-linkedin-commentary"
+                        value={linkedinCommentary}
+                        maxLength={MAX_LINKEDIN_COMMENTARY_CHARS}
+                        onChange={(e) => setLinkedinCommentary(e.target.value)}
+                        placeholder="What is this video about?"
+                        rows={4}
+                        className={cn(inputClass, 'resize-y')}
+                      />
+                      <p className="mt-1 text-[12px] text-muted-foreground">
+                        {linkedinCommentary.length}/{MAX_LINKEDIN_COMMENTARY_CHARS} — the title above is used for the video too.
+                      </p>
+                    </div>
+                    <div>
+                      <label htmlFor="publish-linkedin-hashtags" className="mb-1.5 block text-[13px] font-medium">Hashtags</label>
+                      <input
+                        id="publish-linkedin-hashtags"
+                        type="text"
+                        value={linkedinHashtags}
+                        onChange={(e) => setLinkedinHashtags(e.target.value)}
+                        placeholder="travel, food, tech (commas or spaces — the # is added for you)"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="publish-linkedin-visibility" className="mb-1.5 block text-[13px] font-medium">Who can see it</label>
+                      <select
+                        id="publish-linkedin-visibility"
+                        value={linkedinVisibility}
+                        onChange={(e) => setLinkedinVisibility(e.target.value as 'PUBLIC' | 'CONNECTIONS')}
+                        className={inputClass}
+                      >
+                        <option value="PUBLIC">Anyone (public)</option>
+                        <option value="CONNECTIONS">Connections only</option>
+                      </select>
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-muted-foreground">
+                      Posts to your personal profile only. LinkedIn access lasts 60 days — when it expires, reconnect here and retry.
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          {formError && <p className="text-[13px] text-red-600\">{formError}</p>}
 
           <div className="flex items-center gap-3">
             <button type="button" onClick={onPublish} disabled={!canPublish} className={primaryButtonClass}>
-              {busy ? 'Publishing…' : 'Publish to Facebook'}
+              {busy ? 'Publishing…' : publishLabel}
             </button>
-            <p className="text-[12px] text-muted-foreground">
-              First version: Facebook only. Instagram, YouTube and LinkedIn are coming next.
+            <p className="text-[12px] text-muted-foreground\">
+              Pick at least one platform.
             </p>
           </div>
         </div>
