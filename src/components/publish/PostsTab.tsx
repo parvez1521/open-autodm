@@ -13,6 +13,7 @@ import type { CrossPostTargetRow } from '@/lib/types';
 import { platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
 import { formatBytes, inputClass, secondaryButtonClass, statusPillClass } from './publishStyles';
+import { CancelDraftButton, DraftEditor } from './DraftEditor';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
@@ -44,6 +45,7 @@ export function PostsTab() {
   const [offset, setOffset] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyDraftId, setBusyDraftId] = useState<string | null>(null);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const draftsQuery = usePublishDraftsPaged({ status: statusFilter, limit: PAGE_SIZE, offset });
   const drafts = draftsQuery.data ?? [];
 
@@ -151,7 +153,22 @@ export function PostsTab() {
                   {busyDraftId === draft.id ? 'Publishing…' : 'Publish now'}
                 </button>
               )}
+              {(draft.status === 'scheduled' || draft.status === 'draft') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setEditingDraftId(editingDraftId === draft.id ? null : draft.id)}
+                    className={secondaryButtonClass}
+                  >
+                    {editingDraftId === draft.id ? 'Close editor' : 'Edit / Reschedule'}
+                  </button>
+                  <CancelDraftButton draftId={draft.id} disabled={busyDraftId === draft.id} onCancelled={refresh} />
+                </>
+              )}
             </div>
+            {editingDraftId === draft.id && (
+              <DraftEditor draft={draft} onClose={() => setEditingDraftId(null)} onSaved={refresh} />
+            )}
             {targets.map((target) => (
               <div
                 key={target.id}

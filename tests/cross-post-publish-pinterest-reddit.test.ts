@@ -46,17 +46,33 @@ describe('publishPinterestPin', () => {
     });
   });
 
-  it('creates a video pin with video_url and omits optional fields', async () => {
+  it('creates a video pin via the /v5/media flow (no video_url source) and omits optional fields', async () => {
     const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ id: '555' }) } as never);
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          media_id: 'media-9',
+          upload_url: 'https://s3.example/upload',
+          upload_parameters: { key: 'k' },
+        }),
+      } as never)
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(8),
+        headers: new Headers({ 'content-type': 'video/mp4' }),
+      } as never)
+      .mockResolvedValueOnce({ ok: true, text: async () => '' } as never)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'succeeded' }) } as never)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: '555' }) } as never);
     await publishPinterestPin({
       ...baseParams,
       mediaKind: 'video',
       mediaUrl: 'https://example.com/clip.mp4',
     });
-    const [, init] = fetchMock.mock.calls[0]!;
-    const body = JSON.parse(String(init?.body));
-    expect(body.media_source).toEqual({ source_type: 'video_url', url: 'https://example.com/clip.mp4' });
+    const lastCall = fetchMock.mock.calls[fetchMock.mock.calls.length - 1]!;
+    const body = JSON.parse(String(lastCall[1]?.body));
+    expect(body.media_source).toEqual({ source_type: 'video_id', media_id: 'media-9' });
     expect(body.link).toBeUndefined();
     expect(body.alt_text).toBeUndefined();
   });

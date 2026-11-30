@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePublishDraftsPaged } from '@/hooks/usePublish';
 import type { PublishDraftWithTargets } from '@/app/api/publish/route';
 import { platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
 import { secondaryButtonClass, statusPillClass } from './publishStyles';
+import { CancelDraftButton, DraftEditor } from './DraftEditor';
 
 function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -19,6 +21,12 @@ function draftDayKey(draft: PublishDraftWithTargets['draft']): string {
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function CalendarTab() {
+  const queryClient = useQueryClient();
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['publish-drafts-paged'] });
+    await queryClient.invalidateQueries({ queryKey: ['publish-drafts'] });
+  }, [queryClient]);
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
@@ -153,6 +161,23 @@ export function CalendarTab() {
                   <p className="mt-1 text-[13px] text-muted-foreground">
                     {targets.map((t) => platformDef(t.platform)?.name ?? t.platform).join(', ') || 'No platforms'}
                   </p>
+                  {(draft.status === 'scheduled' || draft.status === 'draft') && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingDraftId(editingDraftId === draft.id ? null : draft.id)}
+                        className={secondaryButtonClass}
+                      >
+                        {editingDraftId === draft.id ? 'Close editor' : 'Edit / Reschedule'}
+                      </button>
+                      <CancelDraftButton draftId={draft.id} onCancelled={refresh} />
+                    </div>
+                  )}
+                  {editingDraftId === draft.id && (
+                    <div className="mt-2">
+                      <DraftEditor draft={draft} onClose={() => setEditingDraftId(null)} onSaved={refresh} />
+                    </div>
+                  )}
                 </div>
               ))
             )}
