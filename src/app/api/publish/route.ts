@@ -451,6 +451,11 @@ export async function POST(request: Request): Promise<Response> {
     durationSec,
     width,
     height,
+    // P0-2: the legacy path used to drop the schedule and publish
+    // immediately — pass it through exactly as the multi-target path does.
+    scheduledAt,
+    postKind,
+    globalCaption,
   });
 }
 
@@ -969,6 +974,9 @@ async function createLegacyFacebookPost(
     durationSec: number | null;
     width: number | null;
     height: number | null;
+    scheduledAt: Date | null;
+    postKind: 'video' | 'image' | 'text';
+    globalCaption: string;
   }
 ): Promise<Response> {
   const description = typeof input.body.description === 'string' ? input.body.description : '';
@@ -1006,7 +1014,10 @@ async function createLegacyFacebookPost(
       duration_sec: input.durationSec,
       width: input.width,
       height: input.height,
-      status: 'publishing',
+      post_kind: input.postKind,
+      global_caption: input.globalCaption || null,
+      scheduled_at: input.scheduledAt ? input.scheduledAt.toISOString() : null,
+      status: input.scheduledAt ? 'scheduled' : 'publishing',
     })
     .select('*')
     .maybeSingle<CrossPostDraftRow>();
@@ -1032,7 +1043,7 @@ async function createLegacyFacebookPost(
     return Response.json({ error: 'Failed to create post' }, { status: 500 });
   }
 
-  const jobId = await enqueueCrossPostTarget(db, target, workspaceId);
+  const jobId = await enqueueCrossPostTarget(db, target, workspaceId, input.scheduledAt);
   if (!jobId) {
     // No job, no publish — roll the draft back rather than leaving a
     // 'publishing' draft with a pending target that can never run.
