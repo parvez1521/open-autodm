@@ -23,6 +23,8 @@ import {
   processFacebookFollowUpDmJob,
   pauseFacebookPage,
 } from '@/lib/automation/processFacebookJob';
+import { CrossPostStillProcessing, processCrossPostJob } from '@/lib/publish/processCrossPostJob';
+import type { AutoDmJobPayload, CrossPostJobPayload } from '@/lib/types';
 import { AccountOnTrafficGuardPause } from '@/lib/automation/trafficGuardError';
 import { AccountPausedMetaError, NonRetryableMetaError, AmbiguousDeliveryError, MetaApiError, META_RATE_LIMIT_CODES } from '@/lib/instagram/errors';
 import type { JobQueueRow } from '@/lib/types';
@@ -96,23 +98,37 @@ async function runJob(job: JobQueueRow, result: DrainResult): Promise<void> {
   }
 
   try {
-    // Facebook Page jobs (2026-11-19) run through the parallel FB pipeline;
-    // payload.channel === 'facebook' is the only dispatch signal (the job
-    // row itself is channel-agnostic). Instagram jobs are untouched.
-    if (job.payload.channel === 'facebook') {
+    // Cross-post publish jobs (Publish section, P0 2026-11-30) run
+    // through their own processor; the payload carries no channel and
+    // no instagramAccountId, so they must branch before the
+    // channel dispatch below.
+    if (job.job_type === 'cross_post') {
+      await processCrossPostJob(job.payload as CrossPostJobPayload);
+    } else if (job.payload.channel === 'facebook') {
+      // job_type !== 'cross_post' ⇒ this row carries an
+      // AutoDmJobPayload (job_queue only has the two shapes).
+      const autoDmPayload = job.payload as AutoDmJobPayload;
       if (job.job_type === 'follow_up') {
-        await processFacebookFollowUpDmJob(job.payload);
+        await processFacebookFollowUpDmJob(autoDmPayload);
       } else {
-        await processFacebookAutoDmJob(job.payload, job.attempts + 1);
+        await processFacebookAutoDmJob(autoDmPayload, job.attempts + 1);
       }
     } else if (job.job_type === 'follow_up') {
-      await processFollowUpDmJob(job.payload);
+      await processFollowUpDmJob(job.payload as AutoDmJobPayload);
     } else {
-      await processAutoDmJob(job.payload, job.attempts + 1);
+      await processAutoDmJob(job.payload as AutoDmJobPayload, job.attempts + 1);
     }
     await markJobDone(job.id);
     result.done += 1;
   } catch (err) {
+    if (err instanceof CrossPostStillProcessing) {
+      // The video is still processing at Meta — check again in a
+      // minute. Not a failure, no attempt counted (mirrors the
+      // RateLimitDelay handling below).
+      await rescheduleJob(job, 60_000, null, false);
+      result.rescheduled += 1;
+      return;
+    }
     if (err instanceof RateLimitDelay) {
       // Hourly window full - wait it out. Not a failure, no attempt counted.
       await rescheduleJob(job, err.retryAfterMs, null, false);
@@ -140,11 +156,22 @@ async function runJob(job: JobQueueRow, result: DrainResult): Promise<void> {
       // Meta says this account is policy-blocked - open the breaker for 24h
       // and stop retrying. Protecting the creator's account beats delivering
       // one more DM. Facebook jobs pause the PAGE, not an IG account.
+      // Cross-post jobs never reach here with a live pause to open: the
+      // cross-post processor pauses its own Page and fails the target
+      // terminally before returning. Guard anyway — a cross-post payload
+      // carries no instagramAccountId, so there is nothing to pause.
+      if (job.job_type === 'cross_post') {
+        await markJobFailed(job.id, err.message);
+        result.failed += 1;
+        return;
+      }
+      // job_type !== 'cross_post' ⇒ AutoDmJobPayload (see dispatch above).
+      const autoDmPayload = job.payload as AutoDmJobPayload;
       const pauseReason = `Meta policy block (code ${err.code}${err.subcode ? `/${err.subcode}` : ''}): ${err.message}`;
-      if (job.payload.channel === 'facebook') {
-        await pauseFacebookPage(job.payload.instagramAccountId, pauseReason);
+      if (autoDmPayload.channel === 'facebook') {
+        await pauseFacebookPage(autoDmPayload.instagramAccountId, pauseReason);
       } else {
-        await pauseAccount(job.payload.instagramAccountId, pauseReason);
+        await pauseAccount(autoDmPayload.instagramAccountId, pauseReason);
       }
       await markJobFailed(job.id, err.message);
       result.failed += 1;
