@@ -151,6 +151,14 @@ export function ComposeTab() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // P1-9: draft autosave — the server-side 'draft' row this composer
+  // is editing (null until the first save), its status, and the
+  // restore guard so the mount fetch runs exactly once.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [autosaveNote, setAutosaveNote] = useState<string | null>(null);
+  const restoreTriedRef = useRef(false);
+  const lastSavedRef = useRef<{ title: string; caption: string } | null>(null);
+  const draftStoragePathRef = useRef<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -336,6 +344,119 @@ export function ComposeTab() {
     },
     [eff, effBool, globalCaption, title]
   );
+
+  /** P1-9: saves the composer as a server-side 'draft' row (POST on
+   * first save, PATCH after). Returns the draft id or null. */
+  const saveDraftNow = useCallback(async (): Promise<string | null> => {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) return null;
+    if (lastSavedRef.current?.title === trimmedTitle && lastSavedRef.current?.caption === globalCaption) {
+      return draftId;
+    }
+    setAutosaveNote('Saving draft…');
+    try {
+      if (draftId) {
+        await sendWorkspaceRequest(requestScope, `/publish/${draftId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: trimmedTitle, globalCaption }),
+        });
+      } else {
+        const res = await sendWorkspaceRequest<{ draft: { id: string } }>(requestScope, '/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            saveDraft: true,
+            title: trimmedTitle,
+            postKind,
+            globalCaption,
+            ...(libraryPick ? { storagePath: libraryPick.path, fileSizeBytes: libraryPick.sizeBytes } : {}),
+          }),
+        });
+        setDraftId(res.draft.id);
+        lastSavedRef.current = { title: trimmedTitle, caption: globalCaption };
+        setAutosaveNote(`Draft saved ${new Date().toLocaleTimeString()}`);
+        return res.draft.id;
+      }
+      lastSavedRef.current = { title: trimmedTitle, caption: globalCaption };
+      setAutosaveNote(`Draft saved ${new Date().toLocaleTimeString()}`);
+      return draftId;
+    } catch (err) {
+      setAutosaveNote(err instanceof Error ? `Draft not saved: ${err.message}` : 'Draft not saved.');
+      return null;
+    }
+  }, [title, globalCaption, postKind, libraryPick, draftId, requestScope]);
+
+  /** P1-9: discards the autosaved draft row (if any) and clears the composer. */
+  const onDiscardDraft = useCallback(async () => {
+    setFormError(null);
+    setSuccess(null);
+    if (draftId) {
+      try {
+        await sendWorkspaceRequest(requestScope, `/publish/${draftId}`, { method: 'DELETE' });
+      } catch {
+        // Discard is best-effort server-side; the composer still clears.
+      }
+    }
+    setDraftId(null);
+    lastSavedRef.current = null;
+    setAutosaveNote(null);
+    setTitle('');
+    setGlobalCaption('');
+    setFile(null);
+    setLibraryPick(null);
+    setSelected([]);
+    setAccountByPlatform({});
+    setOverrides({});
+    setScheduleValue('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }, [draftId, requestScope]);
+
+  // P1-9: restore the newest 'draft' row on mount, into a fresh composer.
+  useEffect(() => {
+    if (restoreTriedRef.current) return;
+    restoreTriedRef.current = true;
+    (async () => {
+      try {
+        const res = await sendWorkspaceRequest<{ drafts: { draft: Record<string, unknown> }[] }>(
+          requestScope,
+          '/publish?status=draft&limit=1'
+        );
+        const row = res.drafts[0]?.draft;
+        if (!row || typeof row['id'] !== 'string') return;
+        setDraftId(row['id']);
+        if (typeof row['title'] === 'string') setTitle(row['title']);
+        if (typeof row['global_caption'] === 'string') setGlobalCaption(row['global_caption']);
+        if (row['post_kind'] === 'video' || row['post_kind'] === 'image' || row['post_kind'] === 'text') {
+          setPostKind(row['post_kind']);
+        }
+        draftStoragePathRef.current = typeof row['storage_path'] === 'string' ? row['storage_path'] : null;
+        lastSavedRef.current = {
+          title: typeof row['title'] === 'string' ? row['title'] : '',
+          caption: typeof row['global_caption'] === 'string' ? row['global_caption'] : '',
+        };
+        setAutosaveNote('Restored your saved draft.');
+      } catch {
+        // No saved draft (or it could not load) — start fresh.
+      }
+    })();
+  }, [requestScope]);
+
+  // P1-9: restore the draft's media from the library once it loads.
+  useEffect(() => {
+    if (!draftId || libraryPick || file) return;
+    const match = mediaItems.find((m) => m.path === draftStoragePathRef.current);
+    if (match) setLibraryPick(match);
+  }, [draftId, libraryPick, file, mediaItems]);
+
+  // P1-9: autosave 2 s after the user stops typing (title/caption).
+  useEffect(() => {
+    if (!title.trim()) return;
+    const timer = setTimeout(() => {
+      void saveDraftNow();
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [title, globalCaption, saveDraftNow]);
 
   /** Client-side validation mirroring the API validators. Returns the
    * first error message, or null when the form is valid. */
@@ -549,6 +670,16 @@ export function ComposeTab() {
             ? `Scheduled for ${new Date(scheduledAtIso).toLocaleString()}. It will publish automatically at that time.`
             : 'Post created — publishing now. Watch its status in the Posts tab.'
         );
+        // P1-9: publishing supersedes the autosaved draft — remove it
+        // so it does not linger as a stale 'draft' row.
+        if (draftId) {
+          await sendWorkspaceRequest(requestScope, `/publish/${draftId}`, { method: 'DELETE' }).catch(
+            () => undefined
+          );
+          setDraftId(null);
+          lastSavedRef.current = null;
+          setAutosaveNote(null);
+        }
         setTitle('');
         setGlobalCaption('');
         setFile(null);
@@ -570,7 +701,7 @@ export function ComposeTab() {
         setBusy(false);
       }
     },
-    [busy, scheduleValue, validateForm, file, libraryPick, postKind, selected, accountByPlatform, buildTargetFields, title, globalCaption, requestScope, queryClient]
+    [busy, scheduleValue, validateForm, file, libraryPick, postKind, selected, accountByPlatform, buildTargetFields, title, globalCaption, requestScope, queryClient, draftId]
   );
 
   const nowLocal = useMemo(() => {
@@ -813,8 +944,15 @@ export function ComposeTab() {
           <button type="button" onClick={() => onSubmit(true)} disabled={busy} className={secondaryButtonClass}>
             {busy ? 'Working…' : 'Schedule post'}
           </button>
+          <button type="button" onClick={() => void saveDraftNow()} disabled={busy || !title.trim()} className={secondaryButtonClass}>
+            Save draft
+          </button>
+          <button type="button" onClick={() => void onDiscardDraft()} disabled={busy} className={secondaryButtonClass}>
+            Discard
+          </button>
           <p className="text-[12px] text-muted-foreground">Pick at least one platform and a connected account for each.</p>
         </div>
+        {autosaveNote && <p className="text-[12px] text-muted-foreground">{autosaveNote}</p>}
       </div>
     </div>
   );

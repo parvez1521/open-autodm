@@ -183,6 +183,10 @@ interface CreatePublishBody {
    * days). When set, the draft is 'scheduled' and jobs wait in the
    * queue until that time. */
   scheduledAt?: unknown;
+  /** Draft autosave (P1-9): when true, only a status 'draft' row is
+   * created — no targets, no jobs. The composer PATCHes it as the
+   * user types and publishes from it later. */
+  saveDraft?: unknown;
 }
 
 /** One platform entry of the multi-target body. */
@@ -377,6 +381,19 @@ export async function POST(request: Request): Promise<Response> {
     }
     scheduledAt = parsed;
   }
+  // P1-9: draft autosave — a bare 'draft' row, no targets, no jobs.
+  // Media, when given, is validated exactly like a real post (own
+  // folder, extension, server-side stat); without media the draft
+  // just holds title/caption until the file is picked.
+  if (body.saveDraft === true) {
+    return createDraftOnlyPost(db, user, request, {
+      title: title ?? '',
+      postKind,
+      globalCaption,
+      storagePath,
+    });
+  }
+
   if (postKind !== 'video' && !targetInputs) {
     return Response.json({ error: 'Image and text posts need at least one platform target.' }, { status: 400 });
   }
@@ -480,6 +497,84 @@ export async function POST(request: Request): Promise<Response> {
     postKind,
     globalCaption,
   });
+}
+
+/**
+ * Draft-only path (P1-9 autosave): one 'draft' row, no targets, no
+ * jobs. The composer PATCHes it as the user types (title/caption)
+ * and publishes from it later; publishing creates its own draft and
+ * the composer deletes this one.
+ */
+async function createDraftOnlyPost(
+  db: SupabaseClient,
+  user: { id: string },
+  request: Request,
+  input: {
+    title: string;
+    postKind: 'video' | 'image' | 'text';
+    globalCaption: string;
+    storagePath: string | null;
+  }
+): Promise<Response> {
+  if (!input.title) return Response.json({ error: 'Title is required.' }, { status: 400 });
+
+  let mediaPath: string | null = null;
+  let mediaUrl: string | null = null;
+  let mediaSizeBytes = 0;
+  if (input.storagePath) {
+    const ext = input.storagePath.split('.').pop()?.toLowerCase() ?? '';
+    const allowedExts = input.postKind === 'image' ? IMAGE_EXTENSIONS : VIDEO_EXTENSIONS;
+    if (!input.storagePath.startsWith(`${user.id}/`) || !allowedExts.includes(ext)) {
+      return Response.json({ error: 'Invalid media storage path.' }, { status: 400 });
+    }
+    const bucket = input.postKind === 'image' ? CROSS_POST_IMAGE_BUCKET : CROSS_POST_BUCKET;
+    const stat = await statCrossPostMedia(db, bucket, input.storagePath);
+    if (!stat) {
+      return Response.json(
+        { error: 'Media file not found. Upload it again before saving the draft.' },
+        { status: 400 }
+      );
+    }
+    mediaPath = input.storagePath;
+    mediaSizeBytes = stat.sizeBytes;
+    try {
+      mediaUrl = input.postKind === 'image' ? crossPostImagePublicUrl(input.storagePath) : crossPostPublicUrl(input.storagePath);
+    } catch {
+      return Response.json({ error: 'Media storage is not configured.' }, { status: 500 });
+    }
+  }
+
+  let workspaceId: string | null = null;
+  if (readWorkspaceFlags(process.env).workspaceRuntimeEnabled) {
+    const resolved = await resolveWorkspaceIdForRequest(db, user.id, request);
+    if (!resolved.ok) return resolved.response;
+    workspaceId = resolved.workspaceId;
+  }
+
+  const { data: draft, error: draftError } = await db
+    .from('cross_post_drafts')
+    .insert({
+      user_id: user.id,
+      workspace_id: workspaceId,
+      title: input.title,
+      storage_path: mediaPath,
+      video_url: mediaUrl,
+      file_size_bytes: mediaSizeBytes,
+      duration_sec: null,
+      width: null,
+      height: null,
+      post_kind: input.postKind,
+      global_caption: input.globalCaption || null,
+      scheduled_at: null,
+      status: 'draft',
+    })
+    .select('*')
+    .maybeSingle<CrossPostDraftRow>();
+  if (draftError || !draft) {
+    logger.error({ err: draftError, userId: user.id }, 'Failed to save cross-post draft');
+    return Response.json({ error: 'Failed to save draft' }, { status: 500 });
+  }
+  return Response.json({ draft }, { status: 201 });
 }
 
 /**
