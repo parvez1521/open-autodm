@@ -142,3 +142,146 @@ export function usePublishDrafts() {
     },
   });
 }
+
+// ── Cross-posting module: accounts / media / activity / paged drafts ──
+
+/** One connected social account as GET /api/publish/accounts returns
+ * it (tokens are never returned to the browser). */
+export interface PublishAccount {
+  id: string;
+  platform: string;
+  platform_user_id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_active: boolean;
+  last_error: string | null;
+  connected_at: string;
+  metadata: Record<string, unknown>;
+}
+
+/** Connected accounts for cross-posting (all social_accounts rows). */
+export function usePublishAccounts() {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-accounts', requestScope.workspaceId]
+        : ['publish-accounts'],
+    queryFn: () =>
+      sendWorkspaceRequest<{ accounts: PublishAccount[] }>(requestScope, '/publish/accounts').then(
+        (r) => r.accounts
+      ),
+    enabled: requestScope.kind !== 'unavailable',
+    staleTime: 30 * 1000,
+  });
+}
+
+/** One media library item as GET /api/publish/media returns it. */
+export interface PublishMediaItem {
+  bucket: string;
+  kind: 'video' | 'image';
+  path: string;
+  name: string;
+  sizeBytes: number | null;
+  mimeType: string | null;
+  createdAt: string | null;
+  publicUrl: string | null;
+  usedBy: { draftId: string; title: string; status: string } | null;
+}
+
+/** Media library (both buckets, newest first). */
+export function usePublishMedia() {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-media', requestScope.workspaceId]
+        : ['publish-media'],
+    queryFn: () =>
+      sendWorkspaceRequest<{ media: PublishMediaItem[] }>(requestScope, '/publish/media').then(
+        (r) => r.media
+      ),
+    enabled: requestScope.kind !== 'unavailable',
+    staleTime: 30 * 1000,
+  });
+}
+
+/** One publishing attempt as GET /api/publish/activity returns it. */
+export interface PublishActivityItem {
+  id: string;
+  target_id: string;
+  draft_id: string;
+  attempt_no: number;
+  outcome?: string;
+  status?: string;
+  http_status: number | null;
+  api_response: Record<string, unknown> | null;
+  error_message: string | null;
+  platform_post_url: string | null;
+  created_at: string;
+  platform: string | null;
+  draftId: string | null;
+  draftTitle: string | null;
+}
+
+/** Publishing activity (attempts), filterable by status/platform. */
+export function usePublishActivity(input: { status: string; platform: string; limit: number; offset: number }) {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  const params = new URLSearchParams();
+  if (input.status) params.set('status', input.status);
+  if (input.platform) params.set('platform', input.platform);
+  params.set('limit', String(input.limit));
+  params.set('offset', String(input.offset));
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-activity', requestScope.workspaceId, input.status, input.platform, input.limit, input.offset]
+        : ['publish-activity', input.status, input.platform, input.limit, input.offset],
+    queryFn: () =>
+      sendWorkspaceRequest<{ activity: PublishActivityItem[] }>(
+        requestScope,
+        `/publish/activity?${params.toString()}`
+      ).then((r) => r.activity),
+    enabled: requestScope.kind !== 'unavailable',
+    staleTime: 10 * 1000,
+  });
+}
+
+/** Paged drafts (GET /api/publish?status=&limit=&offset=) for the
+ * Posts and Calendar tabs. */
+export function usePublishDraftsPaged(input: { status: string; limit: number; offset: number }) {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  const params = new URLSearchParams();
+  if (input.status) params.set('status', input.status);
+  params.set('limit', String(input.limit));
+  params.set('offset', String(input.offset));
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-drafts-paged', requestScope.workspaceId, input.status, input.limit, input.offset]
+        : ['publish-drafts-paged', input.status, input.limit, input.offset],
+    queryFn: () =>
+      sendWorkspaceRequest<{ drafts: PublishDraftWithTargets[] }>(
+        requestScope,
+        `/publish?${params.toString()}`
+      ).then((r) => r.drafts),
+    enabled: requestScope.kind !== 'unavailable',
+    staleTime: 10 * 1000,
+  });
+}
