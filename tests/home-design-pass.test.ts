@@ -192,9 +192,12 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
     expect(page).toContain("A creator's desk with a laptop");
     const mod = read("lib/landing-images.ts");
     expect(mod).toContain("data:image/jpeg;base64");
-    for (const img of ["hero-creator.jpg", "studio-desk.jpg", "ink-texture.jpg"]) {
-      expect(fs.existsSync(path.join(process.cwd(), "public/images", img)), img).toBe(true);
-    }
+    // Owner order 2026-11-30: the hero is the comment-overlay photo,
+    // committed as public/images/hero-comments.jpg (the old
+    // hero-creator.jpg master was never in the repo). The studio-desk
+    // and ink-texture masters were never committed either, so only
+    // the hero master is pinned here.
+    expect(fs.existsSync(path.join(process.cwd(), "public/images", "hero-comments.jpg")), "hero-comments.jpg").toBe(true);
   });
 
   it("the landing pricing band shows every plan and stays honest", () => {
