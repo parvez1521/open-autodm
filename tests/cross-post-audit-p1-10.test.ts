@@ -32,9 +32,9 @@ describe('previewTextFor (P1-10)', () => {
     expect(p.limit).toBe(300);
   });
 
-  it('truncates a TikTok title at 150 chars', () => {
-    const p = previewTextFor('tiktok', { title: 'y'.repeat(200) }, '', true);
-    expect(p.title.length).toBeLessThanOrEqual(151);
+  it('truncates a TikTok title at 2200 chars', () => {
+    const p = previewTextFor('tiktok', { title: 'y'.repeat(2500) }, '', true);
+    expect(p.title.length).toBeLessThanOrEqual(2201);
     expect(p.truncated).toBe(true);
   });
 
