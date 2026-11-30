@@ -76,6 +76,24 @@ ALTER TABLE public.cross_post_drafts
 ALTER TABLE public.cross_post_drafts
   ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ;
 
+-- Text posts carry no file: storage_path becomes nullable and the
+-- file-size CHECK allows 0 (a text draft has file_size_bytes = 0).
+ALTER TABLE public.cross_post_drafts ALTER COLUMN storage_path DROP NOT NULL;
+DO $$
+DECLARE c RECORD;
+BEGIN
+  FOR c IN
+    SELECT conname FROM pg_constraint
+    WHERE conrelid = 'public.cross_post_drafts'::regclass AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%file_size_bytes%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.cross_post_drafts DROP CONSTRAINT %I', c.conname);
+  END LOOP;
+END $$;
+ALTER TABLE public.cross_post_drafts
+  ADD CONSTRAINT cross_post_drafts_file_size_bytes_check
+  CHECK (file_size_bytes >= 0 AND file_size_bytes <= 52428800);
+
 DO $$
 DECLARE c RECORD;
 BEGIN

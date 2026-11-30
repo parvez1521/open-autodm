@@ -25,7 +25,8 @@ export function crossPostDedupeKey(targetId: string, attempts: number): string {
 export async function enqueueCrossPostTarget(
   db: SupabaseClient,
   target: { id: string; draft_id: string; attempts: number },
-  workspaceId: string | null
+  workspaceId: string | null,
+  runAfter?: Date | null
 ): Promise<string | null> {
   const payload: CrossPostJobPayload = {
     kind: 'cross_post',
@@ -39,6 +40,11 @@ export async function enqueueCrossPostTarget(
     dedupe_key: crossPostDedupeKey(target.id, target.attempts),
   };
   if (workspaceId) insertData.workspace_id = workspaceId;
+  // Scheduling (cross-posting module): a job enqueued with a future
+  // run_after is only claimed by the drain once that time arrives
+  // (claim_due_jobs picks run_after <= NOW()), so a scheduled post
+  // waits in the queue instead of publishing immediately.
+  if (runAfter) insertData.run_after = runAfter.toISOString();
 
   const { data, error } = await db
     .from('job_queue')

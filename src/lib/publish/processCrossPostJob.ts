@@ -295,7 +295,7 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
 
   const fields = targetRow.fields as CrossPostFacebookFields;
   const description = buildFacebookDescription(fields.description ?? '', fields.hashtags ?? []);
-  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path);
+  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path ?? '');
 
   // Upload (skipped on retry when the first attempt already got a video id).
   let videoId = targetRow.platform_post_id;
@@ -461,7 +461,7 @@ async function processInstagramTarget(
 
   const fields = targetRow.fields as CrossPostInstagramFields;
   const caption = buildInstagramCaption(fields.caption ?? '', fields.hashtags ?? []);
-  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path);
+  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path ?? '');
 
   // (2) Container — created once, reused on retry via fields._containerId.
   let containerId = fields._containerId ?? null;
@@ -693,7 +693,7 @@ async function processYouTubeTarget(
     height: draftRow.height,
     durationSec: draftRow.duration_sec,
   });
-  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path);
+  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path ?? '');
 
   let result;
   try {
@@ -701,7 +701,7 @@ async function processYouTubeTarget(
       accessToken,
       videoUrl,
       fileSizeBytes: draftRow.file_size_bytes,
-      mimeType: mimeTypeForVideoPath(draftRow.storage_path),
+      mimeType: mimeTypeForVideoPath(draftRow.storage_path ?? ''),
       title: fields.title ?? draftRow.title,
       description: buildYouTubeDescription(fields.description ?? '', isShorts),
       tags: fields.tags ?? [],
@@ -808,7 +808,7 @@ async function processLinkedInTarget(
 
   const accessToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
   const fields = targetRow.fields as CrossPostLinkedInFields;
-  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path);
+  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path ?? '');
 
   let result;
   try {
@@ -817,7 +817,7 @@ async function processLinkedInTarget(
       personUrn: linkedinPersonUrn(accountRow.platform_user_id),
       videoUrl,
       fileSizeBytes: draftRow.file_size_bytes,
-      mimeType: mimeTypeForVideoPath(draftRow.storage_path),
+      mimeType: mimeTypeForVideoPath(draftRow.storage_path ?? ''),
       title: fields.title ?? draftRow.title,
       commentary: buildLinkedInCommentary(fields.commentary ?? '', fields.hashtags ?? []),
       visibility: fields.visibility ?? 'PUBLIC',
@@ -870,7 +870,7 @@ function draftMediaUrl(draftRow: CrossPostDraftRow): string | null {
   if (!draftRow.storage_path) return null;
   return draftRow.post_kind === 'image'
     ? crossPostImagePublicUrl(draftRow.storage_path)
-    : crossPostPublicUrl(draftRow.storage_path);
+    : crossPostPublicUrl(draftRow.storage_path ?? '');
 }
 
 /** Shared social_accounts lookup + tenant checks for the new platforms.

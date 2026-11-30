@@ -584,7 +584,8 @@ export interface CrossPostDraftRow {
   user_id: string;
   workspace_id: string | null;
   title: string;
-  storage_path: string;
+  /** Null for text posts (no file). Video/image drafts always set it. */
+  storage_path: string | null;
   video_url: string | null;
   file_size_bytes: number;
   duration_sec: number | null;

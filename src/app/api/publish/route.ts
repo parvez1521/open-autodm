@@ -23,16 +23,28 @@ import { enqueueCrossPostTarget } from '@/lib/publish/queue';
 import {
   DEFAULT_YOUTUBE_CATEGORY_ID,
   MAX_FACEBOOK_DESCRIPTION_CHARS,
+  MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
   YOUTUBE_DAILY_UPLOADS_PER_USER,
   buildFacebookDescription,
+  crossPostImagePublicUrl,
   crossPostPublicUrl,
   normalizeHashtags,
+  validateBlueskyFields,
+  validateDiscordFields,
   validateFacebookFields,
   validateInstagramFields,
   validateLinkedInFields,
+  validateMastodonFields,
+  validatePinterestFields,
+  validateRedditFields,
+  validateTelegramFields,
+  validateThreadsFields,
+  validateTikTokFields,
+  validateWordPressFields,
   validateYouTubeFields,
 } from '@/lib/publish/fields';
+import { isPublishablePlatform, platformAcceptsMedia, platformDef } from '@/lib/publish/platforms';
 import { countYouTubeUploadsToday } from '@/lib/youtube/publish';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CrossPostDraftRow, CrossPostPlatform, CrossPostTargetRow, InstagramAccountRow, SocialAccountRow } from '@/lib/types';
@@ -43,6 +55,9 @@ export const dynamic = 'force-dynamic';
 const logger = createLogger('api:publish');
 
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'avi'];
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+/** Scheduled posts may be at most 30 days ahead. */
+const MAX_SCHEDULE_AHEAD_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Resolves the workspace to scope by (workspace mode only). Legacy
  * mode scopes by user_id and never calls this. Mirrors the selector
@@ -80,11 +95,25 @@ export async function GET(request: Request): Promise<Response> {
   if (!user) return unauthorized();
   const db = createServiceClient();
 
+  // Cross-posting module: ?status= filters by draft status, ?limit= /
+  // ?offset= paginate (default 20, max 100). The Activity and Posts
+  // tabs page through history this way.
+  const url = new URL(request.url);
+  const statusFilter = url.searchParams.get('status');
+  const limitRaw = Number(url.searchParams.get('limit') ?? '20');
+  const offsetRaw = Number(url.searchParams.get('offset') ?? '0');
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.floor(limitRaw), 1), 100) : 20;
+  const offset = Number.isFinite(offsetRaw) ? Math.max(Math.floor(offsetRaw), 0) : 0;
+
   let query = db
     .from('cross_post_drafts')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(20);
+    .range(offset, offset + limit - 1);
+
+  if (statusFilter) {
+    query = query.eq('status', statusFilter);
+  }
 
   if (readWorkspaceFlags(process.env).workspaceRuntimeEnabled) {
     const resolved = await resolveWorkspaceIdForRequest(db, user.id, request);
@@ -142,6 +171,15 @@ interface CreatePublishBody {
   /** Multi-target shape (P1+): one entry per selected platform. When
    * present and non-empty, the legacy facebookPageId path is skipped. */
   targets?: unknown;
+  /** Cross-posting module: 'video' | 'image' | 'text' (default 'video'). */
+  postKind?: unknown;
+  /** Cross-posting module: shared caption for the composer. Per-platform
+   * fields override it. */
+  globalCaption?: unknown;
+  /** Cross-posting module: ISO timestamp to publish at (future, ≤ 30
+   * days). When set, the draft is 'scheduled' and jobs wait in the
+   * queue until that time. */
+  scheduledAt?: unknown;
 }
 
 /** One platform entry of the multi-target body. */
@@ -233,23 +271,23 @@ type SocialAccountLookup =
   | { ok: false; response: Response };
 
 /**
- * Loads one YouTube / LinkedIn account (social_accounts, P2/P3) for
- * the caller — same scoping as the Instagram helper (legacy
- * user_id, or the resolved workspace in workspace mode). A caller
- * supplied id is never trusted on its own. social_accounts rows
- * created by the OAuth callbacks carry workspace_id NULL (user
- * scoped); they match only in legacy mode, or when the resolved
- * workspace is the caller's default one — the processor still
- * enforces user ownership before any upload.
+ * Loads one social_accounts row (YouTube / LinkedIn in P2/P3, the new
+ * platforms in the cross-posting module) for the caller — same scoping
+ * as the Instagram helper (legacy user_id, or the resolved workspace
+ * in workspace mode). A caller supplied id is never trusted on its
+ * own. social_accounts rows created by the OAuth callbacks carry
+ * workspace_id NULL (user scoped); they match only in legacy mode,
+ * or when the resolved workspace is the caller's default one — the
+ * processor still enforces user ownership before any upload.
  */
 async function getSocialAccountForRequest(
   db: SupabaseClient,
   user: { id: string },
   request: Request,
   accountId: string,
-  platform: 'youtube' | 'linkedin'
+  platform: CrossPostPlatform
 ): Promise<SocialAccountLookup> {
-  const label = platform === 'youtube' ? 'YouTube channel' : 'LinkedIn account';
+  const label = platformDef(platform)?.name ?? platform;
   const notFound = () => Response.json({ error: `${label} not found` }, { status: 404 });
   if (!readWorkspaceFlags(process.env).workspaceRuntimeEnabled) {
     const { data: account, error } = await db
@@ -317,51 +355,99 @@ export async function POST(request: Request): Promise<Response> {
   const width = asNumber(body.width);
   const height = asNumber(body.height);
   const targetInputs = parseTargetInputs(body.targets);
+  // Cross-posting module: post kind + shared caption + scheduling.
+  const postKind = body.postKind === 'image' ? 'image' : body.postKind === 'text' ? 'text' : 'video';
+  const globalCaption = typeof body.globalCaption === 'string' ? body.globalCaption : '';
+  let scheduledAt: Date | null = null;
+  if (typeof body.scheduledAt === 'string' && body.scheduledAt.trim() !== '') {
+    const parsed = new Date(body.scheduledAt.trim());
+    if (Number.isNaN(parsed.getTime())) {
+      return Response.json({ error: 'Scheduled time is not a valid date.' }, { status: 400 });
+    }
+    if (parsed.getTime() <= Date.now()) {
+      return Response.json({ error: 'Scheduled time must be in the future.' }, { status: 400 });
+    }
+    if (parsed.getTime() - Date.now() > MAX_SCHEDULE_AHEAD_MS) {
+      return Response.json({ error: 'Scheduled time must be within 30 days.' }, { status: 400 });
+    }
+    scheduledAt = parsed;
+  }
+  if (postKind !== 'video' && !targetInputs) {
+    return Response.json({ error: 'Image and text posts need at least one platform target.' }, { status: 400 });
+  }
 
   // ── Shared validation (both paths) ──────────────────────────────────
   if (!title) return Response.json({ error: 'Title is required.' }, { status: 400 });
-  if (!storagePath) return Response.json({ error: 'Video storage path is required.' }, { status: 400 });
 
-  // The storage path must live in the caller's own folder and point at
-  // a video file — a caller must not be able to publish another user's
-  // upload, or a non-video object, by naming its path.
-  const ext = storagePath.split('.').pop()?.toLowerCase() ?? '';
-  if (!storagePath.startsWith(`${user.id}/`) || !VIDEO_EXTENSIONS.includes(ext)) {
-    return Response.json({ error: 'Invalid video storage path.' }, { status: 400 });
-  }
-  if (fileSizeBytes === null || fileSizeBytes <= 0 || fileSizeBytes > MAX_VIDEO_BYTES) {
-    return Response.json({ error: 'Video must be between 1 byte and 50 MB.' }, { status: 400 });
-  }
-
-  // The video must still exist: the 7-day cleanup deletes it once the
-  // draft is terminal, so a draft is never reused — every publish
-  // creates a fresh draft from a fresh upload.
-  let videoUrl: string;
-  try {
-    videoUrl = crossPostPublicUrl(storagePath);
-  } catch {
-    return Response.json({ error: 'Video storage is not configured.' }, { status: 500 });
+  // Media validation depends on the post kind (cross-posting module).
+  // Video: the P0 rules (own folder, video extension, 1 byte–50 MB).
+  // Image: same, but the cross-post-images bucket and image extensions.
+  // Text: no file at all — storage_path is NULL and file_size_bytes 0.
+  let mediaPath: string | null = null;
+  let mediaUrl: string | null = null;
+  let mediaSizeBytes = 0;
+  if (postKind === 'text') {
+    mediaPath = null;
+    mediaUrl = null;
+    mediaSizeBytes = 0;
+  } else {
+    if (!storagePath) {
+      return Response.json(
+        { error: postKind === 'image' ? 'Image storage path is required.' : 'Video storage path is required.' },
+        { status: 400 }
+      );
+    }
+    // The storage path must live in the caller's own folder and point
+    // at a media file — a caller must not be able to publish another
+    // user's upload, or a non-media object, by naming its path.
+    const ext = storagePath.split('.').pop()?.toLowerCase() ?? '';
+    const allowedExts = postKind === 'image' ? IMAGE_EXTENSIONS : VIDEO_EXTENSIONS;
+    if (!storagePath.startsWith(`${user.id}/`) || !allowedExts.includes(ext)) {
+      return Response.json(
+        { error: postKind === 'image' ? 'Invalid image storage path.' : 'Invalid video storage path.' },
+        { status: 400 }
+      );
+    }
+    const cap = postKind === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+    if (fileSizeBytes === null || fileSizeBytes <= 0 || fileSizeBytes > cap) {
+      return Response.json(
+        { error: postKind === 'image' ? 'Image must be between 1 byte and 50 MB.' : 'Video must be between 1 byte and 50 MB.' },
+        { status: 400 }
+      );
+    }
+    mediaPath = storagePath;
+    mediaSizeBytes = fileSizeBytes;
+    try {
+      // video_url holds the draft's public media URL (video or image —
+      // the column name is historical). The processor reads it first.
+      mediaUrl = postKind === 'image' ? crossPostImagePublicUrl(storagePath) : crossPostPublicUrl(storagePath);
+    } catch {
+      return Response.json({ error: 'Media storage is not configured.' }, { status: 500 });
+    }
   }
 
   if (targetInputs) {
     return createMultiTargetPost(db, user, request, {
       title,
-      storagePath,
-      videoUrl,
-      fileSizeBytes,
+      storagePath: mediaPath,
+      videoUrl: mediaUrl,
+      fileSizeBytes: mediaSizeBytes,
       durationSec,
       width,
       height,
       targetInputs,
+      postKind,
+      globalCaption,
+      scheduledAt,
     });
   }
 
   return createLegacyFacebookPost(db, user, request, {
     title,
     body,
-    storagePath,
-    videoUrl,
-    fileSizeBytes,
+    storagePath: mediaPath ?? '',
+    videoUrl: mediaUrl ?? '',
+    fileSizeBytes: mediaSizeBytes,
     durationSec,
     width,
     height,
@@ -380,13 +466,16 @@ async function createMultiTargetPost(
   request: Request,
   input: {
     title: string;
-    storagePath: string;
-    videoUrl: string;
+    storagePath: string | null;
+    videoUrl: string | null;
     fileSizeBytes: number;
     durationSec: number | null;
     width: number | null;
     height: number | null;
     targetInputs: PublishTargetInput[];
+    postKind: 'video' | 'image' | 'text';
+    globalCaption: string;
+    scheduledAt: Date | null;
   }
 ): Promise<Response> {
   // Resolve + validate every target before writing anything.
@@ -403,6 +492,25 @@ async function createMultiTargetPost(
       return Response.json({ error: `Duplicate platform: ${entry.platform}.` }, { status: 400 });
     }
     seenPlatforms.add(entry.platform);
+
+    // Cross-posting module: unavailable platforms fail with the
+    // registry's honest reason (X is paid-only, Google Business
+    // Profile has no publisher yet), and a platform that cannot take
+    // this post kind fails plainly (e.g. Bluesky video, Pinterest text).
+    if (!isPublishablePlatform(entry.platform)) {
+      const def = platformDef(entry.platform);
+      return Response.json(
+        { error: def?.reason ?? `Platform '${entry.platform}' is not available yet.` },
+        { status: 400 }
+      );
+    }
+    if (!platformAcceptsMedia(entry.platform, input.postKind)) {
+      const def = platformDef(entry.platform);
+      return Response.json(
+        { error: `${def?.name ?? entry.platform} does not support ${input.postKind} posts.` },
+        { status: 400 }
+      );
+    }
 
     if (entry.platform === 'facebook') {
       const fbTitle = asNonEmptyString(entry.fields['title']);
@@ -547,6 +655,229 @@ async function createMultiTargetPost(
       continue;
     }
 
+    // ── Cross-posting module: new platforms ──────────────────────────
+    if (entry.platform === 'telegram') {
+      const tgText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
+      const tgErrors = validateTelegramFields({ text: tgText, hasMedia: input.postKind !== 'text' });
+      if (tgErrors.text) return Response.json({ error: tgErrors.text }, { status: 400 });
+      const tgLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'telegram');
+      if (!tgLookup.ok) return tgLookup.response;
+      resolved.push({
+        platform: 'telegram',
+        socialAccountId: tgLookup.account.id,
+        fields: { text: tgText },
+        workspaceId: tgLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'bluesky') {
+      const bsText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
+      const bsErrors = validateBlueskyFields({ text: bsText });
+      if (bsErrors.text) return Response.json({ error: bsErrors.text }, { status: 400 });
+      const bsLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'bluesky');
+      if (!bsLookup.ok) return bsLookup.response;
+      resolved.push({
+        platform: 'bluesky',
+        socialAccountId: bsLookup.account.id,
+        fields: { text: bsText },
+        workspaceId: bsLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'mastodon') {
+      const mdText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
+      const mdVisibility = typeof entry.fields['visibility'] === 'string' ? entry.fields['visibility'] : 'public';
+      const mdSpoiler = typeof entry.fields['spoilerText'] === 'string' ? entry.fields['spoilerText'] : '';
+      const mdErrors = validateMastodonFields({ text: mdText, visibility: mdVisibility, spoilerText: mdSpoiler });
+      if (mdErrors.text) return Response.json({ error: mdErrors.text }, { status: 400 });
+      if (mdErrors.visibility) return Response.json({ error: mdErrors.visibility }, { status: 400 });
+      if (mdErrors.spoilerText) return Response.json({ error: mdErrors.spoilerText }, { status: 400 });
+      const mdLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'mastodon');
+      if (!mdLookup.ok) return mdLookup.response;
+      resolved.push({
+        platform: 'mastodon',
+        socialAccountId: mdLookup.account.id,
+        fields: {
+          text: mdText,
+          visibility: mdVisibility as 'public' | 'unlisted' | 'private' | 'direct',
+          spoilerText: mdSpoiler,
+        },
+        workspaceId: mdLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'discord') {
+      const dcText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
+      const dcErrors = validateDiscordFields({ text: dcText });
+      if (dcErrors.text) return Response.json({ error: dcErrors.text }, { status: 400 });
+      const dcLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'discord');
+      if (!dcLookup.ok) return dcLookup.response;
+      resolved.push({
+        platform: 'discord',
+        socialAccountId: dcLookup.account.id,
+        fields: { text: dcText },
+        workspaceId: dcLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'wordpress') {
+      const wpTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
+      const wpContent = typeof entry.fields['content'] === 'string' ? entry.fields['content'] : input.globalCaption;
+      const wpStatus = typeof entry.fields['status'] === 'string' ? entry.fields['status'] : 'publish';
+      const wpCategories = Array.isArray(entry.fields['categories'])
+        ? (entry.fields['categories'] as unknown[]).filter((c): c is number => typeof c === 'number')
+        : [];
+      const wpTags = normalizeHashtags(
+        Array.isArray(entry.fields['tags'])
+          ? (entry.fields['tags'] as unknown[]).join(' ')
+          : typeof entry.fields['tags'] === 'string'
+            ? entry.fields['tags']
+            : ''
+      );
+      const wpErrors = validateWordPressFields({ title: wpTitle, content: wpContent, status: wpStatus });
+      if (wpErrors.title) return Response.json({ error: wpErrors.title }, { status: 400 });
+      if (wpErrors.content) return Response.json({ error: wpErrors.content }, { status: 400 });
+      if (wpErrors.status) return Response.json({ error: wpErrors.status }, { status: 400 });
+      const wpLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'wordpress');
+      if (!wpLookup.ok) return wpLookup.response;
+      resolved.push({
+        platform: 'wordpress',
+        socialAccountId: wpLookup.account.id,
+        fields: {
+          title: wpTitle,
+          content: wpContent,
+          status: wpStatus as 'publish' | 'draft',
+          categories: wpCategories,
+          tags: wpTags,
+        },
+        workspaceId: wpLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'tiktok') {
+      const ttTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
+      const ttPrivacy = typeof entry.fields['privacyLevel'] === 'string' ? entry.fields['privacyLevel'] : 'PUBLIC_TO_EVERYONE';
+      const ttErrors = validateTikTokFields({ title: ttTitle, privacyLevel: ttPrivacy });
+      if (ttErrors.title) return Response.json({ error: ttErrors.title }, { status: 400 });
+      if (ttErrors.privacyLevel) return Response.json({ error: ttErrors.privacyLevel }, { status: 400 });
+      const ttLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'tiktok');
+      if (!ttLookup.ok) return ttLookup.response;
+      resolved.push({
+        platform: 'tiktok',
+        socialAccountId: ttLookup.account.id,
+        fields: {
+          title: ttTitle,
+          privacyLevel: ttPrivacy as 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY',
+          disableDuet: entry.fields['disableDuet'] === true,
+          disableStitch: entry.fields['disableStitch'] === true,
+          disableComment: entry.fields['disableComment'] === true,
+        },
+        workspaceId: ttLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'threads') {
+      const thText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
+      const thErrors = validateThreadsFields({ text: thText });
+      if (thErrors.text) return Response.json({ error: thErrors.text }, { status: 400 });
+      const thLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'threads');
+      if (!thLookup.ok) return thLookup.response;
+      resolved.push({
+        platform: 'threads',
+        socialAccountId: thLookup.account.id,
+        fields: { text: thText },
+        workspaceId: thLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'pinterest') {
+      const pinTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
+      const pinDescription = typeof entry.fields['description'] === 'string' ? entry.fields['description'] : input.globalCaption;
+      const pinBoardId = typeof entry.fields['boardId'] === 'string' ? entry.fields['boardId'] : '';
+      const pinLink = typeof entry.fields['link'] === 'string' ? entry.fields['link'] : '';
+      const pinAltText = typeof entry.fields['altText'] === 'string' ? entry.fields['altText'] : '';
+      const pinErrors = validatePinterestFields({
+        title: pinTitle,
+        description: pinDescription,
+        boardId: pinBoardId,
+        link: pinLink,
+      });
+      if (pinErrors.title) return Response.json({ error: pinErrors.title }, { status: 400 });
+      if (pinErrors.description) return Response.json({ error: pinErrors.description }, { status: 400 });
+      if (pinErrors.boardId) return Response.json({ error: pinErrors.boardId }, { status: 400 });
+      if (pinErrors.link) return Response.json({ error: pinErrors.link }, { status: 400 });
+      const pinLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'pinterest');
+      if (!pinLookup.ok) return pinLookup.response;
+      resolved.push({
+        platform: 'pinterest',
+        socialAccountId: pinLookup.account.id,
+        fields: {
+          title: pinTitle,
+          description: pinDescription,
+          boardId: pinBoardId,
+          link: pinLink,
+          altText: pinAltText,
+        },
+        workspaceId: pinLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'reddit') {
+      const rdTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
+      const rdSubreddit = typeof entry.fields['subreddit'] === 'string' ? entry.fields['subreddit'].replace(/^r\//i, '') : '';
+      const rdKind =
+        typeof entry.fields['kind'] === 'string'
+          ? entry.fields['kind']
+          : input.postKind === 'text'
+            ? 'self'
+            : input.postKind === 'image'
+              ? 'image'
+              : 'video';
+      const rdText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
+      const rdUrl = typeof entry.fields['url'] === 'string' ? entry.fields['url'] : '';
+      const rdFlairId = typeof entry.fields['flairId'] === 'string' ? entry.fields['flairId'] : '';
+      const rdFlairText = typeof entry.fields['flairText'] === 'string' ? entry.fields['flairText'] : '';
+      const rdErrors = validateRedditFields({
+        title: rdTitle,
+        subreddit: rdSubreddit,
+        kind: rdKind,
+        text: rdText,
+        url: rdUrl,
+      });
+      if (rdErrors.title) return Response.json({ error: rdErrors.title }, { status: 400 });
+      if (rdErrors.subreddit) return Response.json({ error: rdErrors.subreddit }, { status: 400 });
+      if (rdErrors.kind) return Response.json({ error: rdErrors.kind }, { status: 400 });
+      if (rdErrors.text) return Response.json({ error: rdErrors.text }, { status: 400 });
+      if (rdErrors.url) return Response.json({ error: rdErrors.url }, { status: 400 });
+      const rdLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'reddit');
+      if (!rdLookup.ok) return rdLookup.response;
+      resolved.push({
+        platform: 'reddit',
+        socialAccountId: rdLookup.account.id,
+        fields: {
+          title: rdTitle,
+          subreddit: rdSubreddit,
+          kind: rdKind as 'self' | 'link' | 'image' | 'video',
+          text: rdText,
+          url: rdUrl,
+          flairId: rdFlairId,
+          flairText: rdFlairText,
+          nsfw: entry.fields['nsfw'] === true,
+          spoiler: entry.fields['spoiler'] === true,
+        },
+        workspaceId: rdLookup.workspaceId,
+      });
+      continue;
+    }
+
     return Response.json({ error: `Platform '${entry.platform}' is not available yet.` }, { status: 400 });
   }
 
@@ -567,7 +898,10 @@ async function createMultiTargetPost(
       duration_sec: input.durationSec,
       width: input.width,
       height: input.height,
-      status: 'publishing',
+      post_kind: input.postKind,
+      global_caption: input.globalCaption || null,
+      scheduled_at: input.scheduledAt ? input.scheduledAt.toISOString() : null,
+      status: input.scheduledAt ? 'scheduled' : 'publishing',
     })
     .select('*')
     .maybeSingle<CrossPostDraftRow>();
@@ -600,9 +934,11 @@ async function createMultiTargetPost(
   // Enqueue every target. If one fails to queue, the draft is rolled
   // back; any job already enqueued fails closed ("target not found")
   // because its row is gone — it can never publish anything.
+  // Scheduled drafts wait in the queue: run_after = scheduledAt, so the
+  // drain only claims them once their time arrives.
   const jobIds: (string | null)[] = [];
   for (const targetRow of createdTargets) {
-    jobIds.push(await enqueueCrossPostTarget(db, targetRow, workspaceId));
+    jobIds.push(await enqueueCrossPostTarget(db, targetRow, workspaceId, input.scheduledAt));
   }
   if (jobIds.some((id) => id === null)) {
     logger.error({ userId: user.id, draftId: draft.id }, 'Failed to enqueue a cross-post job - rolling back draft');

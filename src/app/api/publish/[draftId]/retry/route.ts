@@ -52,8 +52,9 @@ export async function POST(
 
   // The video may have been cleaned up (7-day auto-delete) — a retry
   // without the file can never succeed, so refuse it plainly instead
-  // of queueing a job that fails on the missing file.
-  if (new Date(draft.delete_after).getTime() <= Date.now()) {
+  // of queueing a job that fails on the missing file. Text posts carry
+  // no file, so the check does not apply to them.
+  if (draft.post_kind !== 'text' && new Date(draft.delete_after).getTime() <= Date.now()) {
     return Response.json(
       { error: 'This video was deleted after 7 days. Upload it again to publish.' },
       { status: 410 }
