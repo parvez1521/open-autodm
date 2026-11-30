@@ -13,6 +13,7 @@
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { createLogger } from '@/lib/logger';
 import { createServiceClient } from '@/lib/supabase/service';
+import { requirePublishAccountRole } from '@/lib/publish/workspaceRoleGate';
 import type { SocialAccountRow } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -26,6 +27,9 @@ export async function DELETE(
 ): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
+  // P1-6: disconnecting an account needs owner/admin in workspace mode.
+  const gate = await requirePublishAccountRole(request, user.id);
+  if (gate) return gate;
   const { id } = await params;
   const db = createServiceClient();
 

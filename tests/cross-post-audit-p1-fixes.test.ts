@@ -2,7 +2,7 @@
  * Audit-fix tests (2026-12-01), P1 batch.
  * No network, no real Supabase.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockSendWorkspaceRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/tenancy/clientRequest', () => ({
@@ -142,5 +142,82 @@ describe('P1-5 PKCE (S256)', () => {
     } as never);
     await exchangeTikTokCodeForTokens('code', 'key', 'secret', 'https://app/cb');
     expect(new URLSearchParams(String(fetchMock.mock.calls[1]![1]?.body)).get('code_verifier')).toBeNull();
+  });
+});
+
+vi.mock('@/lib/supabase/service', () => ({ createServiceClient: vi.fn() }));
+
+import { FakeSupabase } from './helpers/fakeSupabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { requirePublishAccountRole } from '../src/lib/publish/workspaceRoleGate';
+import { createServiceClient } from '@/lib/supabase/service';
+
+describe('P1-6 workspace role gate on account connect/disconnect', () => {
+  const fake = new FakeSupabase();
+  const prevFlag = process.env['WORKSPACE_RUNTIME_ENABLED'];
+
+  beforeEach(() => {
+    fake.calls.length = 0;
+    fake.replaceRows('workspace_memberships', []);
+    vi.mocked(createServiceClient).mockImplementation(() => fake as unknown as SupabaseClient);
+  });
+
+  afterEach(() => {
+    if (prevFlag === undefined) delete process.env['WORKSPACE_RUNTIME_ENABLED'];
+    else process.env['WORKSPACE_RUNTIME_ENABLED'] = prevFlag;
+  });
+
+  it('legacy mode passes through without any workspace check', async () => {
+    delete process.env['WORKSPACE_RUNTIME_ENABLED'];
+    await expect(
+      requirePublishAccountRole(new Request('https://app.opendm.in/api/tiktok/connect'), 'user-1')
+    ).resolves.toBeNull();
+    expect(fake.callsFor('workspace_memberships')).toHaveLength(0);
+  });
+
+  it('workspace mode: a member (not owner/admin) is forbidden on an explicit workspace', async () => {
+    process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
+    fake.seed('workspace_memberships', [{ workspace_id: 'ws-1', user_id: 'user-1', role: 'member' }]);
+    const res = await requirePublishAccountRole(
+      new Request('https://app.opendm.in/api/tiktok/connect?workspace=ws-1'),
+      'user-1'
+    );
+    expect(res?.status).toBe(403);
+    expect((await res!.json()) as { error: string }).toMatchObject({ error: 'workspace_not_authorized' });
+  });
+
+  it('workspace mode: an admin passes on an explicit workspace', async () => {
+    process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
+    fake.seed('workspace_memberships', [{ workspace_id: 'ws-1', user_id: 'user-1', role: 'admin' }]);
+    await expect(
+      requirePublishAccountRole(new Request('https://app.opendm.in/api/tiktok/connect?workspace=ws-1'), 'user-1')
+    ).resolves.toBeNull();
+  });
+
+  it('workspace mode: a non-member is forbidden', async () => {
+    process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
+    const res = await requirePublishAccountRole(
+      new Request('https://app.opendm.in/api/tiktok/connect?workspace=ws-1'),
+      'user-1'
+    );
+    expect(res?.status).toBe(403);
+  });
+
+  it('workspace mode without a selector: exactly one admin membership passes, two memberships fail closed', async () => {
+    process.env['WORKSPACE_RUNTIME_ENABLED'] = 'true';
+    fake.seed('workspace_memberships', [{ workspace_id: 'ws-1', user_id: 'user-1', role: 'admin' }]);
+    await expect(
+      requirePublishAccountRole(new Request('https://app.opendm.in/api/tiktok/connect'), 'user-1')
+    ).resolves.toBeNull();
+    fake.replaceRows('workspace_memberships', []);
+    fake.seed('workspace_memberships', [
+      { workspace_id: 'ws-1', user_id: 'user-1', role: 'admin' },
+      { workspace_id: 'ws-2', user_id: 'user-1', role: 'admin' },
+    ]);
+    const res = await requirePublishAccountRole(
+      new Request('https://app.opendm.in/api/tiktok/connect'),
+      'user-1'
+    );
+    expect(res?.status).toBe(403);
   });
 });

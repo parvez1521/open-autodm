@@ -16,6 +16,7 @@ import { getAppUrl, getEnv } from '@/lib/env';
 import { buildPinterestOAuthUrl } from '@/lib/pinterest/oauth';
 import { signOAuthState } from '@/lib/instagram/oauth';
 import { signOAuthStateWithPkce } from '@/lib/publish/pkce';
+import { requirePublishAccountRole } from '@/lib/publish/workspaceRoleGate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,10 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
+
+  // P1-6: starting an OAuth connect needs owner/admin in workspace mode.
+  const gate = await requirePublishAccountRole(request, user.id);
+  if (gate) return gate;
 
   const env = getEnv();
   const clientId = env.PINTEREST_CLIENT_ID;

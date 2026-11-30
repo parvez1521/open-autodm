@@ -26,6 +26,7 @@ import { encrypt } from '@/lib/crypto';
 import { listMembershipsForUser } from '@/lib/tenancy/context';
 import { resolveRouteWorkspaceContext } from '@/lib/tenancy/routeContext';
 import { platformDef } from '@/lib/publish/platforms';
+import { requirePublishAccountRole } from '@/lib/publish/workspaceRoleGate';
 import { verifyTelegramBot } from '@/lib/telegram/publish';
 import { verifyBlueskyCredentials } from '@/lib/bluesky/publish';
 import { normalizeMastodonInstance, verifyMastodonCredentials } from '@/lib/mastodon/publish';
@@ -110,6 +111,10 @@ export async function POST(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
   const db = createServiceClient();
+
+  // P1-6: connecting an account needs owner/admin in workspace mode.
+  const gate = await requirePublishAccountRole(request, user.id);
+  if (gate) return gate;
 
   let body: Record<string, unknown>;
   try {
