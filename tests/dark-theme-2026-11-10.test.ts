@@ -109,14 +109,15 @@ describe("dark theme — pinning and surfaces (2026-11-10)", () => {
     expect(page).toContain('const gridStroke = "#2E2E2A";');
   });
 
-  it("the logo mark is the original solid orange (owner: pehle waala logo)", () => {
-    // 2026-11-12 UI fix port: the 2026-11-09 orange->emerald gradient
-    // is gone; the mark is the original solid brand orange #F97316
-    // with a white bolt, and the wordmark accents autoDM in orange.
+  it("the logo mark is the orange-to-pink gradient (owner order 2026-11-30)", () => {
+    // Owner order 2026-11-30 supersedes the 2026-11-12 solid-orange
+    // pin: the mark is now an orange (#F97316) to pink (#EC4899)
+    // gradient bubble with a white bolt, and the wordmark still
+    // accents autoDM in orange.
     const logo = read("components/ui/Logo.tsx");
-    expect(logo).toContain('fill="#F97316"');
-    expect(logo).not.toContain("oadm-grad");
-    expect(logo).not.toContain("linearGradient");
+    expect(logo).toContain("linearGradient");
+    expect(logo).toContain('stopColor="#F97316"');
+    expect(logo).toContain('stopColor="#EC4899"');
     expect(logo).toContain('text-[#F97316]');
   });
 });
