@@ -10,8 +10,23 @@
 
 export const CROSS_POST_BUCKET = 'cross-post-videos';
 
+/** Supabase bucket for cross-post images (cross-posting module). */
+export const CROSS_POST_IMAGE_BUCKET = 'cross-post-images';
+
 /** Supabase free-plan per-file cap: 50 MB exactly. */
 export const MAX_VIDEO_BYTES = 52_428_800;
+
+/** Image cap for the media library / image posts (same 50 MB bucket cap). */
+export const MAX_IMAGE_BYTES = 52_428_800;
+
+export const ALLOWED_IMAGE_TYPES: readonly string[] = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+];
+
+export const ALLOWED_IMAGE_EXTENSIONS: readonly string[] = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 
 export const ALLOWED_VIDEO_TYPES: readonly string[] = [
   'video/mp4',
@@ -567,10 +582,30 @@ export function crossPostStoragePath(userId: string, draftId: string, filename: 
 }
 
 /** Public URL of a stored video (Meta fetches it from here). */
-export function crossPostPublicUrl(storagePath: string): string {
+export function crossPostPublicUrl(storagePath: string, bucket: string = CROSS_POST_BUCKET): string {
   const base = (process.env['NEXT_PUBLIC_SUPABASE_URL'] ?? '').replace(/\/$/, '');
   if (!base) throw new Error('NEXT_PUBLIC_SUPABASE_URL is not configured');
-  return `${base}/storage/v1/object/public/${CROSS_POST_BUCKET}/${storagePath}`;
+  return `${base}/storage/v1/object/public/${bucket}/${storagePath}`;
+}
+
+/** Public URL of a stored image (cross-posting module). */
+export function crossPostImagePublicUrl(storagePath: string): string {
+  return crossPostPublicUrl(storagePath, CROSS_POST_IMAGE_BUCKET);
+}
+
+/** Human-readable file-size error for an image (or null when fine). */
+export function validateImageFile(file: { size: number; type: string; name: string }): string | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  const typeOk = ALLOWED_IMAGE_TYPES.includes(file.type);
+  const extOk = ALLOWED_IMAGE_EXTENSIONS.includes(ext);
+  if (!typeOk && !extOk) {
+    return 'Image must be JPG, PNG, WebP or GIF.';
+  }
+  if (file.size <= 0) return 'Image file is empty.';
+  if (file.size > MAX_IMAGE_BYTES) {
+    return `Image is ${(file.size / 1_048_576).toFixed(1)} MB — the free plan allows up to 50 MB per file.`;
+  }
+  return null;
 }
 
 /** The video URL is only usable while the file still exists (the

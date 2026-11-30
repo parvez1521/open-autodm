@@ -84,6 +84,43 @@ export async function exchangeRedditCodeForTokens(
   return json;
 }
 
+/**
+ * Refreshes a Reddit access token (1 h lifetime). Reddit refresh tokens
+ * do not expire unless revoked, so this is the normal path at publish
+ * time. Added by the cross-posting module coordinator (the gated
+ * subagent shipped exchange only).
+ */
+export async function refreshRedditAccessToken(
+  refreshToken: string,
+  clientId: string,
+  clientSecret: string
+): Promise<RedditTokenResponse> {
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+  });
+  const res = await fetchWithTimeout(
+    REDDIT_TOKEN_URL,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': REDDIT_USER_AGENT,
+      },
+      body,
+    },
+    TOKEN_TIMEOUT_MS
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Reddit token refresh failed: ${res.status} ${text}`);
+  }
+  const json = (await res.json()) as RedditTokenResponse;
+  if (!json.access_token) throw new Error('Reddit token refresh returned no access_token');
+  return json;
+}
+
 export interface RedditUser {
   username: string;
 }

@@ -75,6 +75,24 @@ export async function exchangeThreadsCodeForTokens(
   return json;
 }
 
+/**
+ * Refreshes a Threads long-lived token (60 days). Threads refresh is a
+ * GET — no client secret needed, the current token is the credential.
+ * Added by the cross-posting module coordinator (the gated subagent
+ * shipped exchange only).
+ */
+export async function refreshThreadsAccessToken(accessToken: string): Promise<ThreadsTokenResponse> {
+  const url = `https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=${encodeURIComponent(accessToken)}`;
+  const res = await fetchWithTimeout(url, {}, TOKEN_TIMEOUT_MS);
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Threads token refresh failed: ${res.status} ${text}`);
+  }
+  const json = (await res.json()) as ThreadsTokenResponse;
+  if (!json.access_token) throw new Error('Threads token refresh returned no access_token');
+  return json;
+}
+
 export interface ThreadsUser {
   id: string;
   username: string;

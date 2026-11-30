@@ -82,6 +82,42 @@ export async function exchangeTikTokCodeForTokens(
   return json;
 }
 
+/**
+ * Refreshes a TikTok access token (24 h lifetime). TikTok rotates the
+ * refresh token on use — the caller must store the new one.
+ * Added by the cross-posting module coordinator (the gated subagent
+ * shipped exchange only).
+ */
+export async function refreshTikTokAccessToken(
+  refreshToken: string,
+  clientKey: string,
+  clientSecret: string
+): Promise<TikTokTokenResponse> {
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    client_key: clientKey,
+    client_secret: clientSecret,
+    refresh_token: refreshToken,
+  });
+  const res = await fetchWithTimeout(
+    TIKTOK_TOKEN_URL,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    },
+    TOKEN_TIMEOUT_MS
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`TikTok token refresh failed: ${res.status} ${text}`);
+  }
+  const json = (await res.json()) as TikTokTokenResponse;
+  if (!json.access_token) throw new Error('TikTok token refresh returned no access_token');
+  if (!json.open_id) throw new Error('TikTok token refresh returned no open_id');
+  return json;
+}
+
 export interface TikTokUserInfo {
   openId: string;
   displayName: string;
