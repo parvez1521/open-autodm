@@ -248,6 +248,55 @@ export function validateYouTubeFields(input: {
   return errors;
 }
 
+// ── LinkedIn (P3) ───────────────────────────────────────────────────────────
+
+export const MAX_LINKEDIN_COMMENTARY_CHARS = 3000;
+export const MAX_LINKEDIN_TITLE_CHARS = 100;
+export const MAX_LINKEDIN_HASHTAGS = 30;
+
+export const LINKEDIN_VISIBILITY_VALUES = ['PUBLIC', 'CONNECTIONS'] as const;
+export type LinkedInVisibility = (typeof LINKEDIN_VISIBILITY_VALUES)[number];
+
+/** Commentary with hashtags appended (blank line between, like Instagram). */
+export function buildLinkedInCommentary(commentary: string, hashtags: string[]): string {
+  const base = commentary.trim();
+  const tags = hashtags.map((t) => `#${t.replace(/^#/, '')}`).join(' ');
+  if (!tags) return base;
+  return base ? `${base}\n\n${tags}` : tags;
+}
+
+export interface LinkedInFieldErrors {
+  title?: string;
+  commentary?: string;
+  hashtags?: string;
+  visibility?: string;
+}
+
+/** Returns field errors (empty object = valid). */
+export function validateLinkedInFields(input: {
+  title: string;
+  commentary: string;
+  hashtags: string[];
+  visibility: string;
+}): LinkedInFieldErrors {
+  const errors: LinkedInFieldErrors = {};
+  if (!input.title.trim()) errors.title = 'Title is required.';
+  else if (input.title.trim().length > MAX_LINKEDIN_TITLE_CHARS) {
+    errors.title = `Title must be ${MAX_LINKEDIN_TITLE_CHARS} characters or fewer.`;
+  }
+  const combined = buildLinkedInCommentary(input.commentary, input.hashtags);
+  if (combined.length > MAX_LINKEDIN_COMMENTARY_CHARS) {
+    errors.commentary = `Post text with hashtags must be ${MAX_LINKEDIN_COMMENTARY_CHARS} characters or fewer.`;
+  }
+  if (input.hashtags.length > MAX_LINKEDIN_HASHTAGS) {
+    errors.hashtags = `At most ${MAX_LINKEDIN_HASHTAGS} hashtags.`;
+  }
+  if (!(LINKEDIN_VISIBILITY_VALUES as readonly string[]).includes(input.visibility)) {
+    errors.visibility = 'Choose Public or Connections.';
+  }
+  return errors;
+}
+
 /** Storage path for a draft's video: {userId}/{draftId}/{safe-name}.
  * The first segment is the owner's id — the bucket's RLS policy only
  * lets an authenticated user write inside their own folder, and the

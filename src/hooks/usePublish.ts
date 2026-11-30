@@ -109,6 +109,10 @@ export function useYouTubeAccountOptions() {
   return useSocialAccountOptions('youtube');
 }
 
+export function useLinkedInAccountOptions() {
+  return useSocialAccountOptions('linkedin');
+}
+
 /** The caller's cross-post drafts with per-platform targets. Polls
  * every 10s while any target is still queued/publishing, so the
  * status flips to Published without a manual refresh; idle otherwise. */

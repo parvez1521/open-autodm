@@ -30,6 +30,7 @@ import {
   normalizeHashtags,
   validateFacebookFields,
   validateInstagramFields,
+  validateLinkedInFields,
   validateYouTubeFields,
 } from '@/lib/publish/fields';
 import { countYouTubeUploadsToday } from '@/lib/youtube/publish';
@@ -504,6 +505,44 @@ async function createMultiTargetPost(
           privacy: ytPrivacy as 'public' | 'unlisted' | 'private',
         },
         workspaceId: ytLookup.workspaceId,
+      });
+      continue;
+    }
+
+    if (entry.platform === 'linkedin') {
+      const liTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
+      const liCommentary = typeof entry.fields['commentary'] === 'string' ? entry.fields['commentary'] : '';
+      const liHashtags = normalizeHashtags(
+        Array.isArray(entry.fields['hashtags'])
+          ? (entry.fields['hashtags'] as unknown[]).join(' ')
+          : typeof entry.fields['hashtags'] === 'string'
+            ? entry.fields['hashtags']
+            : ''
+      );
+      const liVisibility =
+        typeof entry.fields['visibility'] === 'string' ? entry.fields['visibility'] : 'PUBLIC';
+      const liFieldErrors = validateLinkedInFields({
+        title: liTitle,
+        commentary: liCommentary,
+        hashtags: liHashtags,
+        visibility: liVisibility,
+      });
+      if (liFieldErrors.title) return Response.json({ error: liFieldErrors.title }, { status: 400 });
+      if (liFieldErrors.commentary) return Response.json({ error: liFieldErrors.commentary }, { status: 400 });
+      if (liFieldErrors.hashtags) return Response.json({ error: liFieldErrors.hashtags }, { status: 400 });
+      if (liFieldErrors.visibility) return Response.json({ error: liFieldErrors.visibility }, { status: 400 });
+      const liLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'linkedin');
+      if (!liLookup.ok) return liLookup.response;
+      resolved.push({
+        platform: 'linkedin',
+        socialAccountId: liLookup.account.id,
+        fields: {
+          title: liTitle,
+          commentary: liCommentary,
+          hashtags: liHashtags,
+          visibility: liVisibility as 'PUBLIC' | 'CONNECTIONS',
+        },
+        workspaceId: liLookup.workspaceId,
       });
       continue;
     }

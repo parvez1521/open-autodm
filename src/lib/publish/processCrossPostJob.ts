@@ -38,9 +38,12 @@ import {
 } from '@/lib/instagram/publish';
 import { refreshYouTubeAccessToken } from '@/lib/youtube/oauth';
 import { uploadYouTubeVideo, assertYouTubeDailyCap } from '@/lib/youtube/publish';
+import { publishLinkedInVideo } from '@/lib/linkedin/publish';
+import { linkedinPersonUrn } from '@/lib/linkedin/oauth';
 import {
   buildFacebookDescription,
   buildInstagramCaption,
+  buildLinkedInCommentary,
   buildYouTubeDescription,
   crossPostPublicUrl,
   isShortsVideo,
@@ -51,6 +54,7 @@ import type {
   CrossPostFacebookFields,
   CrossPostInstagramFields,
   CrossPostJobPayload,
+  CrossPostLinkedInFields,
   CrossPostTargetRow,
   CrossPostYouTubeFields,
   FacebookPageRow,
@@ -129,6 +133,10 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
   }
   if (targetRow.platform === 'youtube') {
     await processYouTubeTarget(db, targetRow, draftRow, payload);
+    return;
+  }
+  if (targetRow.platform === 'linkedin') {
+    await processLinkedInTarget(db, targetRow, draftRow, payload);
     return;
   }
   if (targetRow.platform !== 'facebook') {
@@ -625,6 +633,124 @@ async function processYouTubeTarget(
     .eq('id', targetRow.id);
   debugLog('worker', 'info', 'cross_post_published', 'ok',
     `Cross-post published to YouTube - videoId=${result.videoId}${isShorts ? ' (Short)' : ''}`,
+    { targetId: targetRow.id, draftId: draftRow.id });
+  await rollupDraftStatus(db, draftRow.id);
+}
+
+/**
+ * LinkedIn target (P3, 2026-11-30): register upload → stream bytes →
+ * create the post on the member's personal profile (/rest/posts).
+ *
+ * Idempotency: a platform_post_id already stored means the post was
+ * created in an earlier attempt, so it is marked published without
+ * re-posting. Member tokens last 60 days and LinkedIn issues NO
+ * refresh token for them — an expired token fails terminally with a
+ * reconnect prompt (no refresh attempt, no retry loop). A 401 from
+ * the API means the token was revoked: same terminal outcome.
+ */
+async function processLinkedInTarget(
+  db: SupabaseClient,
+  targetRow: CrossPostTargetRow,
+  draftRow: CrossPostDraftRow,
+  _payload: CrossPostJobPayload
+): Promise<void> {
+  const env = getEnv();
+
+  if (targetRow.status === 'pending') {
+    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
+  }
+
+  // Idempotency level 1: an earlier attempt already posted it.
+  if (targetRow.platform_post_id) {
+    await db
+      .from('cross_post_targets')
+      .update({
+        status: 'published',
+        platform_post_url: `https://www.linkedin.com/feed/update/${targetRow.platform_post_id}`,
+        published_at: new Date().toISOString(),
+        error_message: null,
+      })
+      .eq('id', targetRow.id);
+    debugLog('worker', 'info', 'cross_post_published', 'ok',
+      `Cross-post already published to LinkedIn - shareUrn=${targetRow.platform_post_id}`,
+      { targetId: targetRow.id, draftId: draftRow.id });
+    await rollupDraftStatus(db, draftRow.id);
+    return;
+  }
+
+  const { data: accountRow, error: accountError } = await db
+    .from('social_accounts')
+    .select('*')
+    .eq('id', targetRow.social_account_id)
+    .maybeSingle<SocialAccountRow>();
+  if (accountError || !accountRow || !accountRow.is_active || accountRow.platform !== 'linkedin') {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'LinkedIn account is no longer connected. Reconnect it on the Publish page and try again.');
+    return;
+  }
+  if (accountRow.user_id !== draftRow.user_id) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'LinkedIn account does not belong to this post.');
+    return;
+  }
+  const accountWorkspaceId = (accountRow as SocialAccountRow & { workspace_id?: string | null }).workspace_id ?? null;
+  if (draftRow.workspace_id && accountWorkspaceId && draftRow.workspace_id !== accountWorkspaceId) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'LinkedIn account belongs to a different workspace.');
+    return;
+  }
+
+  // No refresh token exists for LinkedIn member tokens — expiry is
+  // terminal, with a reconnect prompt.
+  const tokenExpired = accountRow.token_expires_at
+    ? new Date(accountRow.token_expires_at).getTime() <= Date.now()
+    : true;
+  if (tokenExpired) {
+    await markTargetFailed(db, targetRow.id, draftRow.id, 'LinkedIn access expired (member tokens last 60 days). Reconnect the account on the Publish page and try again.');
+    return;
+  }
+
+  const accessToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
+  const fields = targetRow.fields as CrossPostLinkedInFields;
+  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path);
+
+  let result;
+  try {
+    result = await publishLinkedInVideo({
+      accessToken,
+      personUrn: linkedinPersonUrn(accountRow.platform_user_id),
+      videoUrl,
+      fileSizeBytes: draftRow.file_size_bytes,
+      mimeType: mimeTypeForVideoPath(draftRow.storage_path),
+      title: fields.title ?? draftRow.title,
+      commentary: buildLinkedInCommentary(fields.commentary ?? '', fields.hashtags ?? []),
+      visibility: fields.visibility ?? 'PUBLIC',
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'LinkedIn post failed';
+    // 401 = revoked token (reconnect prompt); 400/403 = bad metadata
+    // or missing scope — both non-retryable. A 5xx or network error
+    // is transient and the engine retries it.
+    if (/LinkedIn (video upload|post creation|upload registration) failed: 401/.test(message)) {
+      await markTargetFailed(db, targetRow.id, draftRow.id, 'LinkedIn access was revoked or expired. Reconnect the account on the Publish page and try again.');
+      return;
+    }
+    if (/LinkedIn (video upload|post creation|upload registration) failed: (400|403)/.test(message)) {
+      await markTargetFailed(db, targetRow.id, draftRow.id, message);
+      return;
+    }
+    throw err;
+  }
+
+  await db
+    .from('cross_post_targets')
+    .update({
+      status: 'published',
+      platform_post_id: result.shareUrn,
+      platform_post_url: result.postUrl,
+      published_at: new Date().toISOString(),
+      error_message: null,
+    })
+    .eq('id', targetRow.id);
+  debugLog('worker', 'info', 'cross_post_published', 'ok',
+    `Cross-post published to LinkedIn - shareUrn=${result.shareUrn}`,
     { targetId: targetRow.id, draftId: draftRow.id });
   await rollupDraftStatus(db, draftRow.id);
 }

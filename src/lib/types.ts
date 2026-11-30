@@ -399,6 +399,18 @@ export interface CrossPostYouTubeFields {
   privacy: 'public' | 'unlisted' | 'private';
 }
 
+/** LinkedIn target fields (P3). Personal profile only. */
+export interface CrossPostLinkedInFields {
+  /** Video title (shown with the media, max 100 chars). */
+  title: string;
+  /** Post text, without hashtags. */
+  commentary: string;
+  /** Hashtags without the '#' (appended to the commentary at publish). */
+  hashtags: string[];
+  /** PUBLIC | CONNECTIONS. */
+  visibility: 'PUBLIC' | 'CONNECTIONS';
+}
+
 /** A connected YouTube / LinkedIn account (social_accounts table,
  * migration 20261130000002). Tokens are AES-256-GCM encrypted and
  * never logged. YouTube refresh tokens do not expire unless revoked;
@@ -464,7 +476,7 @@ export interface CrossPostTargetRow {
    * social_accounts row id for later platforms. No FK by design. */
   social_account_id: string;
   status: CrossPostTargetStatus;
-  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | Record<string, unknown>;
+  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | CrossPostLinkedInFields | Record<string, unknown>;
   platform_post_id: string | null;
   platform_post_url: string | null;
   error_message: string | null;
