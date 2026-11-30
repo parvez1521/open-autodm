@@ -145,6 +145,42 @@ async function markTargetFailed(
   await rollupDraftStatus(db, draftRow.id);
 }
 
+/**
+ * Exhaustion recovery (P0-3 fix 2026-12-01): when the job engine
+ * exhausts max_attempts, the job row is marked failed but nothing
+ * used to touch the target — it stayed 'processing' forever, no
+ * error, no attempt logged, Retry never appeared. The engine calls
+ * this (cross-post jobs only) before the job is marked failed: the
+ * target becomes 'failed' with the job's last error, the attempt is
+ * logged, and the draft status rolls up. Already-terminal targets
+ * are left alone (the processor usually failed them itself).
+ */
+export async function failCrossPostTargetOnExhaustion(
+  db: SupabaseClient,
+  payload: CrossPostJobPayload,
+  errorMessage: string
+): Promise<void> {
+  const { data: targetRow, error: targetError } = await db
+    .from('cross_post_targets')
+    .select('*')
+    .eq('id', payload.targetId)
+    .maybeSingle<CrossPostTargetRow>();
+  if (targetError || !targetRow) return;
+  if (targetRow.status === 'published' || targetRow.status === 'failed') return;
+  const { data: draftRow, error: draftError } = await db
+    .from('cross_post_drafts')
+    .select('*')
+    .eq('id', payload.draftId)
+    .maybeSingle<CrossPostDraftRow>();
+  if (draftError || !draftRow) return;
+  await markTargetFailed(
+    db,
+    targetRow,
+    draftRow,
+    `Publish failed after all retries: ${errorMessage}`
+  );
+}
+
 /** Recomputes a draft's status from its targets' terminal states. */
 export async function rollupDraftStatus(db: SupabaseClient, draftId: string): Promise<void> {
   const { data: targets, error } = await db
@@ -1337,7 +1373,7 @@ async function processTikTokTarget(
         accessToken,
         videoUrl,
         title: fields.title ?? draftRow.title,
-        privacyLevel: fields.privacyLevel ?? 'PUBLIC_TO_EVERYONE',
+        privacyLevel: fields.privacyLevel,
         disableDuet: fields.disableDuet ?? false,
         disableStitch: fields.disableStitch ?? false,
         disableComment: fields.disableComment ?? false,

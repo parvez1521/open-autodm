@@ -23,7 +23,8 @@ import {
   processFacebookFollowUpDmJob,
   pauseFacebookPage,
 } from '@/lib/automation/processFacebookJob';
-import { CrossPostStillProcessing, processCrossPostJob } from '@/lib/publish/processCrossPostJob';
+import { CrossPostStillProcessing, failCrossPostTargetOnExhaustion, processCrossPostJob } from '@/lib/publish/processCrossPostJob';
+import { createServiceClient } from '@/lib/supabase/service';
 import type { AutoDmJobPayload, CrossPostJobPayload } from '@/lib/types';
 import { AccountOnTrafficGuardPause } from '@/lib/automation/trafficGuardError';
 import { AccountPausedMetaError, NonRetryableMetaError, AmbiguousDeliveryError, MetaApiError, META_RATE_LIMIT_CODES } from '@/lib/instagram/errors';
@@ -68,6 +69,23 @@ export async function processDueJobs(limit: number, budgetMs = DEFAULT_DRAIN_BUD
     logger.info({ ...result }, 'Queue drain finished');
   }
   return result;
+}
+
+/**
+ * Cross-post-scoped terminal cleanup (P0-3): when a cross-post job
+ * dies terminally (exhausted retries, policy block, non-retryable or
+ * ambiguous error), fail its target with the job's last error so it
+ * does not strand in 'processing'. Best-effort — a cleanup failure
+ * must never mask the job outcome.
+ */
+async function failCrossPostTargetIfNeeded(job: JobQueueRow, message: string): Promise<void> {
+  if (job.job_type !== 'cross_post') return;
+  try {
+    const db = createServiceClient();
+    await failCrossPostTargetOnExhaustion(db, job.payload as CrossPostJobPayload, message);
+  } catch {
+    // Best-effort only; the job outcome stands.
+  }
 }
 
 async function runJob(job: JobQueueRow, result: DrainResult): Promise<void> {
@@ -161,6 +179,7 @@ async function runJob(job: JobQueueRow, result: DrainResult): Promise<void> {
       // terminally before returning. Guard anyway — a cross-post payload
       // carries no instagramAccountId, so there is nothing to pause.
       if (job.job_type === 'cross_post') {
+        await failCrossPostTargetIfNeeded(job, err.message);
         await markJobFailed(job.id, err.message);
         result.failed += 1;
         return;
@@ -182,6 +201,7 @@ async function runJob(job: JobQueueRow, result: DrainResult): Promise<void> {
       debugLog('worker', 'error', 'job_failed', 'error',
         `Non-retryable Meta error - code ${err.code}: ${err.message}`,
         { jobId: job.id, metaCode: err.code, hint: 'Code 190 = expired token, 10 = permission denied, 100 = invalid param' });
+      await failCrossPostTargetIfNeeded(job, err.message);
       await markJobFailed(job.id, err.message);
       result.failed += 1;
       return;
@@ -194,6 +214,7 @@ async function runJob(job: JobQueueRow, result: DrainResult): Promise<void> {
       debugLog('worker', 'error', 'job_failed', 'error',
         `Ambiguous delivery error - failing closed to prevent duplicate private reply: ${err.message}`,
         { jobId: job.id });
+      await failCrossPostTargetIfNeeded(job, err.message);
       await markJobFailed(job.id, err.message);
       result.failed += 1;
       return;
@@ -211,7 +232,12 @@ async function runJob(job: JobQueueRow, result: DrainResult): Promise<void> {
     debugLog('worker', 'error', 'job_retry', 'error', `Job errored (attempt ${job.attempts + 1}/${job.max_attempts}) - ${message}`, {
       jobId: job.id,
     });
+    // P0-3: this is the last attempt — rescheduleJob will mark the job
+    // failed, so fail the cross-post target first (cross-post only).
+    const willExhaust = job.attempts + 1 >= job.max_attempts;
+    if (willExhaust) await failCrossPostTargetIfNeeded(job, message);
     await rescheduleJob(job, retryBackoffMs(job.attempts + 1), message, true);
-    result.rescheduled += 1;
+    result.failed += willExhaust ? 1 : 0;
+    result.rescheduled += willExhaust ? 0 : 1;
   }
 }
