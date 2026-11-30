@@ -12,6 +12,10 @@ vi.mock('@/lib/tenancy/clientRequest', () => ({
 vi.mock('@/components/workspace/WorkspaceProvider', () => ({
   useWorkspace: () => ({ workspaceRuntimeEnabled: false, selectedWorkspaceId: null }),
 }));
+vi.mock('@/lib/env', () => ({
+  getAppUrl: () => 'https://app.opendm.in',
+  getEnv: () => ({ TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32) }),
+}));
 
 import { REDDIT_USER_AGENT } from '../src/lib/reddit/oauth';
 
@@ -66,5 +70,77 @@ describe('P1-4 video 7-day retention warning', () => {
     expect(isScheduleBeyondMediaRetention(new Date('2026-12-09T00:00:00.000Z'), now)).toBe(true);
     expect(isScheduleBeyondMediaRetention(new Date('2026-12-07T00:00:00.000Z'), now)).toBe(false);
     expect(isScheduleBeyondMediaRetention(new Date('2026-12-08T00:00:00.000Z'), now)).toBe(false);
+  });
+});
+
+import { buildTikTokOAuthUrl, exchangeTikTokCodeForTokens } from '../src/lib/tiktok/oauth';
+import { buildThreadsOAuthUrl } from '../src/lib/threads/oauth';
+import { buildPinterestOAuthUrl } from '../src/lib/pinterest/oauth';
+import { buildRedditOAuthUrl } from '../src/lib/reddit/oauth';
+import {
+  codeChallengeS256,
+  codeVerifierFromState,
+  generateCodeVerifier,
+  signOAuthStateWithPkce,
+} from '../src/lib/publish/pkce';
+import { verifyOAuthState } from '../src/lib/instagram/oauth';
+
+describe('P1-5 PKCE (S256)', () => {
+  it('verifier is 64 unreserved characters', () => {
+    const verifier = generateCodeVerifier();
+    expect(verifier).toMatch(/^[A-Za-z0-9\-_]{43,128}$/);
+    expect(verifier).toHaveLength(64);
+  });
+
+  it('challenge matches the RFC 7636 test vector', () => {
+    expect(codeChallengeS256('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe(
+      'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+    );
+  });
+
+  it('state round-trips the encrypted verifier, and the challenge matches it', async () => {
+    const { state, codeChallenge } = await signOAuthStateWithPkce('user-1');
+    const verified = await verifyOAuthState(state);
+    expect(verified.userId).toBe('user-1');
+    expect(verified.pkce).toBeTruthy();
+    const verifier = codeVerifierFromState(verified);
+    expect(verifier).toMatch(/^[A-Za-z0-9\-_]{64}$/);
+    expect(codeChallengeS256(verifier!)).toBe(codeChallenge);
+  });
+
+  it('legacy states without a pkce claim yield no verifier', () => {
+    expect(codeVerifierFromState({})).toBeNull();
+  });
+
+  it('all four authorize URLs carry code_challenge + S256 when given one', () => {
+    const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+    for (const url of [
+      buildTikTokOAuthUrl('key', 'https://app/cb', 'state', challenge),
+      buildThreadsOAuthUrl('id', 'https://app/cb', 'state', challenge),
+      buildPinterestOAuthUrl('id', 'https://app/cb', 'state', challenge),
+      buildRedditOAuthUrl('id', 'https://app/cb', 'state', challenge),
+    ]) {
+      const parsed = new URL(url);
+      expect(parsed.searchParams.get('code_challenge')).toBe(challenge);
+      expect(parsed.searchParams.get('code_challenge_method')).toBe('S256');
+    }
+    expect(new URL(buildTikTokOAuthUrl('key', 'https://app/cb', 'state')).searchParams.get('code_challenge')).toBeNull();
+  });
+
+  it('token exchange sends code_verifier when given, omits it otherwise', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ access_token: 'at', refresh_token: 'rt', expires_in: 3600, open_id: 'o1' }),
+    } as never);
+    await exchangeTikTokCodeForTokens('code', 'key', 'secret', 'https://app/cb', 'verifier-abc');
+    expect(new URLSearchParams(String(fetchMock.mock.calls[0]![1]?.body)).get('code_verifier')).toBe('verifier-abc');
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ access_token: 'at', refresh_token: 'rt', expires_in: 3600, open_id: 'o1' }),
+    } as never);
+    await exchangeTikTokCodeForTokens('code', 'key', 'secret', 'https://app/cb');
+    expect(new URLSearchParams(String(fetchMock.mock.calls[1]![1]?.body)).get('code_verifier')).toBeNull();
   });
 });

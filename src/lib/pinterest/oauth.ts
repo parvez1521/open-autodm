@@ -29,13 +29,14 @@ function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Pr
 }
 
 /** Builds the Pinterest consent URL. */
-export function buildPinterestOAuthUrl(clientId: string, redirectUri: string, state: string): string {
+export function buildPinterestOAuthUrl(clientId: string, redirectUri: string, state: string, codeChallenge?: string): string {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
     scope: PINTEREST_SCOPES,
     redirect_uri: redirectUri,
     state,
+    ...(codeChallenge ? { code_challenge: codeChallenge, code_challenge_method: 'S256' } : {}),
   });
   return `${PINTEREST_AUTH_URL}?${params.toString()}`;
 }
@@ -84,14 +85,13 @@ export async function exchangePinterestCodeForTokens(
   code: string,
   clientId: string,
   clientSecret: string,
-  redirectUri: string
+  redirectUri: string,
+  codeVerifier?: string | null
 ): Promise<PinterestTokenResponse> {
-  return exchangePinterestTokens(
-    new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri }),
-    clientId,
-    clientSecret,
-    'token exchange'
-  );
+  const body = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri });
+  // PKCE (P1-5): present the verifier captured at connect time.
+  if (codeVerifier) body.set('code_verifier', codeVerifier);
+  return exchangePinterestTokens(body, clientId, clientSecret, 'token exchange');
 }
 
 /**

@@ -26,13 +26,14 @@ function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Pr
 }
 
 /** Builds the Threads consent URL. */
-export function buildThreadsOAuthUrl(clientId: string, redirectUri: string, state: string): string {
+export function buildThreadsOAuthUrl(clientId: string, redirectUri: string, state: string, codeChallenge?: string): string {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
     scope: THREADS_SCOPES,
     redirect_uri: redirectUri,
     state,
+    ...(codeChallenge ? { code_challenge: codeChallenge, code_challenge_method: 'S256' } : {}),
   });
   return `${THREADS_AUTH_URL}?${params.toString()}`;
 }
@@ -48,7 +49,8 @@ export async function exchangeThreadsCodeForTokens(
   code: string,
   clientId: string,
   clientSecret: string,
-  redirectUri: string
+  redirectUri: string,
+  codeVerifier?: string | null
 ): Promise<ThreadsTokenResponse> {
   const body = new URLSearchParams({
     client_id: clientId,
@@ -57,6 +59,8 @@ export async function exchangeThreadsCodeForTokens(
     redirect_uri: redirectUri,
     code,
   });
+  // PKCE (P1-5): present the verifier captured at connect time.
+  if (codeVerifier) body.set('code_verifier', codeVerifier);
   const res = await fetchWithTimeout(
     THREADS_TOKEN_URL,
     {

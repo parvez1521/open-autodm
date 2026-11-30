@@ -39,13 +39,17 @@ function stateSecret(): Uint8Array {
   return new TextEncoder().encode(`state:${getEnv().TOKEN_ENCRYPTION_KEY}`);
 }
 
-export async function signOAuthState(userId: string, workspaceId?: string): Promise<string> {
+export async function signOAuthState(
+  userId: string,
+  workspaceId?: string,
+  extraClaims: Record<string, unknown> = {}
+): Promise<string> {
   // Phase D1: when the connect flow was started for a workspace, the
   // workspace id rides inside the signed state so the callback can bind
   // the account to it. The claim is only ever an assertion — the
   // callback re-verifies membership server-side before honouring it.
   // Legacy callers omit it and the token is exactly as before.
-  const claims: Record<string, unknown> = { userId, nonce: randomToken(8) };
+  const claims: Record<string, unknown> = { userId, nonce: randomToken(8), ...extraClaims };
   if (workspaceId) claims['workspaceId'] = workspaceId;
   return new SignJWT(claims)
     .setProtectedHeader({ alg: 'HS256' })
@@ -56,7 +60,7 @@ export async function signOAuthState(userId: string, workspaceId?: string): Prom
 
 export async function verifyOAuthState(
   token: string
-): Promise<{ userId: string; workspaceId?: string }> {
+): Promise<{ userId: string; workspaceId?: string; pkce?: string }> {
   const { payload } = await jwtVerify(token, stateSecret());
   if (typeof payload['userId'] !== 'string') throw new Error('Invalid state payload');
   // Legacy tokens (no workspaceId claim) verify exactly as before.
@@ -64,9 +68,11 @@ export async function verifyOAuthState(
     typeof payload['workspaceId'] === 'string' && payload['workspaceId'].length > 0
       ? payload['workspaceId']
       : undefined;
-  return workspaceId
-    ? { userId: payload['userId'], workspaceId }
-    : { userId: payload['userId'] };
+  // P1-5: PKCE verifier travels as an AES-encrypted 'pkce' claim (see
+  // lib/publish/pkce.ts) — opaque to anyone reading the redirect URL.
+  const pkce =
+    typeof payload['pkce'] === 'string' && payload['pkce'].length > 0 ? payload['pkce'] : undefined;
+  return { userId: payload['userId'], ...(workspaceId ? { workspaceId } : {}), ...(pkce ? { pkce } : {}) };
 }
 
 // ── OAuth URL + token exchange ──────────────────────────────────────────────

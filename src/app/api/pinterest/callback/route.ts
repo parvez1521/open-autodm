@@ -16,6 +16,7 @@ import { isSocialAccountOwnedByAnotherUser } from '@/lib/publish/socialAccountOw
 import { encrypt } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { verifyOAuthState } from '@/lib/instagram/oauth';
+import { codeVerifierFromState } from '@/lib/publish/pkce';
 import { PINTEREST_SCOPES, exchangePinterestCodeForTokens, getPinterestUser } from '@/lib/pinterest/oauth';
 
 export const runtime = 'nodejs';
@@ -45,7 +46,8 @@ export async function GET(request: Request): Promise<Response> {
 
   const redirectUri = `${appUrl}/api/pinterest/callback`;
   try {
-    const tokens = await exchangePinterestCodeForTokens(code, clientId, clientSecret, redirectUri);
+    // P1-5: PKCE — present the verifier captured at connect time.
+    const tokens = await exchangePinterestCodeForTokens(code, clientId, clientSecret, redirectUri, codeVerifierFromState(stateResult));
     const profile = await getPinterestUser(tokens.access_token);
 
     const db = createServiceClient();

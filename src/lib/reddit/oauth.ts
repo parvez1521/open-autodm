@@ -41,13 +41,14 @@ function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Pr
 }
 
 /** Builds the Reddit consent URL (permanent duration → refresh token). */
-export function buildRedditOAuthUrl(clientId: string, redirectUri: string, state: string): string {
+export function buildRedditOAuthUrl(clientId: string, redirectUri: string, state: string, codeChallenge?: string): string {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
     scope: REDDIT_SCOPES,
     redirect_uri: redirectUri,
     state,
+    ...(codeChallenge ? { code_challenge: codeChallenge, code_challenge_method: 'S256' } : {}),
     duration: 'permanent',
   });
   return `${REDDIT_AUTH_URL}?${params.toString()}`;
@@ -66,13 +67,16 @@ export async function exchangeRedditCodeForTokens(
   code: string,
   clientId: string,
   clientSecret: string,
-  redirectUri: string
+  redirectUri: string,
+  codeVerifier?: string | null
 ): Promise<RedditTokenResponse> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
     redirect_uri: redirectUri,
   });
+  // PKCE (P1-5): present the verifier captured at connect time.
+  if (codeVerifier) body.set('code_verifier', codeVerifier);
   const res = await fetchWithTimeout(
     REDDIT_TOKEN_URL,
     {

@@ -30,13 +30,14 @@ function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Pr
 }
 
 /** Builds the TikTok consent URL. */
-export function buildTikTokOAuthUrl(clientKey: string, redirectUri: string, state: string): string {
+export function buildTikTokOAuthUrl(clientKey: string, redirectUri: string, state: string, codeChallenge?: string): string {
   const params = new URLSearchParams({
     response_type: 'code',
     client_key: clientKey,
     scope: TIKTOK_SCOPES,
     redirect_uri: redirectUri,
     state,
+    ...(codeChallenge ? { code_challenge: codeChallenge, code_challenge_method: 'S256' } : {}),
   });
   return `${TIKTOK_AUTH_URL}?${params.toString()}`;
 }
@@ -54,7 +55,8 @@ export async function exchangeTikTokCodeForTokens(
   code: string,
   clientKey: string,
   clientSecret: string,
-  redirectUri: string
+  redirectUri: string,
+  codeVerifier?: string | null
 ): Promise<TikTokTokenResponse> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
@@ -63,6 +65,8 @@ export async function exchangeTikTokCodeForTokens(
     code,
     redirect_uri: redirectUri,
   });
+  // PKCE (P1-5): present the verifier captured at connect time.
+  if (codeVerifier) body.set('code_verifier', codeVerifier);
   const res = await fetchWithTimeout(
     TIKTOK_TOKEN_URL,
     {

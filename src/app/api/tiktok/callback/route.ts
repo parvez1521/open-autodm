@@ -14,6 +14,7 @@ import { isSocialAccountOwnedByAnotherUser } from '@/lib/publish/socialAccountOw
 import { encrypt } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { verifyOAuthState } from '@/lib/instagram/oauth';
+import { codeVerifierFromState } from '@/lib/publish/pkce';
 import { TIKTOK_SCOPES, exchangeTikTokCodeForTokens, getTikTokUserInfo } from '@/lib/tiktok/oauth';
 
 export const runtime = 'nodejs';
@@ -43,7 +44,8 @@ export async function GET(request: Request): Promise<Response> {
 
   const redirectUri = `${appUrl}/api/tiktok/callback`;
   try {
-    const tokens = await exchangeTikTokCodeForTokens(code, clientKey, clientSecret, redirectUri);
+    // P1-5: PKCE — present the verifier captured at connect time.
+    const tokens = await exchangeTikTokCodeForTokens(code, clientKey, clientSecret, redirectUri, codeVerifierFromState(stateResult));
     const profile = await getTikTokUserInfo(tokens.access_token);
 
     const db = createServiceClient();

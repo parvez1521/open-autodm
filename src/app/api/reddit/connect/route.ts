@@ -19,6 +19,7 @@ import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { buildRedditOAuthUrl } from '@/lib/reddit/oauth';
 import { signOAuthState } from '@/lib/instagram/oauth';
+import { signOAuthStateWithPkce } from '@/lib/publish/pkce';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const redirectUri = `${getAppUrl(request)}/api/reddit/callback`;
-  const state = await signOAuthState(user.id);
-  return Response.json({ url: buildRedditOAuthUrl(clientId, redirectUri, state) });
+  // P1-5: PKCE (S256) — the challenge rides in the authorize URL.
+  const { state, codeChallenge } = await signOAuthStateWithPkce(user.id);
+  return Response.json({ url: buildRedditOAuthUrl(clientId, redirectUri, state, codeChallenge) });
 }

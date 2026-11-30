@@ -16,6 +16,7 @@ import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { buildTikTokOAuthUrl } from '@/lib/tiktok/oauth';
 import { signOAuthState } from '@/lib/instagram/oauth';
+import { signOAuthStateWithPkce } from '@/lib/publish/pkce';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,9 +39,10 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const redirectUri = `${getAppUrl(request)}/api/tiktok/callback`;
-  const state = await signOAuthState(user.id);
+  // P1-5: PKCE (S256) — the challenge rides in the authorize URL.
+  const { state, codeChallenge } = await signOAuthStateWithPkce(user.id);
   return Response.json({
-    url: buildTikTokOAuthUrl(clientKey, redirectUri, state),
+    url: buildTikTokOAuthUrl(clientKey, redirectUri, state, codeChallenge),
     // P0-6: Direct Post uses PULL_FROM_URL — TikTok downloads the video
     // from OpenDM's public media URL, so that domain must be verified
     // in the TikTok developer app or video/init is rejected at publish time.

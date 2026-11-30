@@ -15,6 +15,7 @@ import { isSocialAccountOwnedByAnotherUser } from '@/lib/publish/socialAccountOw
 import { encrypt } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { verifyOAuthState } from '@/lib/instagram/oauth';
+import { codeVerifierFromState } from '@/lib/publish/pkce';
 import { REDDIT_SCOPES, exchangeRedditCodeForTokens, getRedditUser } from '@/lib/reddit/oauth';
 
 export const runtime = 'nodejs';
@@ -44,7 +45,8 @@ export async function GET(request: Request): Promise<Response> {
 
   const redirectUri = `${appUrl}/api/reddit/callback`;
   try {
-    const tokens = await exchangeRedditCodeForTokens(code, clientId, clientSecret, redirectUri);
+    // P1-5: PKCE — present the verifier captured at connect time.
+    const tokens = await exchangeRedditCodeForTokens(code, clientId, clientSecret, redirectUri, codeVerifierFromState(stateResult));
     const profile = await getRedditUser(tokens.access_token);
 
     const db = createServiceClient();
