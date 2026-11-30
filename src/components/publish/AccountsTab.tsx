@@ -13,6 +13,7 @@ import { PLATFORMS, platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
 import { inputClass, secondaryButtonClass, statusPillClass } from './publishStyles';
 import { AvailabilityBadge } from './PlatformSelector';
+import { ApiError } from '@/lib/api/client';
 
 /** Platforms that connect by pasting credentials (POST /api/publish/accounts). */
 const TOKEN_PLATFORMS = ['telegram', 'bluesky', 'mastodon', 'discord', 'wordpress'] as const;
@@ -61,6 +62,12 @@ export function AccountsTab() {
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [busyPlatform, setBusyPlatform] = useState<string | null>(null);
   const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
+  // P1-8: disconnect warning — the drafts a disconnect would strand.
+  const [disconnectWarning, setDisconnectWarning] = useState<{
+    accountId: string;
+    accountName: string;
+    affected: { draftId: string; title: string; status: string; scheduledAt: string | null }[];
+  } | null>(null);
 
   /** OAuth callbacks redirect back here with ?<platform>_connected=true
    * or ?<platform>_error=… — surface that plainly. */
@@ -133,19 +140,65 @@ export function AccountsTab() {
   );
 
   const onDisconnect = useCallback(
-    async (id: string) => {
+    async (id: string, query = '') => {
       setDisconnectingId(id);
       setFormError(null);
+      setFormSuccess(null);
       try {
-        await sendWorkspaceRequest(requestScope, `/publish/accounts/${id}`, { method: 'DELETE' });
+        const res = await sendWorkspaceRequest<{ affectedDrafts?: unknown[]; cancelledDrafts?: string[] }>(
+          requestScope,
+          `/publish/accounts/${id}${query}`,
+          { method: 'DELETE' }
+        );
+        setDisconnectWarning(null);
+        const cancelled = res.cancelledDrafts?.length ?? 0;
+        setFormSuccess(
+          cancelled > 0
+            ? `Account disconnected. ${cancelled} scheduled post${cancelled === 1 ? '' : 's'} cancelled.`
+            : 'Account disconnected.'
+        );
         await queryClient.invalidateQueries({ queryKey: ['publish-accounts'] });
+        await queryClient.invalidateQueries({ queryKey: ['publish-drafts-paged'] });
+        await queryClient.invalidateQueries({ queryKey: ['publish-drafts'] });
       } catch (err) {
+        // P1-8: 409 has_scheduled_posts carries the affected drafts —
+        // show the warning instead of a bare error.
+        if (err instanceof ApiError && err.status === 409) {
+          const body = err.body as unknown as {
+            error?: string;
+            affectedDrafts?: { draftId: string; title: string; status: string; scheduledAt: string | null }[];
+          };
+          if (body.error === 'has_scheduled_posts' && body.affectedDrafts) {
+            const account = accounts.find((a) => a.id === id);
+            setDisconnectWarning({
+              accountId: id,
+              accountName: account?.display_name ?? account?.platform_user_id ?? 'This account',
+              affected: body.affectedDrafts,
+            });
+            return;
+          }
+        }
         setFormError(err instanceof Error ? err.message : 'Disconnect failed. Try again.');
       } finally {
         setDisconnectingId(null);
       }
     },
-    [requestScope, queryClient]
+    [requestScope, queryClient, accounts]
+  );
+
+  const onReconnect = useCallback(
+    (platform: string) => {
+      // Reconnect re-activates the soft-disconnected row (same OAuth
+      // flow, or the token form) instead of creating a duplicate.
+      if ((OAUTH_PLATFORMS as readonly string[]).includes(platform)) {
+        void onConnectOAuth(platform);
+      } else {
+        setOpenForm(platform);
+        setFormError(null);
+        setFormSuccess(null);
+      }
+    },
+    [onConnectOAuth]
   );
 
   return (
@@ -154,6 +207,46 @@ export function AccountsTab() {
       {formSuccess && <p className="text-[13px] text-emerald-600">{formSuccess}</p>}
       {formError && <p className="text-[13px] text-red-600">{formError}</p>}
       {oauthError && <p className="text-[13px] text-red-600">{oauthError}</p>}
+      {disconnectWarning && (
+        <div className="space-y-3 rounded-xl border border-amber-600/50 bg-card p-4">
+          <p className="text-[13px] leading-relaxed text-amber-600">
+            Disconnecting {disconnectWarning.accountName} will strand {disconnectWarning.affected.length} scheduled
+            post{disconnectWarning.affected.length === 1 ? '' : 's'} — their queued jobs would fail when their time
+            comes:
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-[13px]">
+            {disconnectWarning.affected.map((d) => (
+              <li key={d.draftId}>
+                {d.title} · {d.status}
+                {d.scheduledAt ? ` · scheduled ${new Date(d.scheduledAt).toLocaleString()}` : ''}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onDisconnect(disconnectWarning.accountId, '?confirm=true&cancelScheduled=true')}
+              disabled={disconnectingId === disconnectWarning.accountId}
+              className={secondaryButtonClass}
+            >
+              {disconnectingId === disconnectWarning.accountId
+                ? 'Working…'
+                : `Disconnect and cancel ${disconnectWarning.affected.length} scheduled post${disconnectWarning.affected.length === 1 ? '' : 's'}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => onDisconnect(disconnectWarning.accountId, '?confirm=true')}
+              disabled={disconnectingId === disconnectWarning.accountId}
+              className={secondaryButtonClass}
+            >
+              Disconnect anyway
+            </button>
+            <button type="button" onClick={() => setDisconnectWarning(null)} className={secondaryButtonClass}>
+              Keep account
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-4">
         <h2 className="text-[15px] font-semibold">Connected accounts</h2>
@@ -188,7 +281,7 @@ export function AccountsTab() {
                   <p className="mt-1 text-[13px] text-red-600">Last error: {account.last_error}</p>
                 )}
               </div>
-              {account.is_active && (
+              {account.is_active ? (
                 <button
                   type="button"
                   onClick={() => onDisconnect(account.id)}
@@ -196,6 +289,15 @@ export function AccountsTab() {
                   className={secondaryButtonClass}
                 >
                   {disconnectingId === account.id ? 'Disconnecting…' : 'Disconnect'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onReconnect(account.platform)}
+                  disabled={busyPlatform === account.platform}
+                  className={secondaryButtonClass}
+                >
+                  {busyPlatform === account.platform ? 'Connecting…' : 'Reconnect'}
                 </button>
               )}
             </div>
