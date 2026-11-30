@@ -19,7 +19,8 @@ const PINTEREST_BOARDS_URL = 'https://api.pinterest.com/v5/boards?page_size=100'
 
 const TOKEN_TIMEOUT_MS = 15_000;
 
-export const PINTEREST_SCOPES = 'boards:read,boards:write,pins:read,pins:write';
+// P0-4: user_accounts:read is required — the callback calls GET /v5/user_account on every connect.
+export const PINTEREST_SCOPES = 'boards:read,boards:write,pins:read,pins:write,user_accounts:read';
 
 function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
