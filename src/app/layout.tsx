@@ -78,6 +78,17 @@ export default function RootLayout({
         {/* Brand intro gate (landing only, once per session): must
             run before first paint — see components/home/intro.ts. */}
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        {/* Cloudflare Web Analytics (free, cookie-free): the dashboard
+            site for opendm.in exists since 2026-10-26 with auto_install
+            on, but auto-install does NOT inject into Worker responses
+            (live HTML check 2026-12-01: 0 beacon matches), so the
+            snippet is added here directly. The token is a public
+            beacon token, not a secret. */}
+        <script
+          type="module"
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon='{"token": "29c7491df61d425399eb2d12454e2fe9"}'
+        />
       </head>
       <body
         className={`${jakarta.variable} ${instrumentSerif.variable} font-sans antialiased bg-background text-foreground transition-colors duration-300`}
