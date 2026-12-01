@@ -148,7 +148,7 @@ export default function CookiePolicyPage() {
           You can clear cookies and site data at any time from your
           browser&apos;s settings. Doing so signs you out of open-autoDM
           and resets the remembered workspace and tab choices; your
-          automations, contacts, and billing records are stored
+          automations and billing records are stored
           server-side and are not affected. Signing out from Settings
           also clears the sign-in session cookies.
         </p>

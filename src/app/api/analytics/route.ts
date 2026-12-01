@@ -6,7 +6,6 @@
  *  - automation_sessions → button-flow starts/completions + follows gained
  *                          (a session that reached the ask-to-follow card AND
  *                          completed means the follow re-check passed)
- *  - contacts           → new contacts captured + their follow status
  *
  * Channel (2026-11-22): Instagram and Facebook rows live in the same
  * tables but under different account columns — Instagram rows key on
@@ -36,7 +35,6 @@ import {
   aggregateAnalytics,
   ANALYTICS_ROW_LIMIT,
   type AnalyticsAutomationMeta,
-  type AnalyticsContactRow,
   type AnalyticsJobRow,
   type AnalyticsSessionRow,
 } from '@/lib/analytics/aggregate';
@@ -151,16 +149,14 @@ export async function GET(request: Request): Promise<Response> {
   // OR across columns here, and the two sides are disjoint by
   // construction. Date filters stay SQL-side (the ROW_LIMIT /
   // truncated semantics are unchanged: "first 20,000 events in range").
-  const buildQueries = <T>(table: 'dm_jobs' | 'automation_sessions' | 'contacts') => {
+  const buildQueries = <T>(table: 'dm_jobs' | 'automation_sessions') => {
     const queries: Array<PromiseLike<{ data: T[] | null; error: unknown }>> = [];
     const columns =
       table === 'dm_jobs'
         ? 'trigger_type, status, created_at, sent_at, automation_id'
-        : table === 'automation_sessions'
-          ? 'automation_id, current_step, completed, started_at'
-          : 'first_interaction_at, follows_business, last_automation_id';
+        : 'automation_id, current_step, completed, started_at';
     const dateColumn =
-      table === 'dm_jobs' ? 'created_at' : table === 'automation_sessions' ? 'started_at' : 'first_interaction_at';
+      table === 'dm_jobs' ? 'created_at' : 'started_at';
     if (igScopeIds.length > 0) {
       let q = db
         .from(table)
@@ -169,8 +165,7 @@ export async function GET(request: Request): Promise<Response> {
         .gte(dateColumn, fromIso)
         .lte(dateColumn, toIso)
         .limit(ANALYTICS_ROW_LIMIT);
-      if (table === 'contacts' && automationId !== 'all') q = q.eq('last_automation_id', automationId);
-      else if (table !== 'contacts' && automationId !== 'all') q = q.eq('automation_id', automationId);
+      if (automationId !== 'all') q = q.eq('automation_id', automationId);
       queries.push(q as unknown as PromiseLike<{ data: T[] | null; error: unknown }>);
     }
     if (fbScopeIds.length > 0) {
@@ -181,26 +176,23 @@ export async function GET(request: Request): Promise<Response> {
         .gte(dateColumn, fromIso)
         .lte(dateColumn, toIso)
         .limit(ANALYTICS_ROW_LIMIT);
-      if (table === 'contacts' && automationId !== 'all') q = q.eq('last_automation_id', automationId);
-      else if (table !== 'contacts' && automationId !== 'all') q = q.eq('automation_id', automationId);
+      if (automationId !== 'all') q = q.eq('automation_id', automationId);
       queries.push(q as unknown as PromiseLike<{ data: T[] | null; error: unknown }>);
     }
     return queries;
   };
 
-  const [jobsRes, sessionsRes, contactsRes] = empty
-    ? [{ data: [] }, { data: [] }, { data: [] }]
+  const [jobsRes, sessionsRes] = empty
+    ? [{ data: [] }, { data: [] }]
     : await Promise.all([
         Promise.all(buildQueries<AnalyticsJobRow>('dm_jobs')).then((rs) => ({ data: rs.flatMap((r) => r.data ?? []) })),
         Promise.all(buildQueries<AnalyticsSessionRow>('automation_sessions')).then((rs) => ({ data: rs.flatMap((r) => r.data ?? []) })),
-        Promise.all(buildQueries<AnalyticsContactRow>('contacts')).then((rs) => ({ data: rs.flatMap((r) => r.data ?? []) })),
       ]);
 
   const jobs = (jobsRes.data ?? []) as AnalyticsJobRow[];
   const sessions = (sessionsRes.data ?? []) as AnalyticsSessionRow[];
-  const contacts = (contactsRes.data ?? []) as AnalyticsContactRow[];
 
-  const aggregated = aggregateAnalytics({ jobs, sessions, contacts, automationMeta, automationId, from, to });
+  const aggregated = aggregateAnalytics({ jobs, sessions, automationMeta, automationId, from, to });
   return Response.json({
     range: { from: fromIso, to: toIso },
     channel,
@@ -221,7 +213,7 @@ export async function GET(request: Request): Promise<Response> {
 //
 // Repository-vs-direct justification: the tenant repository's list()
 // supports equality filters only, while analytics needs date-range
-// aggregation over dm_jobs / automation_sessions / contacts. The
+// aggregation over dm_jobs / automation_sessions. The
 // aggregate queries below are therefore direct queries scoped by
 // ctx.workspaceId (never by a client-supplied workspace value) AND by
 // the workspace's own account ids, with the date/automation narrowing
@@ -325,19 +317,16 @@ async function p18Analytics(
 
   let jobs: AnalyticsJobRow[] = [];
   let sessions: AnalyticsSessionRow[] = [];
-  let contacts: AnalyticsContactRow[] = [];
   if (!empty) {
     const fetchSide = async (
-      table: 'dm_jobs' | 'automation_sessions' | 'contacts',
+      table: 'dm_jobs' | 'automation_sessions',
       accountColumn: 'instagram_account_id' | 'facebook_page_id',
       accountIds: string[],
     ) => {
       const columns =
         table === 'dm_jobs'
           ? 'trigger_type, status, created_at, sent_at, automation_id'
-          : table === 'automation_sessions'
-            ? 'automation_id, current_step, completed, started_at'
-            : 'first_interaction_at, follows_business, last_automation_id';
+          : 'automation_id, current_step, completed, started_at';
       const { data } = await db
         .from(table)
         .select(columns)
@@ -346,13 +335,11 @@ async function p18Analytics(
         .limit(ANALYTICS_ROW_LIMIT);
       return (data ?? []) as unknown as Array<Record<string, unknown>>;
     };
-    const [jobsIg, jobsFb, sessionsIg, sessionsFb, contactsIg, contactsFb] = await Promise.all([
+    const [jobsIg, jobsFb, sessionsIg, sessionsFb] = await Promise.all([
       igScopeIds.length > 0 ? fetchSide('dm_jobs', 'instagram_account_id', igScopeIds) : Promise.resolve([]),
       fbScopeIds.length > 0 ? fetchSide('dm_jobs', 'facebook_page_id', fbScopeIds) : Promise.resolve([]),
       igScopeIds.length > 0 ? fetchSide('automation_sessions', 'instagram_account_id', igScopeIds) : Promise.resolve([]),
       fbScopeIds.length > 0 ? fetchSide('automation_sessions', 'facebook_page_id', fbScopeIds) : Promise.resolve([]),
-      igScopeIds.length > 0 ? fetchSide('contacts', 'instagram_account_id', igScopeIds) : Promise.resolve([]),
-      fbScopeIds.length > 0 ? fetchSide('contacts', 'facebook_page_id', fbScopeIds) : Promise.resolve([]),
     ]);
     jobs = [...jobsIg, ...jobsFb].filter(
       (j) => inRange(j['created_at']) && (automationId === 'all' || j['automation_id'] === automationId),
@@ -360,14 +347,9 @@ async function p18Analytics(
     sessions = [...sessionsIg, ...sessionsFb].filter(
       (s) => inRange(s['started_at']) && (automationId === 'all' || s['automation_id'] === automationId),
     ) as unknown as AnalyticsSessionRow[];
-    contacts = [...contactsIg, ...contactsFb].filter(
-      (c) =>
-        inRange(c['first_interaction_at']) &&
-        (automationId === 'all' || c['last_automation_id'] === automationId),
-    ) as unknown as AnalyticsContactRow[];
   }
 
-  const aggregated = aggregateAnalytics({ jobs, sessions, contacts, automationMeta, automationId, from, to });
+  const aggregated = aggregateAnalytics({ jobs, sessions, automationMeta, automationId, from, to });
   return Response.json({
     range: { from: fromIso, to: toIso },
     channel,

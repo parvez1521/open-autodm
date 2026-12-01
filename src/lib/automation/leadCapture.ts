@@ -12,8 +12,8 @@
  * Validation is deliberately loose (a phone number is digits with an
  * optional leading +, 7-15 digits; an email is anything with @ and a dot
  * after it) — strict validation would silently drop real answers typed
- * with spaces or dashes. Captured values are shown on the Leads tab of
- * the Contacts page; nothing is ever sent anywhere else.
+ * with spaces or dashes. Captured values are stored as leads;
+ * nothing is ever sent anywhere else.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';

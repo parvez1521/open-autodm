@@ -19,7 +19,7 @@ export function useActivity(accountId?: string | null, limit = 20) {
   // selected the dashboard's Recent Activity feed deterministically
   // 400d and fell through to the "No recent events" empty state
   // while the same page reported 99 DMs and 80 comments. It now
-  // follows the exact sibling discipline (useContacts /
+  // follows the exact sibling discipline (useAutomations /
   // useAnalytics / useBillingStatus):
   //
   //  - Transport: the read rides sendWorkspaceRequest — flag OFF

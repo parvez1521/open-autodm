@@ -15,7 +15,6 @@ import { createLogger } from '@/lib/logger';
 import { debugLog, type DebugLevel, type DebugStatus } from '@/lib/debugLog';
 import { keywordMatches, isExplicitWildcardAutomation } from '@/lib/automation/keywordMatch';
 import { enqueueJob } from '@/lib/automation/queue';
-import { recordContactInteraction } from '@/lib/automation/contacts';
 import { recordAndEvaluateCommentTraffic } from '@/lib/trafficGuard/tracker';
 import { isOptOutIntent, recordRecipientOptOut, isRecipientSuppressed } from '@/lib/automation/optOut';
 import { scheduleFollowUpMessage } from '@/lib/automation/followUps';
@@ -275,7 +274,6 @@ async function processCommentEvent(
   });
 
   let enqueued = 0;
-  let capturedAutomationId: string | null = null;
   for (const automation of automations) {
     if (automation.post_id && automation.post_id !== comment.media.id) {
       logEvent( 'info', 'post_filter', 'skipped', `Automation ${automation.id}: different post`, {
@@ -329,19 +327,8 @@ async function processCommentEvent(
     const jobId = await enqueueJob('auto_dm', payload, `event_${automation.id}_${comment.id}`);
     if (jobId) {
       enqueued += 1;
-      capturedAutomationId = capturedAutomationId ?? (automation.id as string);
       logEvent( 'info', 'job_enqueued', 'ok', `AutoDM job enqueued - ${jobId}`, { jobId });
     }
-  }
-
-  if (enqueued > 0) {
-    recordContactInteraction({
-      instagramAccountId,
-      audienceIgUserId: comment.from.id,
-      username: comment.from.username ?? null,
-      triggerType: 'comment',
-      automationId: capturedAutomationId,
-    });
   }
   return enqueued;
 }
@@ -509,14 +496,6 @@ async function processDmEvent(
           });
         }
 
-        if (jobId) {
-          recordContactInteraction({
-            instagramAccountId,
-            audienceIgUserId: messaging.sender.id,
-            triggerType: 'button',
-            automationId: session.automation_id as string,
-          });
-        }
         return jobId ? 1 : 0;
       }
     }
@@ -542,12 +521,6 @@ async function processDmEvent(
           field: captured.field,
           automationId: captured.automationId,
         });
-      recordContactInteraction({
-        instagramAccountId,
-        audienceIgUserId: messaging.sender.id,
-        triggerType: 'dm',
-        automationId: captured.automationId,
-      });
       return 1;
     }
   }
@@ -592,7 +565,6 @@ async function processDmEvent(
         `DB error fetching story_mention automations: ${mentionError.message}`, {});
     } else if (mentionAutomations && mentionAutomations.length > 0) {
       let enqueuedMention = 0;
-      let capturedMentionAutomationId: string | null = null;
       for (const auto of mentionAutomations) {
         const excluded = (auto.trigger_config as { excluded_keywords?: unknown } | null)?.excluded_keywords;
         const matchText = message.text || mentionTitle || '';
@@ -630,7 +602,6 @@ async function processDmEvent(
         const jobId = await enqueueJob('auto_dm', payload, `event_${auto.id}_${message.mid}`);
         if (jobId) {
           enqueuedMention += 1;
-          capturedMentionAutomationId = capturedMentionAutomationId ?? (auto.id as string);
           logEvent('info', 'job_enqueued', 'ok',
             `Story-mention AutoDM job enqueued - ${jobId}`, { jobId, storyId });
 
@@ -650,12 +621,6 @@ async function processDmEvent(
       }
 
       if (enqueuedMention > 0) {
-        recordContactInteraction({
-          instagramAccountId,
-          audienceIgUserId: messaging.sender.id,
-          triggerType: 'story_mention',
-          automationId: capturedMentionAutomationId,
-        });
         return enqueuedMention;
       }
     }
@@ -774,12 +739,6 @@ async function processDmEvent(
           enqueuedReel += 1;
           logEvent('info', 'job_enqueued', 'ok',
             `Shared-Reel AutoDM job enqueued - ${jobId}`, { jobId, reelId });
-          recordContactInteraction({
-            instagramAccountId,
-            audienceIgUserId: messaging.sender.id,
-            triggerType: 'button',
-            automationId: auto.id as string,
-          });
         }
       }
 
@@ -826,7 +785,6 @@ async function processDmEvent(
   }
 
   let enqueued = 0;
-  let capturedAutomationId: string | null = null;
   for (const automation of automations) {
     const excluded = (automation.trigger_config as { excluded_keywords?: unknown } | null)?.excluded_keywords;
     if (Array.isArray(excluded) && excluded.length > 0 && keywordMatches(message.text, excluded as string[])) {
@@ -866,7 +824,6 @@ async function processDmEvent(
     const jobId = await enqueueJob('auto_dm', payload, `event_${automation.id}_${message.mid}`);
     if (jobId) {
       enqueued += 1;
-      capturedAutomationId = capturedAutomationId ?? (automation.id as string);
 
       // This keyword-matched DM / story reply is a qualifying inbound
       // response — schedule the follow-up check-in if configured.
@@ -883,15 +840,6 @@ async function processDmEvent(
         });
       }
     }
-  }
-
-  if (enqueued > 0) {
-    recordContactInteraction({
-      instagramAccountId,
-      audienceIgUserId: messaging.sender.id,
-      triggerType: isStoryReply ? 'story_reply' : 'dm',
-      automationId: capturedAutomationId,
-    });
   }
 
   if (enqueued === 0 && automations.length > 0) {

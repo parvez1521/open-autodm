@@ -15,7 +15,7 @@ import {
     BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
     Tooltip, ResponsiveContainer,
 } from "recharts";
-import { ChatCircle, PaperPlaneTilt, Image as ImageIcon, Users, UserCheck, Warning, ChartBar, InstagramLogo, FacebookLogo } from "@/components/phosphor";
+import { ChatCircle, PaperPlaneTilt, Image as ImageIcon, UserCheck, Warning, ChartBar, InstagramLogo, FacebookLogo } from "@/components/phosphor";
 import { BrandWave } from "@/components/ui/BrandWave";
 import { PillToggle, InstagramGlyph, FacebookGlyph } from "@/components/ui/PillToggle";
 import { cn } from "@/lib/utils";
@@ -26,8 +26,8 @@ import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 
 /* Validated categorical palette - fixed slot order, per-mode steps */
 const PALETTE = {
-    light: { comments: "#eb6834", dms: "#2a78d6", stories: "#1baf7a", delivered: "#4a3aa7", contacts: "#e87ba4" },
-    dark: { comments: "#d95926", dms: "#3987e5", stories: "#199e70", delivered: "#9085e9", contacts: "#d55181" },
+    light: { comments: "#eb6834", dms: "#2a78d6", stories: "#1baf7a", delivered: "#4a3aa7" },
+    dark: { comments: "#d95926", dms: "#3987e5", stories: "#199e70", delivered: "#9085e9" },
 };
 
 const RANGES = [
@@ -196,9 +196,6 @@ export default function AnalyticsPage() {
               { label: "Triggers", value: totals.triggers, sub: `${totals.comments} comments · ${totals.dmKeywords} DMs · ${totals.storyReplies} stories`, icon: ChatCircle },
               { label: "DMs delivered", value: totals.delivered, sub: totals.failed > 0 ? `${totals.failed} failed` : "no failures", icon: PaperPlaneTilt },
               { label: "Follows gained", value: totals.followsGained, sub: `${totals.askToFollowShown} asked to follow`, icon: UserCheck },
-              // Audit fix (2026-11-22): "1 already follow you" — the
-              // sub-line is singular/plural-aware now.
-              { label: "New contacts", value: totals.newContacts, sub: totals.newContactFollowers === 1 ? "1 already follows you" : `${totals.newContactFollowers} already follow you`, icon: Users },
           ]
         : [];
 
@@ -376,16 +373,15 @@ export default function AnalyticsPage() {
                         </div>
                     </div>
 
-                    {/* Deliveries + contacts - lines */}
+                    {/* Deliveries - lines */}
                     <div className="bg-card border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
                             <div>
-                                <h2 className="text-[13.5px] font-heading font-semibold text-foreground">Deliveries &amp; new contacts per day</h2>
-                                <p className="text-[11.5px] text-muted-foreground mt-0.5">DMs that reached inboxes, and audience members captured for the first time.</p>
+                                <h2 className="text-[13.5px] font-heading font-semibold text-foreground">DMs delivered per day</h2>
+                                <p className="text-[11.5px] text-muted-foreground mt-0.5">DMs that reached inboxes, by day.</p>
                             </div>
                             <LegendRow items={[
                                 { label: "DMs delivered", color: colors.delivered },
-                                { label: "New contacts", color: colors.contacts },
                             ]} />
                         </div>
                         <div className="h-56">
@@ -396,7 +392,6 @@ export default function AnalyticsPage() {
                                     <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
                                     <Tooltip content={<ChartTooltip />} cursor={{ stroke: gridStroke }} />
                                     <Line type="monotone" dataKey="delivered" name="DMs delivered" stroke={colors.delivered} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                                    <Line type="monotone" dataKey="contacts" name="New contacts" stroke={colors.contacts} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                                 </LineChart>
                             </ResponsiveContainer>
                         </div>
@@ -463,7 +458,7 @@ export default function AnalyticsPage() {
 
                     <p className="text-[11px] text-muted-foreground px-1">
                         &ldquo;Follows gained&rdquo; counts button flows where the ask-to-follow card was shown and the person
-                        then passed the follow re-check. Contact follow status reflects the last check, not history.
+                        then passed the follow re-check.
                     </p>
                 </>
             )}

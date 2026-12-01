@@ -348,12 +348,11 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     expect(resolved.supportLevel).toBe(getPlan('free').supportLevel);
 
     const { checks } = evaluateAllEntitlements(wsSub('ws-pd', 'agency', 'past_due'), {}, { flags: ENFORCED });
-    expect(checks).toHaveLength(9);
+    expect(checks).toHaveLength(8);
     for (const c of checks) expect(c.planId).toBe('free');
     // Free-fallback proof rides on followUpsPerMonth (Free 100, not
     // Agency's 10000) — DMs can no longer prove it: unlimited on
-    // every plan since the owner's 2026-11-09 decision (and contacts
-    // since 2026-11-17).
+    // every plan since the owner's 2026-11-09 decision.
     const followUps = checkEntitlement(wsSub('ws-pd', 'agency', 'past_due'), 'followUpsPerMonth', { followUpsThisMonth: 5000 }, { flags: ENFORCED });
     expect(followUps.limit).toBe(getPlan('free').limits.followUpsPerMonth); // 100, NOT Agency's 10000
     expect(followUps.allowed).toBe(false);

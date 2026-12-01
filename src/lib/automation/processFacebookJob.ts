@@ -51,15 +51,10 @@ import { getTextLinkButtons, formatInlineLinkButtons } from '@/lib/automation/re
 import { renderTemplate } from '@/lib/automation/personalize';
 import { isFacebookSuppressed } from '@/lib/automation/optOut';
 import {
-  recordFacebookContactInteraction,
-  updateFacebookContactProfile,
-} from '@/lib/automation/contacts';
-import {
   sendFacebookMessage,
   sendFacebookLinkButtonMessage,
   sendFacebookCardMessage,
   replyToFacebookComment,
-  getFacebookUserProfile,
   type FbRecipient,
 } from '@/lib/facebook/api';
 import {
@@ -680,13 +675,6 @@ export async function processFacebookAutoDmJob(payload: AutoDmJobPayload, attemp
 
       await markFbJobStatus(db, payload, 'sent', null, new Date());
       await db.rpc('increment_automation_dms_sent', { automation_id: payload.automationId });
-      recordFacebookContactInteraction({
-        facebookPageId: page.id,
-        audienceIgUserId: payload.triggerUserId,
-        username: payload.triggerUsername,
-        triggerType: payload.triggerType === 'comment' ? 'comment' : 'dm',
-        automationId: payload.automationId,
-      });
       logEvent('info', 'fb_job_completed', 'ok', `Direct response delivered to ${payload.triggerUserId}`, {
         automationId: payload.automationId,
       });
@@ -844,28 +832,6 @@ export async function processFacebookAutoDmJob(payload: AutoDmJobPayload, attemp
       const sentCount = await deliverFacebookResponsesBestEffort(payload, automation.dm_responses, accessToken, ownerUserId);
       // Opening DM used the reserved slot; responses are extra sends.
       recordExtraFbSends(page.id, sentCount, resolvedWorkspaceId);
-    }
-
-    // Contacts: DM webhooks don't carry a name - enrich it from the
-    // profile API now that they've messaged us.
-    recordFacebookContactInteraction({
-      facebookPageId: page.id,
-      audienceIgUserId: payload.triggerUserId,
-      username: payload.triggerUsername,
-      triggerType: payload.triggerType === 'comment' ? 'comment' : 'dm',
-      automationId: payload.automationId,
-    });
-    if (payload.triggerType !== 'comment') {
-      void getFacebookUserProfile(payload.triggerUserId, accessToken).then((p) => {
-        if (p) {
-          const name = [p.firstName, p.lastName].filter(Boolean).join(' ') || null;
-          updateFacebookContactProfile({
-            facebookPageId: page.id,
-            audienceIgUserId: payload.triggerUserId,
-            username: name,
-          });
-        }
-      });
     }
 
     logEvent('info', 'fb_job_completed', 'ok', `Opening DM delivered to ${payload.triggerUserId}`, {

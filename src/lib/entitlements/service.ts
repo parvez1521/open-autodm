@@ -73,7 +73,6 @@ export type EntitlementDimension =
   | 'scriptWriter'
   | 'teamSeats'
   | 'followUpsPerMonth'
-  | 'contactsPerMonth'
   | 'workspaces';
 
 /** Current usage for numeric checks, supplied by the caller (server-side counts). */
@@ -85,7 +84,6 @@ export interface UsageSnapshot {
   scriptWriterThisMonth?: number;
   teamSeatsUsed?: number;
   followUpsThisMonth?: number;
-  contactsThisMonth?: number;
   workspacesOwned?: number;
 }
 
@@ -184,7 +182,6 @@ function limitFor(plan: Plan, dimension: EntitlementDimension): number | null {
     case 'scriptWriter': return plan.limits.scriptWriterGenerationsPerMonth;
     case 'teamSeats': return plan.limits.teamSeats;
     case 'followUpsPerMonth': return plan.limits.followUpsPerMonth;
-    case 'contactsPerMonth': return plan.limits.contactsPerMonth;
     case 'workspaces': return plan.limits.workspaces;
   }
 }
@@ -198,7 +195,6 @@ function usedFor(usage: UsageSnapshot, dimension: EntitlementDimension): number 
     case 'scriptWriter': return usage.scriptWriterThisMonth ?? 0;
     case 'teamSeats': return usage.teamSeatsUsed ?? 0;
     case 'followUpsPerMonth': return usage.followUpsThisMonth ?? 0;
-    case 'contactsPerMonth': return usage.contactsThisMonth ?? 0;
     case 'workspaces': return usage.workspacesOwned ?? 0;
   }
 }
@@ -252,7 +248,7 @@ export function evaluateAllEntitlements(
 ): { resolved: ResolvedEntitlement; checks: EntitlementCheckResult[] } {
   const dimensions: EntitlementDimension[] = [
     'instagramAccounts', 'activeAutomations', 'dmsPerMonth', 'aiDrafting',
-    'scriptWriter', 'teamSeats', 'followUpsPerMonth', 'contactsPerMonth', 'workspaces',
+    'scriptWriter', 'teamSeats', 'followUpsPerMonth', 'workspaces',
   ];
   return {
     resolved: resolveEntitlement(sub, opts.now, { ownerFree: opts.ownerFree }),

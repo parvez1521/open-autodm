@@ -18,8 +18,6 @@ export interface AnalyticsTotals {
   flowsCompleted: number;
   askToFollowShown: number;
   followsGained: number;
-  newContacts: number;
-  newContactFollowers: number;
 }
 
 export interface AnalyticsDaily {
@@ -28,7 +26,6 @@ export interface AnalyticsDaily {
   dms: number;
   stories: number;
   delivered: number;
-  contacts: number;
 }
 
 export interface AnalyticsPerAutomation {
@@ -64,7 +61,7 @@ export function useAnalytics(params: { from: string; to: string; automationId: s
   // issuing a plain unscoped apiClient call, so with a workspace
   // selected in the sidebar /analytics deterministically settled on
   // that error while every sibling read loaded. It now follows the
-  // exact sibling discipline (useContacts / useBillingStatus):
+  // exact sibling discipline (useAutomations / useBillingStatus):
   //
   //  - Transport: the read rides sendWorkspaceRequest — flag OFF
   //    reproduces the exact legacy unscoped call; flag ON +

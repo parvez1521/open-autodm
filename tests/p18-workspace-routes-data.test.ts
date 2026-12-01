@@ -19,7 +19,6 @@ vi.mock('@/lib/auth', () => ({
 }));
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient: vi.fn() }));
 
-import { GET as contactsGET } from '@/app/api/contacts/route';
 import { GET as analyticsGET } from '@/app/api/analytics/route';
 import { GET as activityGET } from '@/app/api/activity/route';
 import { GET as accountsGET } from '@/app/api/instagram/accounts/route';
@@ -91,28 +90,6 @@ afterEach(() => {
   else process.env['WORKSPACE_RUNTIME_ENABLED'] = savedFlag;
 });
 
-describe('contacts (workspace mode)', () => {
-  it("member sees only the selected workspace's contacts", async () => {
-    mockAuth.mockResolvedValue(MEMBER_A);
-    const res = await contactsGET(new Request(`https://app.opendm.in/api/contacts?workspace=${WS_A}`));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { contacts: Array<{ id: string }> };
-    expect(body.contacts.map((c) => c.id)).toEqual(['contact-a1']);
-  });
-
-  it("A's account id addressed under B-scoped request ⇒ 404; non-member ⇒ 403", async () => {
-    mockAuth.mockResolvedValue(MEMBER_A);
-    const foreign = await contactsGET(
-      new Request(`https://app.opendm.in/api/contacts?workspace=${WS_A}&accountId=${ACCT_B}`),
-    );
-    expect(foreign.status).toBe(404);
-
-    mockAuth.mockResolvedValue(OUTSIDER);
-    const denied = await contactsGET(new Request(`https://app.opendm.in/api/contacts?workspace=${WS_A}`));
-    expect(denied.status).toBe(403);
-  });
-});
-
 describe('analytics (workspace mode)', () => {
   it('aggregates ONLY workspace-owned records', async () => {
     mockAuth.mockResolvedValue(MEMBER_A);
@@ -153,11 +130,11 @@ describe('analytics (workspace mode)', () => {
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      totals: { triggers: number; delivered: number; newContacts: number };
+      totals: { triggers: number; delivered: number };
       perAutomation: unknown[];
       automations: unknown[];
     };
-    expect(body.totals).toMatchObject({ triggers: 0, delivered: 0, newContacts: 0 });
+    expect(body.totals).toMatchObject({ triggers: 0, delivered: 0 });
     expect(body.perAutomation).toEqual([]);
     expect(body.automations).toEqual([]);
   });

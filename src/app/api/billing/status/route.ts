@@ -186,7 +186,6 @@ export async function GET(request: Request): Promise<Response> {
               workspaces: null,
               instagramAccounts: null,
               teamSeats: null,
-              contactsPerMonth: null,
               aiDraftingGenerationsPerMonth: null,
               scriptWriterGenerationsPerMonth: null,
               followUpsPerMonth: null,

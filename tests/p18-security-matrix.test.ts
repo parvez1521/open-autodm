@@ -35,7 +35,6 @@ vi.mock('@/lib/supabase/userClient', () => ({ createUserRpcClient: vi.fn() }));
 
 import { GET as automationsGET, POST as automationsPOST } from '@/app/api/automations/route';
 import { PUT as automationPUT, DELETE as automationDELETE } from '@/app/api/automations/[id]/route';
-import { GET as contactsGET } from '@/app/api/contacts/route';
 import { GET as accountsGET } from '@/app/api/instagram/accounts/route';
 import { GET as listWorkspaces, POST as createWorkspace } from '@/app/api/workspaces/route';
 import { POST as acceptInvitation } from '@/app/api/workspaces/accept/route';
@@ -160,14 +159,11 @@ describe('valid member access / non-member denied everywhere', () => {
     }
   });
 
-  it('non-member is denied on automations, contacts, accounts, members and invitations — with no data', async () => {
+  it('non-member is denied on automations, accounts, members and invitations — with no data', async () => {
     mockAuth.mockResolvedValue(OUTSIDER);
     const autos = await automationsGET(new Request(`https://app.example/api/automations?workspace=${WS_A}`));
     expect(autos.status).toBe(403);
     expect(((await autos.json()) as { automations?: unknown }).automations).toBeUndefined();
-
-    const contacts = await contactsGET(new Request(`https://app.example/api/contacts?workspace=${WS_A}`));
-    expect(contacts.status).toBe(403);
 
     const accounts = await accountsGET(new Request(`https://app.example/api/instagram/accounts?workspace=${WS_A}`));
     expect(accounts.status).toBe(403);
@@ -318,13 +314,8 @@ describe('A cannot read / edit / delete B\u2019s resources (and vice versa under
     expect(fake.callsFor('automations', 'delete')).toHaveLength(0);
   });
 
-  it('contacts + IG accounts routes: A context lists only A; B\u2019s account id as a filter ⇒ 404; no token leaks', async () => {
+  it('IG accounts route: A context lists only A; no token leaks', async () => {
     mockAuth.mockResolvedValue(MEMBER_A);
-    const contacts = await contactsGET(new Request(`https://app.example/api/contacts?workspace=${WS_A}`));
-    expect(((await contacts.json()) as { contacts: Array<{ id: string }> }).contacts.map((c) => c.id)).toEqual(['contact-a1']);
-    const foreignFilter = await contactsGET(new Request(`https://app.example/api/contacts?workspace=${WS_A}&accountId=${ACCT_B}`));
-    expect(foreignFilter.status).toBe(404);
-
     const accounts = await accountsGET(new Request(`https://app.example/api/instagram/accounts?workspace=${WS_A}`));
     const raw = await accounts.text();
     expect(raw).not.toContain('SECRET-B');

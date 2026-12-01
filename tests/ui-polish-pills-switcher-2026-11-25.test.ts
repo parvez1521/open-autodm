@@ -51,7 +51,6 @@ const PILL_SITES = [
   'components/dashboard/AccountSwitcher.tsx',
   'components/automations/new-flow/steps/ConfigureStep.tsx',
   'components/automations/new-flow/steps/SelectPostStep.tsx',
-  'components/automations/ContactsList.tsx',
 ];
 
 describe('PillToggle — one shared treatment', () => {

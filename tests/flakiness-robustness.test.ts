@@ -386,23 +386,9 @@ describe('scope gating — workspace-scoped hooks wait for the scope', () => {
     );
   });
 
-  it('useContacts is gated on a resolved scope and rides the scoped transport', () => {
-    const src = readSrc('hooks/useContacts.ts');
-    expect(src).toContain("enabled: requestScope.kind !== 'unavailable'");
-    // The flakiness round deliberately left the contacts transport
-    // (plain unscoped call, no selector) unchanged and pinned that
-    // gap here; the follow-up fix (2026-11-08) closed it — the read
-    // now goes through sendWorkspaceRequest like its sibling hooks,
-    // so workspace mode no longer 400s workspace-context-required.
-    expect(src).toContain('sendWorkspaceRequest<{ contacts: ContactFromDB[] }>');
-    expect(src).not.toContain('apiClient<');
-    expect(src).not.toContain('apiClient(');
-  });
-
-  it('the three list routes and the repository carry the bounded retry', () => {
+  it('the two list routes and the repository carry the bounded retry', () => {
     expect(readSrc('app/api/automations/route.ts')).toContain('withTransientQueryRetry');
     expect(readSrc('app/api/instagram/accounts/route.ts')).toContain('withTransientQueryRetry');
-    expect(readSrc('app/api/contacts/route.ts')).toContain('withTransientQueryRetry');
     expect(readSrc('lib/tenancy/repository.ts')).toContain('withTransientQueryRetry');
   });
 });

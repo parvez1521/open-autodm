@@ -414,7 +414,6 @@ describe('source pins — builder flow wiring', () => {
   const automationsSrc = read('src/hooks/useAutomations.ts');
   const accountsSrc = read('src/hooks/useInstagramAccounts.ts');
   const postsSrc = read('src/hooks/useInstagramPosts.ts');
-  const contactsSrc = read('src/hooks/useContacts.ts');
 
   it('useAutomations: all five hooks route through sendWorkspaceRequest; no direct apiClient call remains', () => {
     const occurrences = automationsSrc.split('sendWorkspaceRequest').length - 1;
@@ -474,20 +473,6 @@ describe('source pins — builder flow wiring', () => {
     expect(postsSrc).not.toContain('apiClient');
   });
 
-  it('useContacts: the audience read is scoped, with a workspace-named cache key (follow-up to the flakiness round)', () => {
-    // The flakiness round gated this hook on the resolved scope but
-    // deliberately left its transport unscoped; GET /api/contacts is
-    // workspace-aware, so in workspace mode the unscoped read 400'd
-    // workspace-context-required. It now follows the sibling pattern.
-    expect(contactsSrc).toContain('sendWorkspaceRequest');
-    expect(contactsSrc).toContain('sendWorkspaceRequest<{ contacts: ContactFromDB[] }>');
-    // Channel tabs (2026-11-28): the key names the channel too, so the
-    // Instagram and Facebook lists never share a cache entry.
-    expect(contactsSrc).toContain("? ['contacts', channel, accountId ?? 'all', requestScope.workspaceId]");
-    expect(contactsSrc).toContain(": ['contacts', channel, accountId ?? 'all']");
-    expect(contactsSrc).not.toContain('apiClient<');
-    expect(contactsSrc).not.toContain('apiClient(');
-  });
 
   it('clientRequest: the selector convention matches the server (header name + typed error)', () => {
     const src = read('src/lib/tenancy/clientRequest.ts');

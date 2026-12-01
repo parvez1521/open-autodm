@@ -7,7 +7,6 @@ import { Stagger, StaggerItem } from "@/components/motion/primitives";
 import { Wrench, CheckCircle, Circle, ArrowRight, Plus, PencilLine, Clock, X } from "@/components/phosphor";
 import { useAutomations } from "@/hooks/useAutomations";
 import { useBillingStatus } from "@/hooks/useBillingStatus";
-import { useContacts } from "@/hooks/useContacts";
 import { useAnalytics } from "@/hooks/useAnalytics";
 import { useActiveAccount } from "@/hooks/useActiveAccount";
 import { useSetupStatus } from "@/hooks/useSetup";
@@ -71,11 +70,10 @@ export default function DashboardClient({
     // stats/system gates below read the workspace-resolving window
     // as loaded and flashed literal 0s / unchecked steps / "Idle"
     // before the real numbers landed (7 automations, 80 comments,
-    // 99 DMs, 80 contacts live). The flag joins every gate.
+    // 99 DMs live). The flag joins every gate.
     const { loading: workspaceLoading } = useWorkspace();
     const { data: automations, isLoading: automationsLoading } = useAutomations(accountId);
     const { data: setup, isLoading: setupLoading } = useSetupStatus();
-    const { data: contacts, isLoading: contactsLoading } = useContacts(accountId);
 
     // Fixed 30-day window, computed once per mount so the query key stays stable
     const analyticsRange = useMemo(() => {
@@ -119,7 +117,7 @@ export default function DashboardClient({
     // Audit fix: while the numbers are in flight, the stats and the
     // System rows render neutral skeletons — never literal 0s or a
     // "Not connected" / "Idle" flash that reads as a dead engine.
-    const statsLoading = workspaceLoading || automationsLoading || contactsLoading || analyticsLoading;
+    const statsLoading = workspaceLoading || automationsLoading || analyticsLoading;
     const systemLoading = workspaceLoading || setupLoading || automationsLoading;
     // The checklist has no loading gate of its own: while the
     // workspace / accounts / automations / billing reads resolve,
@@ -161,7 +159,6 @@ export default function DashboardClient({
         { label: "Active automations", value: String(activeCount) },
         { label: "Comments · 30d", value: (analytics?.totals.comments ?? 0).toLocaleString() },
         { label: "DMs delivered", value: totalDms.toLocaleString() },
-        { label: "Contacts captured", value: String(contacts?.length ?? 0) },
     ];
 
     return (

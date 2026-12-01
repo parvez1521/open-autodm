@@ -99,7 +99,6 @@ describe('checkEntitlement — ownerFree makes every dimension unlimited', () =>
       ['aiDrafting', { aiDraftingThisMonth: 20 }],
       ['scriptWriter', { scriptWriterThisMonth: 10 }],
       ['followUpsPerMonth', { followUpsThisMonth: 100 }],
-      ['contactsPerMonth', { contactsThisMonth: 250 }],
     ] as const;
     for (const [dimension, usage] of cases) {
       const check = checkEntitlement(freeSub, dimension, usage, { flags: ENFORCED, ownerFree: true });

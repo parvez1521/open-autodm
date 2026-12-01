@@ -134,11 +134,6 @@ describe('audit fixes 7–14 — the half-wired controls', () => {
     expect(sidebarSrc).not.toContain('GithubLogo');
   });
 
-  it('the contacts counter renders its space explicitly', () => {
-    const contacts = readSrc('components/automations/ContactsList.tsx');
-    expect(contacts).toContain('`${filtered.length} contact${filtered.length !== 1 ? "s" : ""}`');
-  });
-
   it('the tool is "Script Writer" everywhere in the shell (no "Viral" mismatch)', () => {
     expect(readSrc('components/dashboard/Topbar.tsx')).toContain('"/script-writer": "Script Writer"');
     expect(readSrc('components/dashboard/Topbar.tsx')).not.toContain('Viral Script Writer');

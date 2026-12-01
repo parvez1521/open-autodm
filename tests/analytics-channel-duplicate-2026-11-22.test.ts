@@ -192,8 +192,6 @@ describe('analytics channel filter — flag OFF (legacy branch)', () => {
     expect(body.totals.failed).toBe(1);
     expect(body.totals.flowsCompleted).toBe(1);
     expect(body.totals.followsGained).toBe(1);
-    expect(body.totals.newContacts).toBe(1);
-    expect(body.totals.newContactFollowers).toBe(1);
     expect(body.perAutomation.map((a) => a.id)).toEqual([AUTO_IG]);
     expect(body.perAutomation[0]!.channel).toBe('instagram');
     expect(body.automations.map((a) => a.id)).toEqual([AUTO_IG]);
@@ -201,7 +199,6 @@ describe('analytics channel filter — flag OFF (legacy branch)', () => {
     expect(day.comments).toBe(2);
     expect(day.dms).toBe(1);
     expect(day.delivered).toBe(2);
-    expect(day.contacts).toBe(1);
   });
 
   it('channel=facebook returns only Facebook rows (previously invisible here)', async () => {
@@ -214,15 +211,12 @@ describe('analytics channel filter — flag OFF (legacy branch)', () => {
     expect(body.totals.failed).toBe(0);
     expect(body.totals.flowsCompleted).toBe(1);
     expect(body.totals.followsGained).toBe(0);
-    expect(body.totals.newContacts).toBe(1);
-    expect(body.totals.newContactFollowers).toBe(0);
     expect(body.perAutomation.map((a) => a.id)).toEqual([AUTO_FB]);
     expect(body.perAutomation[0]!.channel).toBe('facebook');
     expect(body.automations.map((a) => a.id)).toEqual([AUTO_FB]);
     const day = body.daily.find((d) => d.date === '2026-11-20')!;
     expect(day.comments).toBe(3);
     expect(day.delivered).toBe(3);
-    expect(day.contacts).toBe(1);
   });
 
   it('channel=all (and no channel param) merges both channels', async () => {
@@ -232,7 +226,6 @@ describe('analytics channel filter — flag OFF (legacy branch)', () => {
     expect(all.body.totals.triggers).toBe(6);
     expect(all.body.totals.delivered).toBe(5);
     expect(all.body.totals.failed).toBe(1);
-    expect(all.body.totals.newContacts).toBe(2);
     expect(all.body.perAutomation.map((a) => a.id).sort()).toEqual([AUTO_FB, AUTO_IG]);
 
     const def = await getAnalytics(`https://app.opendm.in/api/analytics?${RANGE}`);

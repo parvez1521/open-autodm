@@ -15,7 +15,6 @@ const read = (rel: string): string => readFileSync(path.join(API, rel), 'utf8');
 const TOUCHED_ROUTES = [
   'automations/route.ts',
   'automations/[id]/route.ts',
-  'contacts/route.ts',
   'analytics/route.ts',
   'activity/route.ts',
   'instagram/accounts/route.ts',
@@ -75,7 +74,6 @@ describe('Phase D route usage pin', () => {
     for (const rel of [
       'automations/route.ts',
       'automations/[id]/route.ts',
-      'contacts/route.ts',
       'activity/route.ts',
       'instagram/accounts/route.ts',
       'instagram/disconnect/[accountId]/route.ts',

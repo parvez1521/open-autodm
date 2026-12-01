@@ -23,7 +23,9 @@
  *      skeleton rows while loading.
  *  #5  /contacts 404d with no sidebar entry. New (main)/contacts
  *      route renders the same ContactsList the /automations tab does.
+ *      (Feature removed 2026-12-01 on the owner's order.)
  *  #6  /analytics "1 already follow you" — singular/plural-aware now.
+ *      (Card removed 2026-12-01 with the Contacts feature.)
  *  #7  Helper strings cut off mid-sentence: the accordion animated
  *      height 0 -> "auto" (measured once at open), so content that
  *      appeared later clipped; the settings IG/FB header text divs
@@ -92,7 +94,7 @@ describe('#4 — dashboard never flashes false zeros or unchecked steps', () => 
 
   it('stats and system gates include the workspace loading flag', () => {
     expect(dashboard).toContain(
-      'const statsLoading = workspaceLoading || automationsLoading || contactsLoading || analyticsLoading;'
+      'const statsLoading = workspaceLoading || automationsLoading || analyticsLoading;'
     );
     expect(dashboard).toContain(
       'const systemLoading = workspaceLoading || setupLoading || automationsLoading;'
@@ -106,35 +108,10 @@ describe('#4 — dashboard never flashes false zeros or unchecked steps', () => 
   });
 });
 
-describe('#5 — /contacts exists, in the sidebar, behind auth', () => {
-  it('the (main)/contacts route renders the existing ContactsList', () => {
-    const page = readSrc('app/(main)/contacts/page.tsx');
-    expect(page).toContain('ContactsList');
-    expect(page).toContain('import { ContactsList } from "@/components/automations/ContactsList";');
-  });
-
-  it('the sidebar has a Contacts entry pointing at /contacts', () => {
-    const sidebar = readSrc('components/dashboard/Sidebar.tsx');
-    expect(sidebar).toContain('{ name: "Contacts", href: "/contacts", icon: User, external: false },');
-  });
-
-  it('middleware protects /contacts like the other console routes', () => {
-    expect(readSrc('middleware.ts')).toContain("pathname.startsWith('/contacts')");
-  });
-
-  it('the /automations Contacts tab still renders the same list (no fork)', () => {
-    expect(readSrc('app/(main)/automations/page.tsx')).toContain('<ContactsList />');
-  });
-});
-
-describe('#6 — analytics NEW CONTACTS grammar', () => {
-  it('says "1 already follows you" for a single new-contact follower', () => {
-    const analytics = readSrc('app/(main)/analytics/page.tsx');
-    expect(analytics).toContain(
-      'totals.newContactFollowers === 1 ? "1 already follows you" : `${totals.newContactFollowers} already follow you`'
-    );
-  });
-});
+// #5 and #6 removed with the Contacts feature (owner order,
+// 2026-12-01): /contacts, the sidebar entry, the /automations
+// Contacts tab and the analytics "New contacts" card are gone, so
+// these pins no longer apply.
 
 describe('#7 — helper strings are never clipped', () => {
   it('accordion sections size intrinsically (grid-rows), not by a measured height animation', () => {

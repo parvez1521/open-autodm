@@ -41,7 +41,7 @@
  *     list the route already loads for scoping and are joined in JS.
  *     The primary jobs leg now runs under withTransientQueryRetry
  *     (one bounded retry on transient PostgREST errors, like the
- *     contacts route) and a persistent failure returns 500, so a
+ *     other workspace list routes) and a persistent failure returns 500, so a
  *     real failure renders the dashboard's retryable error branch
  *     instead of the misleading "No recent events" empty state.
  *     The follow-ups leg stays secondary: a missing table (42P01)

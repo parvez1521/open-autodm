@@ -4,7 +4,7 @@
  * §3 H2 / fix-plan item 6).
  *
  * Why this exists: the workspace list routes (automations, Instagram
- * accounts, contacts) run trivial scoped selects against a free-tier
+ * accounts) run trivial scoped selects against a free-tier
  * staging project. Under the page-mount burst (~15–25 Supabase
  * operations in the same second, all through the pooler) an
  * individual leg intermittently returns a connection-class PostgREST

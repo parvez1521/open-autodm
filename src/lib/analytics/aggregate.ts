@@ -32,12 +32,6 @@ export interface AnalyticsSessionRow {
   started_at: string;
 }
 
-export interface AnalyticsContactRow {
-  first_interaction_at: string;
-  follows_business: boolean | null;
-  last_automation_id: string | null;
-}
-
 export interface AnalyticsAutomationMeta {
   id: string;
   name: string;
@@ -59,8 +53,6 @@ export interface AnalyticsTotals {
   flowsCompleted: number;
   askToFollowShown: number;
   followsGained: number;
-  newContacts: number;
-  newContactFollowers: number;
 }
 
 export interface AnalyticsDailyRow {
@@ -69,7 +61,6 @@ export interface AnalyticsDailyRow {
   dms: number;
   stories: number;
   delivered: number;
-  contacts: number;
 }
 
 export interface AnalyticsPerAutomationRow {
@@ -92,7 +83,6 @@ function dayKey(iso: string): string {
 export function aggregateAnalytics(input: {
   jobs: AnalyticsJobRow[];
   sessions: AnalyticsSessionRow[];
-  contacts: AnalyticsContactRow[];
   automationMeta: AnalyticsAutomationMeta[];
   automationId: string;
   from: Date;
@@ -104,7 +94,7 @@ export function aggregateAnalytics(input: {
   automations: { id: string; name: string; type: string; channel: string }[];
   truncated: boolean;
 } {
-  const { jobs, sessions, contacts, automationMeta, automationId, from, to } = input;
+  const { jobs, sessions, automationMeta, automationId, from, to } = input;
 
   const triggerTypes = ['comment', 'dm', 'story_reply'];
   const totals: AnalyticsTotals = {
@@ -118,8 +108,6 @@ export function aggregateAnalytics(input: {
     flowsCompleted: sessions.filter((s) => s.completed).length,
     askToFollowShown: sessions.filter((s) => s.current_step >= 2).length,
     followsGained: sessions.filter((s) => s.current_step >= 2 && s.completed).length,
-    newContacts: contacts.length,
-    newContactFollowers: contacts.filter((c) => c.follows_business === true).length,
   };
 
   const days: Record<string, AnalyticsDailyRow> = {};
@@ -128,7 +116,7 @@ export function aggregateAnalytics(input: {
   let guard = 0;
   while (cursor <= end && guard < ANALYTICS_MAX_DAYS) {
     const key = cursor.toISOString().slice(0, 10);
-    days[key] = { date: key, comments: 0, dms: 0, stories: 0, delivered: 0, contacts: 0 };
+    days[key] = { date: key, comments: 0, dms: 0, stories: 0, delivered: 0 };
     cursor.setUTCDate(cursor.getUTCDate() + 1);
     guard += 1;
   }
@@ -143,11 +131,6 @@ export function aggregateAnalytics(input: {
       if (sd) sd.delivered += 1;
     }
   }
-  for (const c of contacts) {
-    const d = days[dayKey(c.first_interaction_at)];
-    if (d) d.contacts += 1;
-  }
-
   const byAutomation = new Map<string, { triggers: number; delivered: number; failed: number; flowsCompleted: number; follows: number }>();
   for (const j of jobs) {
     const row = byAutomation.get(j.automation_id) ?? { triggers: 0, delivered: 0, failed: 0, flowsCompleted: 0, follows: 0 };
@@ -182,7 +165,6 @@ export function aggregateAnalytics(input: {
     automations: automationMeta.map((a) => ({ id: a.id, name: a.name, type: a.type, channel: a.channel ?? 'instagram' })),
     truncated:
       jobs.length >= ANALYTICS_ROW_LIMIT ||
-      sessions.length >= ANALYTICS_ROW_LIMIT ||
-      contacts.length >= ANALYTICS_ROW_LIMIT,
+      sessions.length >= ANALYTICS_ROW_LIMIT,
   };
 }

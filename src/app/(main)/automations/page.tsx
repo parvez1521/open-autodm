@@ -6,7 +6,6 @@ import { Plus } from "@/components/phosphor";
 import { PillToggle, InstagramGlyph, FacebookGlyph } from "@/components/ui/PillToggle";
 import { BrandWave } from "@/components/ui/BrandWave";
 import { AutomationsList } from "@/components/automations/AutomationsList";
-import { ContactsList } from "@/components/automations/ContactsList";
 import { NewAutomationModal } from "@/components/automations/new-flow/NewAutomationModal";
 import { useAutomations, useToggleAutomation, useDeleteAutomation, useDuplicateAutomation } from "@/hooks/useAutomations";
 import { useActiveAccount } from "@/hooks/useActiveAccount";
@@ -31,7 +30,6 @@ const CHANNEL_STORAGE_KEY = "opendm-automations-channel";
 
 function AutomationsContent() {
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<"automations" | "contacts">("automations");
     const [channelTab, setChannelTab] = useState<ChannelTab>(() => {
         if (typeof window === "undefined") return "instagram";
         try {
@@ -151,20 +149,7 @@ function AutomationsContent() {
         <div data-no-reveal className="w-full max-w-5xl mx-auto space-y-6 pb-16">
 
             <div className="flex items-center justify-between gap-4">
-                {/* Tabs + new — shared PillToggle treatment (2026-11-25):
-                    one component owns the pill styling across the app,
-                    so the two groups on this page can no longer drift
-                    apart. Behaviour unchanged (same values/onChange). */}
-                <PillToggle
-                    value={activeTab}
-                    onChange={setActiveTab}
-                    capitalize
-                    ariaLabel="Automations or contacts"
-                    options={[
-                        { value: "automations", label: "Automations" },
-                        { value: "contacts", label: "Contacts" },
-                    ]}
-                />
+                <h1 className="text-xl font-heading font-semibold tracking-tight text-foreground">Automations</h1>
 
                 <button
                     onClick={() => { setEditingAutomation(null); setIsModalOpen(true); }}
@@ -177,41 +162,35 @@ function AutomationsContent() {
 
             {/* Content */}
             <div className="min-h-[420px]">
-                {activeTab === "automations" ? (
-                    <>
-                        {/* Channel toggle (2026-11-20): Instagram and
-                            Facebook automations live in one table, but
-                            the list shows one channel at a time. Shared
-                            PillToggle treatment (2026-11-25). */}
-                        <div className="mb-4">
-                            <PillToggle
-                                value={channelTab}
-                                onChange={setChannelTab}
-                                ariaLabel="Automation channel"
-                                options={[
-                                    { value: "instagram", label: "Instagram", icon: InstagramGlyph },
-                                    { value: "facebook", label: "Facebook", icon: FacebookGlyph },
-                                ]}
-                            />
-                        </div>
-                        <AutomationsList
-                            automations={automations ?? []}
-                            isLoading={isLoading || selectionLoading}
-                            onToggle={handleToggle}
-                            onDelete={handleDelete}
-                            onEdit={handleEdit}
-                            onDuplicate={handleDuplicate}
-                            duplicatingId={duplicateMutation.isPending ? (duplicateMutation.variables ?? null) : null}
-                            deleteError={deleteMutation.error?.message ?? duplicateMutation.error?.message ?? null}
-                            loadError={automationsError?.message ?? null}
-                            onRetry={() => void refetchAutomations()}
-                            emptyTitle={channelEmptyCopy.title}
-                            emptyMessage={channelEmptyCopy.message}
-                        />
-                    </>
-                ) : (
-                    <ContactsList />
-                )}
+                {/* Channel toggle (2026-11-20): Instagram and
+                    Facebook automations live in one table, but
+                    the list shows one channel at a time. Shared
+                    PillToggle treatment (2026-11-25). */}
+                <div className="mb-4">
+                    <PillToggle
+                        value={channelTab}
+                        onChange={setChannelTab}
+                        ariaLabel="Automation channel"
+                        options={[
+                            { value: "instagram", label: "Instagram", icon: InstagramGlyph },
+                            { value: "facebook", label: "Facebook", icon: FacebookGlyph },
+                        ]}
+                    />
+                </div>
+                <AutomationsList
+                    automations={automations ?? []}
+                    isLoading={isLoading || selectionLoading}
+                    onToggle={handleToggle}
+                    onDelete={handleDelete}
+                    onEdit={handleEdit}
+                    onDuplicate={handleDuplicate}
+                    duplicatingId={duplicateMutation.isPending ? (duplicateMutation.variables ?? null) : null}
+                    deleteError={deleteMutation.error?.message ?? duplicateMutation.error?.message ?? null}
+                    loadError={automationsError?.message ?? null}
+                    onRetry={() => void refetchAutomations()}
+                    emptyTitle={channelEmptyCopy.title}
+                    emptyMessage={channelEmptyCopy.message}
+                />
             </div>
 
             <NewAutomationModal

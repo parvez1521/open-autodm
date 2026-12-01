@@ -120,7 +120,7 @@ export default function AccessibilityPage() {
           <li>
             The console is designed for desktop and mobile browsers;
             very small screens may require horizontal scrolling in dense
-            tables such as the contacts list.
+            tables such as the automations list.
           </li>
         </ul>
       </section>

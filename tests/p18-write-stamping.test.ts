@@ -42,7 +42,6 @@ vi.mock('next/server', () => ({ after: () => {} }));
 
 import { processAutoDmJob } from '@/lib/automation/processJob';
 import { scheduleFollowUpMessage, recordWaitingResponseFollowUp } from '@/lib/automation/followUps';
-import { recordContactInteraction } from '@/lib/automation/contacts';
 import { recordRecipientOptOut } from '@/lib/automation/optOut';
 import { reserveCommentPrivateReply } from '@/lib/automation/reservations';
 import { recordAndEvaluateCommentTraffic } from '@/lib/trafficGuard/tracker';
@@ -198,29 +197,6 @@ describe('automation_follow_ups stamping', () => {
 // ── RPC-created rows: post-RPC stamps ──────────────────────────────────────
 
 describe('RPC-created rows stamped from the parent binding', () => {
-  it('contacts: row created by record_contact_interaction RPC is stamped WS_A; unbound stays NULL', async () => {
-    fake.setRpcHandler('record_contact_interaction', (p, f) => {
-      f.rows('contacts').push({
-        instagram_account_id: p['p_account_id'], audience_ig_user_id: p['p_audience_id'],
-      });
-      return { data: null, error: null };
-    });
-    fake.replaceRows('instagram_accounts', [accountRow()]);
-    recordContactInteraction({
-      instagramAccountId: 'acct-A', audienceIgUserId: 'IG-FAN', triggerType: 'comment', automationId: 'auto-A',
-    });
-    await flush(60);
-    expect(fake.rows('contacts')[0]!['workspace_id']).toBe(WS_A);
-
-    fake.replaceRows('contacts', []);
-    fake.replaceRows('instagram_accounts', [accountRow({ workspace_id: null })]);
-    recordContactInteraction({
-      instagramAccountId: 'acct-A', audienceIgUserId: 'IG-FAN', triggerType: 'comment', automationId: 'auto-A',
-    });
-    await flush(60);
-    expect('workspace_id' in fake.rows('contacts')[0]!).toBe(false);
-  });
-
   it('recipient_opt_outs: RPC-created row stamped WS_A; unbound stays unstamped', async () => {
     fake.replaceRows('instagram_accounts', [accountRow()]);
     const ok = await recordRecipientOptOut(db, {

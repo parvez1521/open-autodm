@@ -158,18 +158,6 @@ describe('#3 — TrafficGuardCard returns null while loading, no phantom skeleto
   });
 });
 
-describe('#4 — ContactsList rows are plain <tr>, no staggered entrance', () => {
-  const list = readSrc('components/automations/ContactsList.tsx');
-
-  it('has no motion rows and no motion/ease imports left', () => {
-    expect(list).not.toContain('motion.tr');
-    expect(list).not.toContain('</motion.tr>');
-    expect(list).not.toContain('from "motion/react"');
-    expect(list).not.toContain('EASE_OUT');
-    expect(list).toContain('<tr');
-  });
-});
-
 describe('#5 — editor AI fields: prompt textarea + auto-growing textareas', () => {
   const step = readSrc('components/automations/new-flow/steps/ConfigureStep.tsx');
 

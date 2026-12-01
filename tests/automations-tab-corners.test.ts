@@ -7,10 +7,11 @@
  * (8px) with p-0.5 (2px) padding, so a button sitting 2px inside it
  * must use 8 − 2 = 6px to stay concentric with the container's arc;
  * the buttons used 7px, so the active pill's corner arc poked past
- * the container's rounded outline. Both pill groups on the page share
- * the cause and both are pinned here. If a third pill group is ever
- * added to this page, give it the same 6px buttons or this pin will
- * (correctly) fail.
+ * the container's rounded outline. The page used to have two pill
+ * groups (the Automations/Contacts tabs + the channel toggle); the
+ * Contacts feature was removed 2026-12-01, so only the channel toggle
+ * remains — it is pinned here. If a pill group is ever added to this
+ * page, give it the same 6px buttons or this pin will (correctly) fail.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -23,11 +24,11 @@ const readSrc = (rel: string): string =>
 describe('automations page pill corners', () => {
   const page = readSrc('app/(main)/automations/page.tsx');
 
-  it('both pill groups use the nested radius (8px container − 2px padding = 6px)', () => {
-    // Both groups render through the shared PillToggle (UI polish
+  it('the pill group uses the nested radius (8px container − 2px padding = 6px)', () => {
+    // The group renders through the shared PillToggle (UI polish
     // 2026-11-25) — the container and the 6px button radius live in
     // the component, not inline in the page.
-    expect(page.match(/<PillToggle/g)?.length).toBe(2);
+    expect(page.match(/<PillToggle/g)?.length).toBe(1);
     expect(page).not.toContain('bg-muted rounded-lg p-0.5');
     const toggle = readSrc('components/ui/PillToggle.tsx');
     expect(toggle).toContain('bg-muted rounded-lg p-0.5');

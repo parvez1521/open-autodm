@@ -10,7 +10,8 @@
  *     had NO error state at all: a settled failure silently rendered
  *     the "No automations yet" empty state and an unsettled fetch
  *     left the skeleton up indefinitely. ContactsList (same page)
- *     had the identical flaw.
+ *     had the identical flaw. (ContactsList removed 2026-12-01
+ *     with the Contacts feature; the AutomationsList pin below stays.)
  *  2. /pricing is catalogue-sourced (pinned here + in
  *     customer-journey), but the Free plan's signed-in button read
  *     "Manage billing" while billing is disabled.
@@ -59,17 +60,6 @@ describe('QA fix 1 — the automations list has an honest error state', () => {
     expect(list).toContain("Couldn&apos;t refresh the list");
   });
 
-  it('ContactsList (same page) no longer maps a failed fetch to its empty state', () => {
-    const contacts = readSrc('components/automations/ContactsList.tsx');
-    expect(contacts).toContain('error: contactsError');
-    expect(contacts).toContain("Couldn&apos;t load your contacts");
-    // The error guard is evaluated before the empty-list branch.
-    expect(contacts.indexOf('contactsError && !contacts')).toBeLessThan(
-      contacts.indexOf('contacts.length === 0'),
-    );
-    // The pinned counter template is untouched.
-    expect(contacts).toContain('`${filtered.length} contact${filtered.length !== 1 ? "s" : ""}`');
-  });
 });
 
 describe('QA fix 3 — Settings Instagram accounts: failure is not "no accounts"', () => {

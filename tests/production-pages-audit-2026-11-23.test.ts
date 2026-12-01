@@ -190,10 +190,8 @@ describe('privacy policy §5 is drafting-only', () => {
 });
 
 describe('settings has a Your data section with real actions only', () => {
-  it('links the contacts export and the data-deletion instructions, with no fake delete button', () => {
+  it('links the data-deletion instructions, with no fake delete button', () => {
     expect(settings).toContain('Your data');
-    expect(settings).toContain('href="/contacts"');
-    expect(settings).toContain('Export contacts (CSV)');
     expect(settings).toContain('href="/data-deletion"');
     expect(settings).not.toContain('Delete my account');
     expect(settings).not.toContain('Delete account');

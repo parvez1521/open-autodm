@@ -533,8 +533,8 @@ function TextEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
 /* ─── Lead form editor ───
  * A lead_form response sends its ask text as a plain DM, then stores the
  * audience member's next reply as a lead (email and/or phone) when it
- * looks like the requested value. Captured values appear on the Leads
- * tab of the Contacts page. At least one field must stay selected. */
+ * looks like the requested value. Captured values are stored as leads.
+ * At least one field must stay selected. */
 function LeadFormEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<DMResponse>) => void }) {
     const fields = res.leadFields ?? ["email"];
     const toggleField = (field: "email" | "phone") => {
@@ -580,7 +580,7 @@ function LeadFormEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Part
                     ))}
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-1.5">
-                    Their next reply is saved as a lead when it looks like {fields.join(" or ")}. Answers appear on the Leads tab of the Contacts page.
+                    Their next reply is saved as a lead when it looks like {fields.join(" or ")}.
                 </p>
             </div>
         </div>

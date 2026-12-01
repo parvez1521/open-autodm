@@ -132,8 +132,8 @@ export function createSyntheticAdminStore(): InMemoryAdminStore {
   store.addPaymentEvent({ eventId: 'evt-1', provider: 'razorpay', providerEventId: 'rzp_evt_alpha_1', workspaceId: 'ws-alpha', subscriptionId: 'sub-alpha', type: 'subscription_charged', outcome: 'applied', amountMinor: 49900, currency: 'INR', occurredAt: '2026-11-01T00:05:00.000Z' });
   store.addPaymentEvent({ eventId: 'evt-2', provider: 'cashfree', providerEventId: 'cf_evt_gamma_1', workspaceId: 'ws-gamma', subscriptionId: 'sub-gamma', type: 'payment_failed', outcome: 'applied', amountMinor: 900, currency: 'USD', occurredAt: '2026-10-28T00:05:00.000Z' });
 
-  store.addUsage({ workspaceId: 'ws-alpha', periodStart: '2026-11-01', dmsThisMonth: 812, contactsThisMonth: 640, aiDraftingThisMonth: 41, scriptWriterThisMonth: 12, followUpsThisMonth: 105, instagramAccounts: 1, activeAutomations: 6, teamSeatsUsed: 1 });
-  store.addUsage({ workspaceId: 'ws-gamma', periodStart: '2026-11-01', dmsThisMonth: 1900, contactsThisMonth: 1750, aiDraftingThisMonth: 88, scriptWriterThisMonth: 44, followUpsThisMonth: 480, instagramAccounts: 1, activeAutomations: 9, teamSeatsUsed: 1 });
+  store.addUsage({ workspaceId: 'ws-alpha', periodStart: '2026-11-01', dmsThisMonth: 812, aiDraftingThisMonth: 41, scriptWriterThisMonth: 12, followUpsThisMonth: 105, instagramAccounts: 1, activeAutomations: 6, teamSeatsUsed: 1 });
+  store.addUsage({ workspaceId: 'ws-gamma', periodStart: '2026-11-01', dmsThisMonth: 1900, aiDraftingThisMonth: 88, scriptWriterThisMonth: 44, followUpsThisMonth: 480, instagramAccounts: 1, activeAutomations: 9, teamSeatsUsed: 1 });
 
   store.addCancellationRequest({ requestId: 'cx-delta-1', workspaceId: 'ws-delta', requestedAt: '2026-10-24T09:00:00.000Z', effectiveAt: '2026-11-01T00:00:00.000Z', reasonCategory: 'price', status: 'completed' });
   return store;

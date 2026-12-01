@@ -67,7 +67,7 @@ const AUTO_DM_FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is there a limit on DMs?",
-    a: "No. DMs are unlimited on every plan, Free included, and automations are unlimited too — there is no per-contact or per-message billing. The built-in safety caps (180 DMs per hour, the 24-hour window) still apply, because they protect your account, not your invoice.",
+    a: "No. DMs are unlimited on every plan, Free included, and automations are unlimited too — there is no per-message billing. The built-in safety caps (180 DMs per hour, the 24-hour window) still apply, because they protect your account, not your invoice.",
   },
   {
     q: "Do I need to give my Instagram password?",
@@ -108,7 +108,7 @@ const USE_CASES: { title: string; body: string }[] = [
 const WHY_POINTS: { title: string; body: string }[] = [
   {
     title: "Unlimited DMs, honestly",
-    body: "No per-contact tiers and no per-message charges. A Reel that goes viral is a good day, not a bigger bill.",
+    body: "No per-message charges and no hidden tiers. A Reel that goes viral is a good day, not a bigger bill.",
   },
   {
     title: "Unlimited automations",
