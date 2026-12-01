@@ -3,7 +3,7 @@
  *
  * Duplicates the whole config (channel, type, post, keywords, public
  * replies, opening variations, reveal/follow-up, responses including
- * both link buttons, require-follow, lead form, trigger config, flow
+ * both link buttons, require-follow, trigger config, flow
  * graph) under a new id named "Copy of <original name>".
  *
  * The copy is ALWAYS created INACTIVE (is_active false) so it can
@@ -90,7 +90,7 @@ function validateDuplicate(
   }
 
   // Facebook v1 limits (same as create): no require-follow, no
-  // scheduled follow-ups, no lead-form capture. A source row written
+  // scheduled follow-ups. A source row written
   // by the FB builder already satisfies these; the check is the
   // safety net for rows written any other way.
   if (isFacebook) {
@@ -99,9 +99,6 @@ function validateDuplicate(
     }
     if (data.followUpEnabled) {
       return { error: Response.json({ error: 'Validation failed - scheduled follow-ups are not available for Facebook automations' }, { status: 400 }) };
-    }
-    if (data.dmResponses.some((r) => r.type === 'lead_form')) {
-      return { error: Response.json({ error: 'Validation failed - lead-form responses are not available for Facebook automations' }, { status: 400 }) };
     }
   }
 

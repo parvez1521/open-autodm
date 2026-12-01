@@ -169,9 +169,8 @@ export function DMConversationPhone({
     creatorProfilePicUrl?: string | null;
     trigger?: { kind: "dm" | "story" | "mention"; text: string } | null;
 }) {
-    // Lead-form responses are sent as plain text (the ask), so they
-    // render like text responses in the preview (2026-11-17).
-    const textResponses = responses.filter(r => r.type === "text" || r.type === "lead_form");
+    // Text responses render in the preview.
+    const textResponses = responses.filter(r => r.type === "text");
     const hasQuickReply = !!openingBtnTitle?.trim();
     // Without an opening button there is no tap step - responses show immediately.
     const showResponses = hasQuickReply ? (phase !== "initial" && (!askToFollowEnabled || phase === "followed")) : true;

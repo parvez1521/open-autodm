@@ -144,7 +144,6 @@ beforeEach(() => {
   fake.replaceRows('job_queue', []);
   fake.replaceRows('recipient_opt_outs', []);
   fake.replaceRows('automation_follow_ups', []);
-  fake.replaceRows('pending_lead_captures', []);
 });
 
 describe('story mention → story_mention automation', () => {

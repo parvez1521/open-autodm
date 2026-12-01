@@ -56,8 +56,12 @@ const NAV = {
 
 /**
  * Shared nav groups, used by both the desktop sidebar and the mobile
- * drawer. The active item is marked by its filled row surface and
- * medium weight only.
+ * drawer. The active item is marked by the logo-gradient fill
+ * (orange #F97316 → pink #EC4899, theme rework 2026-12-01) with
+ * obsidian text and icon — the old flat-lavender pill washed out
+ * on the dark ground, and a cream icon on it was near-invisible.
+ * Inactive items read in warm cream at 75% so they stay clearly
+ * legible next to the active pill.
  *
  * Setup Wizard (owner directive, 2026-11-10): the item renders ONLY
  * when `isAdmin` — a server-computed boolean from the (main) layout
@@ -112,11 +116,11 @@ function NavGroups({
                                         "group relative flex items-center h-8 rounded-md text-[13px] transition-colors",
                                         collapsed ? "justify-center" : "px-2.5 gap-2.5",
                                         isActive
-                                            ? "bg-side text-obsidian font-semibold"
-                                            : "text-muted-foreground hover:text-foreground hover:bg-side/50"
+                                            ? "bg-[linear-gradient(120deg,#F97316,#EC4899)] text-obsidian font-semibold"
+                                            : "text-foreground/75 hover:text-foreground hover:bg-side/15"
                                     )}
                                 >
-                                    <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-foreground" : "")} />
+                                    <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-obsidian" : "")} />
                                     {!collapsed && <span className="truncate">{item.name}</span>}
                                 </Link>
                             );

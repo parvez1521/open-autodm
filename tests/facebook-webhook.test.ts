@@ -472,14 +472,15 @@ describe('Facebook trigger cards (UI)', () => {
     expect(src).toContain('channel !== "facebook" || showFacebookTriggers');
   });
 
-  it('ConfigureStep gates require-follow, lead form and follow-ups off for Facebook types', () => {
+  it('ConfigureStep gates require-follow and follow-ups off for Facebook types', () => {
     const src = readFileSync(
       join(__dirname, '..', 'src/components/automations/new-flow/steps/ConfigureStep.tsx'),
       'utf8',
     );
     expect(src).toContain('flowType === "fb-comment-dm" || flowType === "fb-dm-reply"');
     expect(src).toContain('Facebook has no "follows the Page"');
-    expect(src).toContain('Lead forms are not supported for');
-    expect(src).toContain('not supported\n                    for Facebook in v1');
+    // Lead form removed 2026-12-01 (owner order): there is no lead-form
+    // gate left to pin — the response type itself is gone.
+    expect(src).not.toContain('lead_form');
   });
 });

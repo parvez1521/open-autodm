@@ -99,7 +99,7 @@ function seedAll(): void {
             { id: 'b2', title: 'Second link', link: 'https://example.com/b' },
           ],
         },
-        { id: 'r2', type: 'lead_form', content: 'Drop your email', leadFields: ['email'] },
+        { id: 'r2', type: 'text', content: 'Drop your email' },
       ],
       trigger_config: { mode: 'any' },
       flow_graph: { nodes: [{ id: 't1', type: 'trigger', data: {} }], edges: [] },
@@ -323,14 +323,14 @@ describe('duplicate automation', () => {
     expect(copy['ai_reply_language']).toBe('hinglish');
     expect(copy['trigger_config']).toEqual({ mode: 'any' });
     expect(copy['flow_graph']).toEqual({ nodes: [{ id: 't1', type: 'trigger', data: {} }], edges: [] });
-    // Both link buttons + the lead-form response survive the copy.
+    // Both link buttons + the second text response survive the copy.
     const responses = copy['dm_responses'] as Array<{ type: string; buttons?: Array<{ title: string; link: string }> }>;
     expect(responses).toHaveLength(2);
     expect(responses[0]!.buttons).toEqual([
       { id: 'b1', title: 'Get it now!', link: 'https://example.com/a' },
       { id: 'b2', title: 'Second link', link: 'https://example.com/b' },
     ]);
-    expect(responses[1]!.type).toBe('lead_form');
+    expect(responses[1]!.type).toBe('text');
 
     // The source row is untouched.
     const source = fake.rows('automations').find((r) => r['id'] === AUTO_IG)!;

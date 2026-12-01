@@ -12,8 +12,8 @@
  * kar do"): the whole site now runs the dark system the owner
  * approved on Open Caption the same night — warm near-black
  * #141412 ground, #1C1C1A / #232320 surfaces, cream #FFFFEB text,
- * and the same accents (lavender #F0D7FF, emerald #34D399, orange
- * #FFA946). This supersedes the cream/light restyle of 2026-11-09.
+ * and the logo accents (pink #EC4899, emerald #34D399, orange
+ * #F97316). This supersedes the cream/light restyle of 2026-11-09.
  * Type and every animation concept are unchanged. The theme is
  * dark-only: :root carries the dark tokens and the .dark block
  * mirrors them, so no persisted preference can resurrect a light
@@ -23,9 +23,9 @@
 @theme {
   /* Reference palette (dark roles) */
   --color-major: #141412;
-  --color-side: #F0D7FF;
+  --color-side: #F97316;
   --color-emerald-accent: #34D399;
-  --color-orange-accent: #FFA946;
+  --color-orange-accent: #F97316;
   --color-obsidian: #1A1A1A;
   --color-muted-beige: #E4E4D0;
 
@@ -51,7 +51,7 @@
      correct ink. */
   --color-white: #FFFFEB;
 
-  --color-primary-base: #FFA946;
+  --color-primary-base: #F97316;
   --color-secondary-base: #34D399;
   --color-danger-base: #EF4444;
 
@@ -128,7 +128,7 @@
   --popover: #232320;
   --popover-foreground: #FFFFEB;
 
-  --primary: #FFA946;
+  --primary: #F97316;
   --primary-foreground: #1A1A1A;
 
   --secondary: #34D399;
@@ -137,7 +137,7 @@
   --muted: #232320;
   --muted-foreground: #D6D6DE;
 
-  --accent: #F0D7FF;
+  --accent: #EC4899;
   --accent-foreground: #1A1A1A;
 
   /* One step brighter than the light theme's #DC2626 so the token
@@ -148,7 +148,7 @@
 
   --border: #2F2F37;
   --input: #2F2F37;
-  --ring: #FFA946;
+  --ring: #F97316;
 }
 
 .dark {
@@ -165,7 +165,7 @@
   --popover: #232320;
   --popover-foreground: #FFFFEB;
 
-  --primary: #FFA946;
+  --primary: #F97316;
   --primary-foreground: #1A1A1A;
 
   --secondary: #34D399;
@@ -174,7 +174,7 @@
   --muted: #232320;
   --muted-foreground: #D6D6DE;
 
-  --accent: #F0D7FF;
+  --accent: #EC4899;
   --accent-foreground: #1A1A1A;
 
   --destructive: #EF4444;
@@ -182,7 +182,7 @@
 
   --border: #2F2F37;
   --input: #2F2F37;
-  --ring: #FFA946;
+  --ring: #F97316;
 }
 
 @layer base {
@@ -246,9 +246,9 @@ em,
   background-color: #F97316;
 }
 
-/* Text selection takes the lavender side tint (reference). */
+/* Text selection takes the logo pink (theme rework 2026-12-01). */
 ::selection {
-  background: #F0D7FF;
+  background: #EC4899;
   color: #1A1A1A;
 }
 
@@ -313,7 +313,7 @@ em,
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: conic-gradient(from var(--angle), #FFA946, #34D399, #F0D7FF, #FFFFEB, #FFA946);
+  background: conic-gradient(from var(--angle), #F97316, #34D399, #EC4899, #FFFFEB, #F97316);
   animation: rotate-conic 3s linear infinite;
   z-index: -1;
 }
@@ -336,7 +336,7 @@ em,
 }
 
 .gradient-text-sweep {
-  background: linear-gradient(90deg, #FFFFEB, #FFA946, #34D399, #FFFFEB);
+  background: linear-gradient(90deg, #FFFFEB, #F97316, #34D399, #FFFFEB);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -399,13 +399,13 @@ em,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #F0D7FF;
+  background: #F97316;
   border: 2px solid #141412;
   border-radius: 6px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #FFA946;
+  background: #EC4899;
 }
 
 /* Open AutoDM loader bar - an orange segment slides across the track.

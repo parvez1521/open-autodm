@@ -20,9 +20,6 @@
  *    only path. A flow_graph on an FB automation is ignored.
  *  - NO Traffic Guard. That feature is Instagram-only (its columns do not
  *    exist on facebook_pages). The circuit breaker (paused_until) IS shared.
- *  - NO lead-form capture. lead_form responses are skipped with a debug
- *    log (the UI hides the lead-form response type for Facebook); the ask
- *    text is never sent without a capture behind it.
  *  - NO scheduled follow-ups. follow_up columns exist on the automation
  *    row but the UI hides the section for Facebook; nothing schedules them.
  *  - NO ask-to-follow gate. Facebook's profile API has no "follows the
@@ -363,7 +360,6 @@ async function sendOneFacebookResponse(
  * Best-effort sequential delivery of configured responses for the 1-step
  * flow (no reveal button). Per-response failures are logged and skipped —
  * the opening DM already went out, so a retry could never resend it.
- * lead_form responses are skipped (no Facebook lead capture in v1).
  */
 async function deliverFacebookResponsesBestEffort(
   payload: AutoDmJobPayload,
@@ -385,14 +381,6 @@ async function deliverFacebookResponsesBestEffort(
   }
   let sent = 0;
   for (const [idx, response] of trackedResponses.entries()) {
-    if (response.type === 'lead_form') {
-      debugLog('worker', 'warn', 'fb_responses_send', 'skipped',
-        `Response ${idx + 1} is a lead form - no Facebook lead capture in v1, skipped`, {
-          responseIndex: idx + 1,
-          userId,
-        });
-      continue;
-    }
     if (!response.content?.trim() && response.type !== 'card') continue;
     if (sent > 0) await interMessageJitter();
     try {
@@ -638,7 +626,7 @@ export async function processFacebookAutoDmJob(payload: AutoDmJobPayload, attemp
     if (!automation.dm_opening_message_enabled || !automation.dm_opening_message.trim()) {
       // Opening message is off - the FIRST response becomes the initial DM.
       const responses = automation.dm_responses ?? [];
-      const firstResponse = responses.find((r) => r.type !== 'lead_form' && (r.content?.trim() || r.type === 'card'));
+      const firstResponse = responses.find((r) => (r.content?.trim() || r.type === 'card'));
       if (!firstResponse) {
         logEvent('info', 'fb_opening_dm', 'skipped', 'Opening DM disabled and no responses configured - nothing to send', {});
         await markFbJobStatus(db, payload, 'skipped', 'DM disabled');
@@ -1102,14 +1090,6 @@ export async function processFacebookFollowUpDmJob(payload: AutoDmJobPayload): P
   let lastMessageText = '';
   let deliveredCount = 0;
   for (const [idx, response] of responsesToSend.entries()) {
-    if (response.type === 'lead_form') {
-      logEvent('warn', 'fb_responses_send', 'skipped',
-        `Response ${idx + 1} is a lead form - no Facebook lead capture in v1, skipped`, {
-          responseIndex: idx + 1,
-          type: response.type,
-        });
-      continue;
-    }
     if (!response.content?.trim() && response.type !== 'card') continue;
     if (deliveredCount > 0) await interMessageJitter();
 

@@ -48,7 +48,7 @@ export type CardButton = {
 
 export type DMResponse = {
     id: string;
-    type: "text" | "card" | "ask_follow" | "lead_form";
+    type: "text" | "card" | "ask_follow";
     content: string;
     buttonTitle?: string;
     buttonLink?: string;
@@ -60,8 +60,6 @@ export type DMResponse = {
     cardTitle?: string;
     cardSubtitle?: string;
     cardButtons?: CardButton[];
-    /** Lead-form responses: which contact fields the ask collects. */
-    leadFields?: ("email" | "phone")[];
 };
 
 export type AutomationFlowData = {
@@ -373,7 +371,7 @@ export function NewAutomationModal({ isOpen, onClose, editAutomation, accountId,
         const isComment = dbType === "comment_dm" || dbType === "fb_comment_dm";
         const isReelDm = dbType === "reel_dm";
         // Facebook v1 (2026-11-19): no require-follow (no Page-follow
-        // signal), no lead form, no scheduled follow-ups — the API
+        // signal), no scheduled follow-ups — the API
         // rejects those fields with 400, so they are forced off here
         // even if a draft carried them (e.g. an older saved funnel).
         const isFacebook = dbType === "fb_comment_dm" || dbType === "fb_dm_reply";

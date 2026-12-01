@@ -171,16 +171,13 @@ export async function POST(request: Request): Promise<Response> {
 
   // Facebook v1 limits (the UI hides these for FB; the API enforces them):
   // no require-follow (no follow signal on Facebook), no scheduled
-  // follow-ups, no lead-form capture.
+  // follow-ups.
   if (isFacebook) {
     if (data.askToFollowEnabled) {
       return Response.json({ error: 'Validation failed - askToFollow is not available for Facebook automations' }, { status: 400 });
     }
     if (data.followUpEnabled) {
       return Response.json({ error: 'Validation failed - scheduled follow-ups are not available for Facebook automations' }, { status: 400 });
-    }
-    if (data.dmResponses.some((r) => r.type === 'lead_form')) {
-      return Response.json({ error: 'Validation failed - lead-form responses are not available for Facebook automations' }, { status: 400 });
     }
   }
 
@@ -453,9 +450,6 @@ async function p18CreateAutomation(
     }
     if (data.followUpEnabled) {
       return Response.json({ error: 'Validation failed - scheduled follow-ups are not available for Facebook automations' }, { status: 400 });
-    }
-    if (data.dmResponses.some((r) => r.type === 'lead_form')) {
-      return Response.json({ error: 'Validation failed - lead-form responses are not available for Facebook automations' }, { status: 400 });
     }
   }
 

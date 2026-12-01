@@ -19,7 +19,6 @@ import { recordAndEvaluateCommentTraffic } from '@/lib/trafficGuard/tracker';
 import { isOptOutIntent, recordRecipientOptOut, isRecipientSuppressed } from '@/lib/automation/optOut';
 import { scheduleFollowUpMessage } from '@/lib/automation/followUps';
 import { extractInstagramShortcode, decodeInstagramShortcode } from '@/lib/instagram/postUrl';
-import { captureLeadReply } from '@/lib/automation/leadCapture';
 import type {
   MetaWebhookBody,
   MetaCommentChangeValue,
@@ -498,30 +497,6 @@ async function processDmEvent(
 
         return jobId ? 1 : 0;
       }
-    }
-  }
-
-  // ── Lead-form answer (2026-11-17) ─────────────────────────────────────
-  // A free-text reply to a lead-form ask ("What's your email?") is an
-  // answer, not a new trigger: when it validates as the requested field
-  // it is stored as a lead submission and the message is consumed here,
-  // so it never also fires a keyword automation. Runs after session-tap
-  // routing (a button tap is never a lead answer) and before the
-  // shared-Reel / keyword paths. A non-matching reply falls through.
-  if (message?.text) {
-    const captured = await captureLeadReply(db, {
-      instagramAccountId,
-      audienceIgUserId: messaging.sender.id,
-      text: message.text,
-    });
-    if (captured) {
-      logEvent('info', 'lead_captured', 'ok',
-        `Lead captured from ${messaging.sender.id} (${captured.field}) via automation ${captured.automationId}`, {
-          senderId: messaging.sender.id,
-          field: captured.field,
-          automationId: captured.automationId,
-        });
-      return 1;
     }
   }
 

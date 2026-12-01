@@ -24,7 +24,7 @@ export const MAX_DM_OPENING_VARIATIONS = 5;
 
 export const DMResponseSchema = z.object({
   id: z.string(),
-  type: z.enum(['text', 'card', 'ask_follow', 'lead_form']),
+  type: z.enum(['text', 'card', 'ask_follow']),
   content: z.string(),
   buttonTitle: z.string().optional(),
   buttonLink: z.string().optional(),
@@ -35,8 +35,6 @@ export const DMResponseSchema = z.object({
   cardTitle: z.string().optional(),
   cardSubtitle: z.string().optional(),
   cardButtons: z.array(z.object({ id: z.string(), title: z.string(), link: z.string() })).optional(),
-  /** Lead-form responses: which contact fields the ask collects (1-2 of email/phone). */
-  leadFields: z.array(z.enum(['email', 'phone'])).min(1).max(2).optional(),
 });
 
 /** Language for AI-generated drafts/replies (2026-11-17): English or Hinglish (Hindi in Roman script). */

@@ -4,11 +4,11 @@
  * Caption restyle of 2026-11-09 for Open AutoDM: the site now runs
  * the dark system the owner approved on Open Caption — warm
  * near-black #141412 ground, #1C1C1A / #232320 surfaces, cream
- * #FFFFEB text, accents unchanged (lavender #F0D7FF, emerald
- * #34D399, orange #FFA946). Typography and all restyle animations
- * stay; the logo is the original solid orange (the 2026-11-12 UI
- * fix port restored it — the 2026-11-09 orange->emerald gradient
- * is gone; "logo pehle waala hi rakh").
+ * #FFFFEB text, logo accents (pink #EC4899, emerald #34D399,
+ * orange #F97316 — theme rework 2026-12-01, was lavender #F0D7FF
+ * and amber #FFA946). Typography and all restyle animations
+ * stay; the logo is the orange-to-pink gradient (owner order
+ * 2026-11-30).
  *
  * These pins keep the dark token set from silently drifting back
  * to a light palette, and keep the theme pinned dark-only.
@@ -45,10 +45,16 @@ describe("dark theme — token layer (2026-11-10)", () => {
     expect(css).not.toContain("--muted: #F4F4E0;");
   });
 
-  it("accents are unchanged from the restyle palette", () => {
-    expect(css).toContain("--color-side: #F0D7FF;");
+  it("accents match the logo pink/orange identity (theme rework 2026-12-01)", () => {
+    expect(css).toContain("--color-side: #F97316;");
     expect(css).toContain("--color-emerald-accent: #34D399;");
-    expect(css).toContain("--color-orange-accent: #FFA946;");
+    expect(css).toContain("--color-orange-accent: #F97316;");
+    expect(css).toContain("--primary: #F97316;");
+    expect(css).toContain("--accent: #EC4899;");
+    expect(css).toContain("--ring: #F97316;");
+    // No lavender survives in the theme tokens.
+    expect(css).not.toContain("#F0D7FF");
+    expect(css).not.toContain("#FFA946");
   });
 
   it("the sand scale is inverted (dark end first)", () => {
@@ -62,10 +68,10 @@ describe("dark theme — token layer (2026-11-10)", () => {
     );
     // Sweep anchor: cream (was obsidian in the light theme).
     expect(css).toContain(
-      "background: linear-gradient(90deg, #FFFFEB, #FFA946, #34D399, #FFFFEB);",
+      "background: linear-gradient(90deg, #FFFFEB, #F97316, #34D399, #FFFFEB);",
     );
     // Conic CTA ring keeps a visible light stop on dark.
-    expect(css).toContain("#F0D7FF, #FFFFEB, #FFA946");
+    expect(css).toContain("#EC4899, #FFFFEB, #F97316");
   });
 });
 
@@ -91,9 +97,10 @@ describe("dark theme — pinning and surfaces (2026-11-10)", () => {
     ).toBe(false);
   });
 
-  it("the sidebar's active item pairs lavender with obsidian text", () => {
+  it("the sidebar's active item pairs the logo gradient with obsidian text (theme rework 2026-12-01)", () => {
     const sidebar = read("components/dashboard/Sidebar.tsx");
-    expect(sidebar).toContain("bg-side text-obsidian font-semibold");
+    expect(sidebar).toContain("bg-[linear-gradient(120deg,#F97316,#EC4899)] text-obsidian font-semibold");
+    expect(sidebar).not.toContain("bg-side text-obsidian font-semibold");
     expect(sidebar).not.toContain("bg-side text-foreground");
   });
 

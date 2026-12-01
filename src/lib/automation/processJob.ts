@@ -32,7 +32,6 @@ import { decrypt } from '@/lib/crypto';
 import { getEnv, getAppUrl } from '@/lib/env';
 import { trackLink, rewriteResponseLinks } from '@/lib/automation/linkTracking';
 import { getTextLinkButtons, formatInlineLinkButtons } from '@/lib/automation/responseButtons';
-import { recordLeadAsk } from '@/lib/automation/leadCapture';
 import type { AutoDmJobPayload, AutomationRow, InstagramAccountRow, DMResponse } from '@/lib/types';
 import {
   sendInstagramDm,
@@ -163,19 +162,6 @@ async function deliverResponsesBestEffort(
         accessToken
       );
       sent += 1;
-      // Lead form (2026-11-17): the ask was just sent — record a pending
-      // capture so the audience member's next reply can be stored as a
-      // lead. The ask text itself was already delivered above as a plain
-      // message; only the capture bookkeeping happens here.
-      if (response.type === 'lead_form') {
-        await recordLeadAsk(db, {
-          automationId: payload.automationId,
-          instagramAccountId: payload.instagramAccountId,
-          audienceIgUserId: payload.triggerUserId,
-          fields: (response.leadFields ?? ['email']) as ('email' | 'phone')[],
-          responseId: response.id,
-        });
-      }
       debugLog('worker', 'info', 'responses_send', 'ok', `Response ${idx + 1}/${responses.length} sent (1-step flow)`, {
         responseIndex: idx + 1,
         type: response.type,
@@ -1562,17 +1548,6 @@ export async function processFollowUpDmJob(payload: AutoDmJobPayload): Promise<v
       }
     }
     deliveredCount += 1;
-    // Lead form (2026-11-17): the ask was just sent — record a pending
-    // capture so the audience member's next reply can be stored as a lead.
-    if (response.type === 'lead_form') {
-      await recordLeadAsk(db, {
-        automationId: payload.automationId,
-        instagramAccountId: payload.instagramAccountId,
-        audienceIgUserId: payload.triggerUserId,
-        fields: (response.leadFields ?? ['email']) as ('email' | 'phone')[],
-        responseId: response.id,
-      });
-    }
     logEvent( 'info', 'responses_send', 'ok', `Response ${idx + 1}/${automation.dm_responses.length} sent`, {
       responseIndex: idx + 1,
       type: response.type,

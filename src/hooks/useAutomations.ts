@@ -72,7 +72,7 @@ export interface AutomationFromDB {
 
 export interface DMResponse {
   id: string;
-  type: 'text' | 'card' | 'ask_follow' | 'lead_form';
+  type: 'text' | 'card' | 'ask_follow';
   content: string;
   buttonTitle?: string;
   buttonLink?: string;
@@ -84,8 +84,6 @@ export interface DMResponse {
   cardTitle?: string;
   cardSubtitle?: string;
   cardButtons?: { id: string; title: string; link: string }[];
-  /** Lead-form responses: which contact fields the ask collects. */
-  leadFields?: ('email' | 'phone')[];
 }
 
 export interface CreateAutomationPayload {

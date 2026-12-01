@@ -8,7 +8,7 @@ export type AutomationType = 'comment_dm' | 'dm_reply' | 'story_reply' | 'reel_d
 
 /** Which Meta surface an automation runs on. 'instagram' is the legacy default. */
 export type AutomationChannel = 'instagram' | 'facebook';
-export type DMResponseType = 'text' | 'card' | 'ask_follow' | 'lead_form';
+export type DMResponseType = 'text' | 'card' | 'ask_follow';
 
 /** Language for AI-generated drafts/replies on an automation. 'hinglish' is Hindi written in Roman script. */
 export type AiReplyLanguage = 'en' | 'hinglish';
@@ -31,8 +31,6 @@ export interface DMResponse {
   cardTitle?: string;
   cardSubtitle?: string;
   cardButtons?: CardButton[];
-  /** Lead-form responses: which contact fields the ask collects. */
-  leadFields?: ('email' | 'phone')[];
 }
 
 // ── Canonical Flow Graph (RP …000009, ported Phase 5) ─────────────────────

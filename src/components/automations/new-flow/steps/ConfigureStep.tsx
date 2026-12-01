@@ -530,63 +530,6 @@ function TextEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
     );
 }
 
-/* ─── Lead form editor ───
- * A lead_form response sends its ask text as a plain DM, then stores the
- * audience member's next reply as a lead (email and/or phone) when it
- * looks like the requested value. Captured values are stored as leads.
- * At least one field must stay selected. */
-function LeadFormEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<DMResponse>) => void }) {
-    const fields = res.leadFields ?? ["email"];
-    const toggleField = (field: "email" | "phone") => {
-        const next = fields.includes(field)
-            ? fields.filter(f => f !== field)
-            : [...fields, field];
-        // Never allow zero fields — an ask with nothing to collect is meaningless.
-        if (next.length === 0) return;
-        onUpdate({ leadFields: next });
-    };
-
-    return (
-        <div className="space-y-2.5">
-            <div className="relative">
-                <textarea
-                    value={res.content}
-                    onChange={e => onUpdate({ content: e.target.value })}
-                    maxLength={1000}
-                    rows={3}
-                    placeholder="e.g. What's your email? I'll send the guide there."
-                    className={textareaCls}
-                />
-                <span className="absolute bottom-2 right-3 text-[10px] text-muted-foreground tabular-nums">{res.content.length}/1000</span>
-            </div>
-            <div>
-                <label className="micro-label block mb-1.5">Collect</label>
-                <div className="flex gap-1.5">
-                    {(["email", "phone"] as const).map(field => (
-                        <button
-                            key={field}
-                            type="button"
-                            onClick={() => toggleField(field)}
-                            aria-pressed={fields.includes(field)}
-                            className={cn(
-                                "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium border transition-colors capitalize",
-                                fields.includes(field)
-                                    ? "border-foreground/40 bg-muted text-foreground"
-                                    : "border-border text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            {field === "email" ? "Email" : "Phone"}
-                        </button>
-                    ))}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5">
-                    Their next reply is saved as a lead when it looks like {fields.join(" or ")}.
-                </p>
-            </div>
-        </div>
-    );
-}
-
 /* ─── Response block ─── */
 function ResponseBlock({ res, idx, onUpdate, onDelete }: {
     res: DMResponse;
@@ -595,7 +538,7 @@ function ResponseBlock({ res, idx, onUpdate, onDelete }: {
     onDelete: () => void;
 }) {
     const [open, setOpen] = useState(true);
-    const typeLabel = res.type === "card" ? "Card message" : res.type === "lead_form" ? "Lead form" : "Text message";
+    const typeLabel = res.type === "card" ? "Card message" : "Text message";
 
     return (
         <div className="border border-border rounded-lg overflow-hidden">
@@ -625,9 +568,7 @@ function ResponseBlock({ res, idx, onUpdate, onDelete }: {
                         <div className="p-3">
                             {res.type === "card"
                                 ? <CardEditor res={res} onUpdate={onUpdate} />
-                                : res.type === "lead_form"
-                                    ? <LeadFormEditor res={res} onUpdate={onUpdate} />
-                                    : <TextEditor res={res} onUpdate={onUpdate} />
+                                : <TextEditor res={res} onUpdate={onUpdate} />
                             }
                         </div>
                     </motion.div>
@@ -684,7 +625,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
     const isStoryMention = flowType === "story-mention";
     const isReelDm = flowType === "reel-dm";
     /** Facebook triggers (2026-11-19) — no require-follow (no Page-follow
-     *  signal), no lead form and no scheduled follow-ups in v1; the API
+     *  signal) and no scheduled follow-ups in v1; the API
      *  rejects those fields with 400. */
     const isFacebook = flowType === "fb-comment-dm" || flowType === "fb-dm-reply";
     // Post-targeted flows (comment-dm, reel-dm, fb-comment-dm) show the selected post.
@@ -700,7 +641,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
     // label with no trigger bubble (the phone renders the label alone).
     const previewTriggerText = isAnyMode ? (isStory ? "Love this! 🔥" : isStoryMention ? "" : "Hey! 👋") : (data.keywords[0] ?? "DIET");
 
-    const addResponse = (type: "text" | "card" | "lead_form") => {
+    const addResponse = (type: "text" | "card") => {
         onUpdate({
             dmResponses: [
                 ...data.dmResponses,
@@ -709,7 +650,6 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
                     type,
                     content: "",
                     ...(type === "card" ? { cardTitle: "", cardSubtitle: "", cardButtons: [] } : {}),
-                    ...(type === "lead_form" ? { leadFields: ["email"] as ("email" | "phone")[] } : {}),
                 },
             ],
         });
@@ -1168,17 +1108,6 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
                                 >
                                     <SquaresFour className="w-3.5 h-3.5" /> Card message
                                 </button>
-                                {/* Lead forms are not supported for
-                                    Facebook in v1 (API rejects them). */}
-                                {!isFacebook && (
-                                <button
-                                    onClick={() => canAddMoreResponses && addResponse("lead_form")}
-                                    disabled={!canAddMoreResponses}
-                                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                >
-                                    <Chat className="w-3.5 h-3.5" /> Lead form
-                                </button>
-                                )}
                             </div>
 
                             <AiDraftControl
