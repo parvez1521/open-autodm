@@ -1,0 +1,538 @@
+import type { Metadata } from "next";
+import { ArrowRight, Check, ShieldCheck } from "@/components/phosphor";
+import { LogoMark, LogoWordmark } from "@/components/ui/Logo";
+import { Reveal, RevealRule } from "@/components/home/Reveal";
+import { JsonLd } from "@/components/seo/JsonLd";
+import {
+  breadcrumbJsonLd,
+  faqPageJsonLd,
+  softwareApplicationJsonLd,
+  type FaqEntry,
+} from "@/lib/seo/schema";
+import { PLANS } from "@/lib/billing/catalogue";
+
+/**
+ * /instagram-automation — SEO page (batch 2, 2026-12-02, page 3).
+ * "Instagram Automation" with the broad angle: everything the
+ * product actually automates — comment triggers, public replies,
+ * DM follow-ups, story replies and mentions, DM keywords, AI
+ * drafting, templates, analytics, traffic guard, duplication —
+ * plus the Facebook Page automations the same dashboard runs.
+ * ONLY verified features are claimed (code-verified this pass:
+ * follow-up messages with delay, AI drafting generations, templates
+ * Giveaway / Free guide / Waitlist, analytics page, traffic guard,
+ * duplicate automation, FB comment funnels with per-comment dedupe
+ * and Meta's 7-day private-reply window). No testimonials, no
+ * ratings, no invented numbers. Every trial mention carries
+ * "once billing is switched on".
+ */
+const TITLE = "Instagram Automation: Automate Comments, Replies and DMs";
+const DESCRIPTION =
+  "Instagram automation that answers comments, sends DMs and follows up automatically — comment triggers, story replies, AI drafting and analytics, unlimited DMs on every plan.";
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/instagram-automation" },
+  openGraph: {
+    title: `${TITLE} | open-autoDM`,
+    description: DESCRIPTION,
+    url: "/instagram-automation",
+  },
+  twitter: {
+    title: `${TITLE} | open-autoDM`,
+    description: DESCRIPTION,
+  },
+};
+
+const FAQS: readonly FaqEntry[] = [
+  {
+    q: "What does Instagram automation do?",
+    a: "It answers your audience for you: a keyword comment gets a public reply and a DM with your link, a Reel share gets a thank-you DM, a story reply gets answered in the DM thread, and a DM with a keyword gets the answer you wrote. Follow-up messages, AI drafting help and analytics run on top of the same automations.",
+  },
+  {
+    q: "What parts of Instagram can it automate?",
+    a: "Comments (keyword or every comment on a post), Reel shares, story replies, story mentions, and direct messages with a keyword. The same dashboard also runs Facebook Page comment automations. What it does not do is post for you, follow people, or like comments — it answers the audience you already have.",
+  },
+  {
+    q: "Does Instagram automation work on regular posts or only Reels?",
+    a: "It works on both. Comment triggers match on the post ID with no media-type filter, so a keyword comment on a photo or carousel post fires the same way as one on a Reel. Only the DM-share trigger is Reel-specific, because only Reels can be shared that way.",
+  },
+  {
+    q: "Can it write the replies for me?",
+    a: "Yes, with limits. AI drafting can help write DM text and replies, and the amount depends on your plan: 20 generations a month on Free, 100 on Starter, 500 on Growth and 2,000 on Pro. You always review what it writes before the automation goes live.",
+  },
+  {
+    q: "Is Instagram automation safe for my account?",
+    a: "It runs through the official Meta API on OpenDM's own Meta app, approved by Meta for Instagram. You never type your Instagram password into open-autoDM. Built-in caps apply on every plan: at most 180 DMs per hour, the 24-hour messaging window checked before every send, and 1 DM per person per automation per day.",
+  },
+  {
+    q: "How much does Instagram automation cost?",
+    a: "The Free plan is ₹0 and includes unlimited DMs and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed, once billing is switched on.",
+  },
+];
+
+const inr = (minor: number) => `₹${(minor / 100).toLocaleString("en-IN")}`;
+
+export default function InstagramAutomationPage() {
+  const selfServe = PLANS.filter((p) => !p.customPricing);
+  const enterprise = PLANS.find((p) => p.customPricing);
+
+  return (
+    <div className="relative min-h-screen bg-background text-foreground">
+      <JsonLd data={softwareApplicationJsonLd()} />
+      <JsonLd data={faqPageJsonLd(FAQS)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Instagram Automation", path: "/instagram-automation" },
+        ])}
+      />
+
+      {/* Header — mirrors the landing chrome. */}
+      <header className="relative z-10 border-b border-border">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-10">
+          <a href="/" className="flex items-center gap-3" aria-label="open-autoDM home">
+            <LogoMark className="h-8 w-8" />
+            <LogoWordmark className="text-[15px]" />
+          </a>
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Sections">
+            <a href="/instagram-automation" className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-foreground">
+              Instagram Automation
+            </a>
+            <a href="/pricing" className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Pricing
+            </a>
+            <a href="#faq" className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              FAQ
+            </a>
+          </nav>
+          <div className="flex items-center gap-2">
+            <a
+              href="/login"
+              className="hidden h-9 items-center rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
+            >
+              Sign in
+            </a>
+            <a
+              href="/get-started"
+              className="inline-flex h-9 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+            >
+              Get started
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        {/* ── Hero ─────────────────────────────────────────── */}
+        <section className="mx-auto max-w-6xl px-5 pb-16 pt-12 sm:pt-16 lg:px-8">
+          <nav aria-label="Breadcrumb" className="text-[13px] text-muted-foreground">
+            <a href="/" className="transition-colors hover:text-foreground">Home</a>
+            <span aria-hidden className="mx-2">/</span>
+            <span className="text-foreground">Instagram Automation</span>
+          </nav>
+          <Reveal className="mt-8 max-w-3xl">
+            <h1 className="font-heading text-[38px] font-bold leading-[1.08] tracking-tight sm:text-5xl">
+              Instagram Automation: your comments, replies and DMs, <em>answered</em>
+            </h1>
+            <p className="mt-5 text-base leading-relaxed text-muted-foreground lg:text-lg lg:leading-relaxed">
+              Instagram automation answers the audience you already have:
+              comments get a public reply and a DM, shares get a
+              thank-you, story replies get answered in the thread, and
+              follow-ups go out on their own. No posting, no following,
+              no liking — just the answering, done the same way every
+              time, through the official Meta API. The Free plan is
+              enough to start.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <span className="conic-glow-pill">
+                <a
+                  href="/get-started"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-obsidian/30 bg-side px-5 text-sm font-bold text-obsidian"
+                >
+                  Start free
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              </span>
+              <a
+                href="/pricing"
+                className="inline-flex h-11 items-center rounded-full border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                See pricing
+              </a>
+            </div>
+          </Reveal>
+          <Reveal className="mt-12 max-w-3xl">
+            <figure>
+              <img
+                src="/images/hero-comments.jpg"
+                alt="Comments on an Instagram post asking for the link"
+                className="w-full rounded-xl border border-border"
+              />
+              <figcaption className="mt-3 text-sm text-muted-foreground">
+                Automation starts where your audience already talks to you: the comments.
+              </figcaption>
+            </figure>
+          </Reveal>
+        </section>
+
+        {/* ── What it automates ────────────────────────────── */}
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20 lg:px-8">
+            <Reveal className="max-w-3xl">
+              <p className="micro-label">The scope</p>
+              <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
+                What Instagram automation <em>covers</em>
+              </h2>
+              <RevealRule className="mt-6 max-w-24" />
+              <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
+                <p>
+                  The honest scope is the answering, not the growing.
+                  Automation watches for five things your audience does
+                  and answers each one: a keyword comment, every comment
+                  on a post, a Reel share, a story reply, a story mention,
+                  and a DM with a keyword. Each one gets its own
+                  automation with its own messages, and one action fires
+                  exactly one automation, so nobody is answered twice for
+                  doing one thing.
+                </p>
+                <p>
+                  What it does not do matters just as much. It does not
+                  post Reels or photos for you, it does not follow people,
+                  and it does not like comments. Those are growth actions
+                  with their own risks, and automating them is how accounts
+                  get restricted. Answering is different: the viewer asked
+                  first, and the automation answers what was asked, in
+                  public and in the DM.
+                </p>
+                <p>
+                  The same dashboard also runs Facebook Page comment
+                  automations, for creators who run a Page alongside
+                  Instagram. Facebook matching is per comment, and
+                  Facebook replies use Meta&apos;s 7-day private-reply
+                  window. The Instagram side is the same idea with
+                  Instagram&apos;s own rules: the 24-hour messaging window
+                  checked before every send.
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ── The pieces ───────────────────────────────────── */}
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20 lg:px-8">
+            <Reveal className="max-w-2xl">
+              <p className="micro-label">The pieces</p>
+              <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
+                Everything that runs <em>inside</em> the automation
+              </h2>
+              <RevealRule className="mt-6 max-w-24" />
+            </Reveal>
+            <div className="mt-10 grid gap-6 sm:grid-cols-2">
+              {[
+                {
+                  name: "Comment triggers",
+                  body: "A keyword comment or every comment on a post starts the flow: public reply under the comment, then a DM with your link. Matching is exact and case-insensitive, and it works on Reels and regular posts alike.",
+                },
+                {
+                  name: "Public auto-replies",
+                  body: "The reply everyone sees. It confirms the comment worked and shows other viewers that commenting gets an answer, which brings in more comments.",
+                },
+                {
+                  name: "DM follow-ups",
+                  body: "An optional second message after a delay you set, 60 minutes by default. It checks in with people who got the DM, without you remembering to chase anyone.",
+                },
+                {
+                  name: "Story replies and mentions",
+                  body: "A story reply routes to a story-reply automation in the DM thread it opened. A mention in someone else's story fires its own automation, so you can thank them or send something back.",
+                },
+                {
+                  name: "AI drafting",
+                  body: "AI help writing DM text and replies: 20 generations a month on Free, 100 on Starter, 500 on Growth and 2,000 on Pro. You review what it writes before anything goes live.",
+                },
+                {
+                  name: "Analytics and duplication",
+                  body: "Analytics show how many DMs each automation sent, so you can see which post is working. A working automation can be duplicated with its trigger, replies and follow-up intact, then pointed at a new post.",
+                },
+              ].map((t) => (
+                <Reveal key={t.name}>
+                  <h3 className="font-heading text-lg font-semibold">{t.name}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t.body}</p>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── How a day looks ──────────────────────────────── */}
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20 lg:px-8">
+            <Reveal className="max-w-3xl">
+              <p className="micro-label">A day with it on</p>
+              <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
+                What changes when it is <em>running</em>
+              </h2>
+              <RevealRule className="mt-6 max-w-24" />
+              <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
+                <p>
+                  The first change is the inbox. Instead of a pile of
+                  unread comments and DMs waiting for a free hour, each
+                  one is answered within moments of arriving. The creator
+                  opens the app to check what happened, not to catch up
+                  on what was missed. The analytics page shows which
+                  automations sent DMs and how many, so the working posts
+                  are visible at a glance.
+                </p>
+                <p>
+                  The second change is the comments section. Every public
+                  reply is visible proof that commenting gets an answer,
+                  so more viewers comment, and each new comment is another
+                  chance for the same loop to run. The automation does not
+                  only answer the audience; it teaches new viewers how to
+                  reach you.
+                </p>
+                <p>
+                  The third change is the follow-up. People who got the DM
+                  but did not tap through get a second touch an hour
+                  later, written once and sent by the workflow. Nothing
+                  about this needs the creator to be online: the triggers,
+                  the replies, the follow-ups and the caps all run on
+                  their own, and the traffic guard pauses sending
+                  automatically when volume spikes, then resumes when it
+                  settles.
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ── Templates ────────────────────────────────────── */}
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20 lg:px-8">
+            <Reveal className="max-w-3xl">
+              <p className="micro-label">Starting points</p>
+              <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
+                Start from a <em>template</em>, not a blank page
+              </h2>
+              <RevealRule className="mt-6 max-w-24" />
+              <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
+                <p>
+                  Three ready-made templates cover the workflows most
+                  creators run first. Giveaway prefills a comment-to-enter
+                  flow, Free guide prefills a lead-magnet delivery with its
+                  keyword and link response, and Waitlist prefills a DM
+                  keyword flow for people who want in. Each one fills the
+                  builder with its name, trigger, opening message, reveal
+                  button and link response, and you edit the words to
+                  match your voice before turning it on.
+                </p>
+                <p>
+                  Templates are starting points, not finished products.
+                  The keyword, the DM text and the link are yours to
+                  change, and testing from a second account is still the
+                  step that proves the workflow works: comment the keyword
+                  and check the public reply, the DM and the button all
+                  arrive as written.
+                </p>
+                <p>
+                  Everything runs through the official Meta API on
+                  OpenDM&apos;s own Meta app, approved by Meta for
+                  Instagram. You connect with your own Meta login and
+                  grant exactly three permissions: basic profile access,
+                  managing messages and managing comments. No password is
+                  ever typed into open-autoDM.
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ── Safety ───────────────────────────────────────── */}
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20 lg:px-8">
+            <Reveal className="max-w-3xl">
+              <p className="micro-label">Safety</p>
+              <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
+                Safety: what keeps the account <em>safe</em>
+              </h2>
+              <RevealRule className="mt-6 max-w-24" />
+              <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
+                <p>
+                  Automation is only useful if the account stays healthy, so
+                  the caps are built in on every plan, Free included. At
+                  most 180 DMs go out per hour. The 24-hour messaging window
+                  is checked before every send. One person gets at most 1 DM
+                  per automation per day, so a second comment from the same
+                  person does not produce a second DM that day. And a
+                  traffic guard pauses sending automatically when volume
+                  spikes, then resumes when it settles.
+                </p>
+                <p className="flex gap-3">
+                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-secondary" aria-hidden />
+                  <span>
+                    What to avoid anywhere: tools that ask for your Instagram
+                    password, run browser bots that pretend to be you, or
+                    blast messages outside Meta&apos;s windows. Those are the
+                    patterns that get accounts restricted. None of them is
+                    how this works.
+                  </span>
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ── What it costs ────────────────────────────────── */}
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20 lg:px-8">
+            <Reveal className="max-w-2xl">
+              <p className="micro-label">Plans</p>
+              <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
+                What it <em>costs</em>
+              </h2>
+              <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
+                Start Free if you run one account and want the loop working
+                today. Move up when you add accounts or teammates. DMs and
+                automations stay unlimited on every tier, so a Reel that goes
+                viral is a good day, not a bigger bill. Every paid plan
+                starts with a 30-day free trial, no card needed, once billing
+                is switched on.
+              </p>
+              <RevealRule className="mt-6 max-w-24" />
+            </Reveal>
+            <Reveal className="mt-10 overflow-hidden rounded-xl border border-border">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-card text-[12px] uppercase tracking-[0.08em] text-muted-foreground">
+                    <th scope="col" className="px-5 py-3.5 font-semibold">Plan</th>
+                    <th scope="col" className="px-5 py-3.5 font-semibold">Price</th>
+                    <th scope="col" className="px-5 py-3.5 font-semibold">Instagram accounts</th>
+                    <th scope="col" className="px-5 py-3.5 font-semibold">DMs &amp; automations</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border bg-card">
+                  {selfServe.map((plan) => (
+                    <tr key={plan.id}>
+                      <th scope="row" className="px-5 py-4 font-heading font-semibold">
+                        {plan.name}
+                      </th>
+                      <td className="px-5 py-4">
+                        {plan.prices.INR.monthlyMinor === 0
+                          ? "₹0"
+                          : `${inr(plan.prices.INR.monthlyMinor)} / month`}
+                      </td>
+                      <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
+                      <td className="px-5 py-4">Unlimited</td>
+                    </tr>
+                  ))}
+                  {enterprise && (
+                    <tr>
+                      <th scope="row" className="px-5 py-4 font-heading font-semibold">
+                        {enterprise.name}
+                      </th>
+                      <td className="px-5 py-4">Custom</td>
+                      <td className="px-5 py-4">Custom</td>
+                      <td className="px-5 py-4">Unlimited</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </Reveal>
+            <p className="mt-5 text-sm text-muted-foreground">
+              Full comparison on the{" "}
+              <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">
+                pricing page
+              </a>
+              . The flagship explainer is{" "}
+              <a href="/instagram-auto-dm" className="font-medium text-foreground underline underline-offset-4">
+                Instagram Auto DM
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+
+        {/* ── FAQ ──────────────────────────────────────────── */}
+        <section id="faq" className="scroll-mt-16 border-t border-border">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20 lg:px-8">
+            <Reveal className="max-w-2xl">
+              <p className="micro-label">FAQ</p>
+              <h2 className="mt-4 font-heading text-3xl font-semibold leading-[1.05] sm:text-4xl">
+                Frequently asked <em>questions</em>
+              </h2>
+              <RevealRule className="mt-6 max-w-24" />
+            </Reveal>
+            <div className="mt-10 max-w-3xl divide-y divide-border border-y border-border">
+              {FAQS.map((f) => (
+                <div key={f.q} className="py-6">
+                  <h3 className="font-heading text-[15px] font-semibold">{f.q}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
+                </div>
+              ))}
+            </div>
+
+            <Reveal className="mt-14 max-w-3xl">
+              <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+                Automate the answering, keep the <em>creating</em>
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                Create the free account, connect Instagram, and put your
+                first automation live in minutes.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href="/get-started"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+                >
+                  Start free
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+                <a
+                  href="/instagram-dm-automation"
+                  className="inline-flex h-11 items-center rounded-full border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  See the DM workflows
+                </a>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      </main>
+
+      {/* Footer — mirrors the landing footer. */}
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-8 lg:px-10">
+          <div className="flex items-center gap-2.5">
+            <LogoMark className="h-6 w-6" />
+            <span className="text-[13px] text-muted-foreground">open-autoDM</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-5 text-[13px] text-muted-foreground">
+            <a href="/instagram-automation" className="transition-colors hover:text-foreground">
+              Instagram Automation
+            </a>
+            <a href="/pricing" className="transition-colors hover:text-foreground">
+              Pricing
+            </a>
+            <a href="/get-started" className="transition-colors hover:text-foreground">
+              Get started
+            </a>
+            <a href="/privacy-policy" className="transition-colors hover:text-foreground">
+              Privacy Policy
+            </a>
+            <a href="/terms" className="transition-colors hover:text-foreground">
+              Terms
+            </a>
+            <a href="/data-deletion" className="transition-colors hover:text-foreground">
+              Data Deletion
+            </a>
+            <a href="/login" className="transition-colors hover:text-foreground">
+              Sign in
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

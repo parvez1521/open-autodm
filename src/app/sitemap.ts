@@ -8,9 +8,12 @@ import { SITE_URL } from "@/lib/seo/schema";
  * automation, ManyChat alternative, creators, agencies, lead
  * magnet, comment-to-DM feature, templates) plus auto Instagram
  * DM, auto Facebook DM and unlimited auto DM, pricing, get-started
- * and the legal pages. Console/auth routes are excluded (and
- * disallowed in robots.ts besides). Use-case child pages join this
- * list as they ship (phase 2).
+ * and the legal pages. Batch 2 added 2026-12-02: Instagram Auto DM,
+ * Instagram DM Automation, Instagram Automation, Instagram Comment
+ * to DM, Auto Reply Instagram Comments and Instagram Lead
+ * Generation. Console/auth routes are excluded (and disallowed in
+ * robots.ts besides). Use-case child pages join this list as they
+ * ship (phase 2).
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
@@ -37,6 +40,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/auto-instagram-dm", 0.9, "weekly"),
     entry("/auto-facebook-dm", 0.9, "weekly"),
     entry("/unlimited-auto-dm", 0.9, "weekly"),
+    entry("/instagram-auto-dm", 0.9, "weekly"),
+    entry("/instagram-dm-automation", 0.9, "weekly"),
+    entry("/instagram-automation", 0.8, "weekly"),
+    entry("/instagram-comment-to-dm", 0.8, "weekly"),
+    entry("/auto-reply-instagram-comments", 0.8, "weekly"),
+    entry("/instagram-lead-generation", 0.8, "weekly"),
     entry("/pricing", 0.8, "weekly"),
     entry("/get-started", 0.7, "monthly"),
     entry("/privacy-policy", 0.3, "yearly"),
