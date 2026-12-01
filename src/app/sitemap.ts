@@ -2,11 +2,15 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo/schema";
 
 /**
- * sitemap.xml (SEO pass, 2026-11-10, plan P0-3): the public,
- * indexable routes only — home, the /auto-dm keyword landing page,
- * pricing, get-started and the legal pages. Console/auth routes
- * are excluded (and disallowed in robots.ts besides). Use-case
- * child pages join this list as they ship (phase 2).
+ * sitemap.xml (SEO pass, 2026-11-10, plan P0-3; SEO content pages
+ * added 2026-12-01): the public, indexable routes only — home, the
+ * /auto-dm keyword landing page, the seven SEO pages (free
+ * automation, ManyChat alternative, creators, agencies, lead
+ * magnet, comment-to-DM feature, templates) plus auto Instagram
+ * DM, auto Facebook DM and unlimited auto DM, pricing, get-started
+ * and the legal pages. Console/auth routes are excluded (and
+ * disallowed in robots.ts besides). Use-case child pages join this
+ * list as they ship (phase 2).
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
@@ -23,6 +27,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     entry("/", 1.0, "weekly"),
     entry("/auto-dm", 0.9, "weekly"),
+    entry("/free-instagram-dm-automation", 0.9, "weekly"),
+    entry("/alternatives/manychat", 0.9, "weekly"),
+    entry("/for-creators", 0.8, "weekly"),
+    entry("/for-agencies", 0.8, "weekly"),
+    entry("/instagram-dm-lead-magnet-delivery", 0.8, "monthly"),
+    entry("/features/comment-to-dm", 0.8, "monthly"),
+    entry("/templates", 0.7, "monthly"),
+    entry("/auto-instagram-dm", 0.9, "weekly"),
+    entry("/auto-facebook-dm", 0.9, "weekly"),
+    entry("/unlimited-auto-dm", 0.9, "weekly"),
     entry("/pricing", 0.8, "weekly"),
     entry("/get-started", 0.7, "monthly"),
     entry("/privacy-policy", 0.3, "yearly"),

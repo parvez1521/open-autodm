@@ -1,11 +1,12 @@
 import { ImageResponse } from "next/og";
 
 /**
- * Social card (SEO pass, 2026-11-10, plan P0-1): 1200×630,
- * rendered with the site's design tokens — since the 2026-11-10
- * full-dark directive: warm near-black #141412 ground, cream
- * #FFFFEB ink, lavender #F0D7FF pill (obsidian text), emerald
- * #34D399 rule, orange #FFA946 accent. Flat colours only:
+ * Social card (SEO pass, 2026-11-10, plan P0-1; reworked
+ * 2026-12-01 to the logo pink/orange identity): 1200×630,
+ * rendered with the site's design tokens — warm near-black
+ * #141412 ground, cream #FFFFEB ink, logo-orange #F97316 pill
+ * (obsidian text, black-on-orange per the owner identity),
+ * pink #EC4899 rule and separators. Flat colours only:
  * no gradient, no emoji (owner ban list). Applies site-wide via
  * the file convention; twitter-image.tsx re-exports it.
  */
@@ -35,7 +36,7 @@ export default function OpengraphImage() {
             style={{
               display: "flex",
               alignItems: "center",
-              backgroundColor: "#F0D7FF",
+              backgroundColor: "#F97316",
               color: "#1A1A1A",
               borderRadius: 999,
               padding: "10px 22px",
@@ -84,15 +85,15 @@ export default function OpengraphImage() {
               width: 96,
               height: 8,
               borderRadius: 999,
-              backgroundColor: "#34D399",
+              backgroundColor: "#EC4899",
               marginBottom: 24,
             }}
           />
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 26 }}>
             <span style={{ fontWeight: 700 }}>Free plan</span>
-            <span style={{ color: "#FFA946", fontWeight: 800 }}>·</span>
+            <span style={{ color: "#EC4899", fontWeight: 800 }}>·</span>
             <span>Unlimited DMs</span>
-            <span style={{ color: "#FFA946", fontWeight: 800 }}>·</span>
+            <span style={{ color: "#EC4899", fontWeight: 800 }}>·</span>
             <span>Unlimited automations</span>
           </div>
         </div>

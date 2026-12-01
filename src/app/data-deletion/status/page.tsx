@@ -8,6 +8,9 @@ import { findDeletionRequestByCode, type DeletionRequestRow } from '@/lib/meta/a
 export const metadata: Metadata = {
   title: 'Data Deletion Status | open-autoDM',
   description: 'Check the status of a data deletion request submitted through Meta.',
+  // User-specific lookup page (SEO fix, 2026-12-01): the status
+  // depends on the ?code= query, so it must never be indexed.
+  robots: { index: false, follow: false },
 };
 
 // Status must always reflect the live record - never prerender or cache.

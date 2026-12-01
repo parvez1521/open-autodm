@@ -8,6 +8,19 @@
  * Instagram, turn on your first automation. No internal
  * terminology appears on the page.
  */
+
+import type { Metadata } from "next";
+
+// Onboarding is a signed-in user guide, not a landing page (SEO
+// fix, 2026-12-01): it had no metadata export at all. Keep it out
+// of the index.
+export const metadata: Metadata = {
+  title: "Get set up",
+  description:
+    "Four steps from signup to your first automated DM: create an account, choose a plan, connect Instagram, turn on your first automation.",
+  robots: { index: false, follow: false },
+};
+
 export default function OnboardingPage() {
   const steps = [
     {
