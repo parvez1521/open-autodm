@@ -22,12 +22,15 @@ export type StockDegradation =
 export type PexelsSearchOutcome =
   | {
       status: "ok";
+      /** Which provider served these results — Pexels, or the Openverse fallback. */
+      provider: "pexels" | "openverse";
       items: StockSearchItem[];
       totalResults: number;
       page: number;
       hasNext: boolean;
       providerUrl: string;
-      licenseUrl: string;
+      /** Pexels licence page; absent for Openverse (per-item licences). */
+      licenseUrl?: string;
     }
   | { status: StockDegradation };
 
@@ -35,6 +38,17 @@ export type OpenverseSearchOutcome =
   | {
       status: "ok";
       items: StockAudioItem[];
+      resultCount: number;
+      page: number;
+      pageCount: number;
+      providerUrl: string;
+    }
+  | { status: StockDegradation };
+
+export type OpenverseImageSearchOutcome =
+  | {
+      status: "ok";
+      items: StockSearchItem[];
       resultCount: number;
       page: number;
       pageCount: number;
@@ -113,6 +127,7 @@ export async function searchPexels(input: {
   if (body.ok && Array.isArray(body.items)) {
     return {
       status: "ok",
+      provider: "pexels",
       items: body.items as StockSearchItem[],
       totalResults: typeof body.totalResults === "number" ? body.totalResults : 0,
       page: typeof body.page === "number" ? body.page : (input.page ?? 1),
@@ -120,6 +135,60 @@ export async function searchPexels(input: {
       providerUrl: typeof body.providerUrl === "string" ? body.providerUrl : "https://www.pexels.com",
       licenseUrl:
         typeof body.licenseUrl === "string" ? body.licenseUrl : "https://www.pexels.com/license/",
+    };
+  }
+  const degradation = degradationFrom(body);
+  // Images have a keyless fallback: when Pexels is not configured or
+  // fails (quota / provider down), serve the same query from
+  // Openverse images instead of an empty tab. Videos have no
+  // keyless source (Openverse has no video endpoint), so they keep
+  // the degradation. Per-user limiter refusals (rate_limited /
+  // daily_quota_reached) and signed_out are NOT fallen back — the
+  // user is over their own limit, and the fallback has its own
+  // limiters that must not be used to bypass them.
+  if (
+    input.media === "image" &&
+    (degradation === "not_configured" ||
+      degradation === "quota_reached" ||
+      degradation === "provider_unavailable")
+  ) {
+    const fallback = await searchOpenverseImages({ query: input.query, page: input.page });
+    if (fallback.status === "ok") {
+      return {
+        status: "ok",
+        provider: "openverse",
+        items: fallback.items,
+        totalResults: fallback.resultCount,
+        page: fallback.page,
+        hasNext: fallback.page < fallback.pageCount,
+        providerUrl: fallback.providerUrl,
+      };
+    }
+    return { status: fallback.status };
+  }
+  return { status: degradation };
+}
+
+export async function searchOpenverseImages(input: {
+  query: string;
+  page?: number;
+}): Promise<OpenverseImageSearchOutcome> {
+  const params = new URLSearchParams({
+    kind: "image",
+    q: input.query,
+    page: String(input.page ?? 1),
+  });
+  const result = await getStock(`/api/studio/openverse?${params.toString()}`);
+  if (!("body" in result)) return { status: result.status };
+  const { body } = result;
+  if (body.ok && Array.isArray(body.items)) {
+    return {
+      status: "ok",
+      items: body.items as StockSearchItem[],
+      resultCount: typeof body.resultCount === "number" ? body.resultCount : 0,
+      page: typeof body.page === "number" ? body.page : (input.page ?? 1),
+      pageCount: typeof body.pageCount === "number" ? body.pageCount : 1,
+      providerUrl: typeof body.providerUrl === "string" ? body.providerUrl : "https://openverse.org",
     };
   }
   return { status: degradationFrom(body) };

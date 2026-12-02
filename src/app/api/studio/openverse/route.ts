@@ -1,7 +1,8 @@
 /**
- * Creator Studio — Openverse stock audio endpoint (Programme S3).
+ * Creator Studio — Openverse stock audio + images endpoint (Programme S3).
  *
- * GET /api/studio/openverse?q=&page=
+ * GET /api/studio/openverse?kind=audio|image&q=&page=
+ * (kind defaults to audio; the audio path is unchanged.)
  *
  * Zero-cost contract (saas/STUDIO_FREE_PROVIDERS_RESEARCH.md):
  *  - Openverse is keyless, but the anonymous tier is 200 requests/day
@@ -11,6 +12,10 @@
  *    counter in this server process, NOT a deployment-wide cap
  *    (Programme 34 terminology). Hitting the per-instance cap is an
  *    expected degradation → HTTP 200 with the shared-quota message.
+ *    Audio and image searches draw from the SAME pool and the SAME
+ *    guards — the images kind is the keyless fallback for Stock
+ *    Images when the Pexels key is not set (or Pexels fails), so its
+ *    traffic counts here too.
  *  - The client locks `license_type=commercial` and post-filters every
  *    NC licence — see lib/studio/openverse.ts. Items keep their own
  *    per-item credit and licence link.
@@ -27,8 +32,10 @@ export const dynamic = "force-dynamic";
 
 const logger = createLogger("api:studio:openverse");
 
-const SHARED_QUOTA_MESSAGE =
-  "The free stock-audio quota is used up for today. The free tier is one small shared pool (about 200 requests a day), so search pauses until it resets. Try again tomorrow.";
+function sharedQuotaMessage(kind: "audio" | "image"): string {
+  const media = kind === "audio" ? "stock-audio" : "stock images";
+  return `The free ${media} quota is used up for today. The free tier is one small shared pool (about 200 requests a day), so search pauses until it resets. Try again tomorrow.`;
+}
 
 // Module singletons: per-user guardrail + the per-instance daily guard.
 const limiter = createPerUserRateLimiter({ perMinute: 10, perDay: 50 });
@@ -39,6 +46,11 @@ export async function GET(request: Request): Promise<Response> {
   if (!user) return unauthorized();
 
   const url = new URL(request.url);
+  const kindRaw = url.searchParams.get("kind") ?? "audio";
+  if (kindRaw !== "audio" && kindRaw !== "image") {
+    return Response.json({ error: "kind must be audio or image" }, { status: 400 });
+  }
+  const kind = kindRaw as "audio" | "image";
   const qRaw = url.searchParams.get("q");
   const q = qRaw ? qRaw.trim() : "";
   if (q.length < 1 || q.length > 100) {
@@ -56,7 +68,7 @@ export async function GET(request: Request): Promise<Response> {
 
   if (!perInstanceCap.check()) {
     logger.warn({ userId: user.id }, "Studio Openverse search refused by per-instance daily cap");
-    return Response.json({ ok: false, code: "quota_reached", message: SHARED_QUOTA_MESSAGE });
+    return Response.json({ ok: false, code: "quota_reached", message: sharedQuotaMessage(kind) });
   }
 
   const refusal = limiter.check(user.id);
@@ -69,6 +81,18 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const client = createOpenverseClient();
+    if (kind === "image") {
+      const result = await client.searchImages({ query: q, page });
+      return Response.json({
+        ok: true,
+        provider: "openverse",
+        providerUrl: "https://openverse.org",
+        items: result.items,
+        resultCount: result.resultCount,
+        page: result.page,
+        pageCount: result.pageCount,
+      });
+    }
     const result = await client.searchAudio({ query: q, page });
     return Response.json({
       ok: true,
@@ -86,7 +110,7 @@ export async function GET(request: Request): Promise<Response> {
         return Response.json({
           ok: false,
           code: "quota_reached",
-          message: SHARED_QUOTA_MESSAGE,
+          message: sharedQuotaMessage(kind),
         });
       }
       return Response.json({ ok: false, code: "provider_unavailable" });

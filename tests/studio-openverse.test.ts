@@ -26,6 +26,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import {
+  buildOpenverseImageSearchUrl,
   buildOpenverseSearchUrl,
   createOpenverseClient,
   isCommerciallyUsableLicense,
@@ -71,6 +72,52 @@ const AUDIO_BODY = {
       license_version: '4.0',
       license_url: 'https://creativecommons.org/licenses/by-nc/4.0/',
       duration: 30000,
+    },
+  ],
+};
+
+const IMAGES_BODY = {
+  result_count: 3,
+  page_count: 1,
+  results: [
+    {
+      id: 'ov-img-1',
+      title: 'Desk setup',
+      creator: 'Carol Photos',
+      creator_url: 'https://example.test/carol',
+      foreign_landing_url: 'https://example.test/photos/desk-setup',
+      detail_url: 'https://api.openverse.org/v1/images/ov-img-1/',
+      url: 'https://cdn.example.test/desk.jpg',
+      thumbnail: 'https://api.openverse.org/v1/images/ov-img-1/thumb/',
+      license: 'by-sa',
+      license_version: '2.0',
+      license_url: 'https://creativecommons.org/licenses/by-sa/2.0/',
+      width: 1024,
+      height: 683,
+    },
+    {
+      id: 'ov-img-2',
+      title: 'NC skyline',
+      creator: 'Dan Shots',
+      creator_url: 'https://example.test/dan',
+      foreign_landing_url: 'https://example.test/photos/nc-skyline',
+      detail_url: 'https://api.openverse.org/v1/images/ov-img-2/',
+      url: 'https://cdn.example.test/skyline.jpg',
+      license: 'by-nc',
+      license_version: '4.0',
+      license_url: 'https://creativecommons.org/licenses/by-nc/4.0/',
+      width: 800,
+      height: 600,
+    },
+    {
+      id: 'ov-img-3',
+      title: 'No asset',
+      creator: 'Eve Frames',
+      foreign_landing_url: 'https://example.test/photos/no-asset',
+      url: '',
+      license: 'cc0',
+      license_version: '1.0',
+      license_url: 'https://creativecommons.org/publicdomain/zero/1.0/',
     },
   ],
 };
@@ -187,6 +234,109 @@ describe('createOpenverseClient', () => {
   });
 });
 
+describe('buildOpenverseImageSearchUrl', () => {
+  it('targets the images endpoint and locks license_type=commercial', () => {
+    const url = buildOpenverseImageSearchUrl({ query: 'desk setup', page: 2, pageSize: 10 });
+    expect(url).toContain('https://api.openverse.org/v1/images/?');
+    expect(url).toContain('q=desk+setup');
+    expect(url).toContain('license_type=commercial');
+    expect(url).toContain('filter_dead=false');
+    expect(url).toContain('page=2');
+    expect(url).toContain('page_size=10');
+  });
+
+  it('cannot be widened by a caller — an extra licence property is ignored', () => {
+    const sneaky = { query: 'skyline', license_type: 'all', license: 'by-nc' } as unknown as {
+      query: string;
+      page?: number;
+      pageSize?: number;
+    };
+    const url = buildOpenverseImageSearchUrl(sneaky);
+    expect(url).toContain('license_type=commercial');
+    expect(url).not.toContain('license_type=all');
+    expect(url).not.toContain('by-nc');
+  });
+});
+
+describe('createOpenverseClient — searchImages', () => {
+  it('maps fields onto the shared image shape, keeps the licence, and EXCLUDES the NC and asset-less items', async () => {
+    const seen: { url?: string; hasAuth?: boolean } = {};
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      seen.url = url;
+      seen.hasAuth = 'Authorization' in ((init.headers as Record<string, string>) ?? {});
+      return jsonRes(IMAGES_BODY);
+    });
+    const client = createOpenverseClient({ fetchFn });
+    const result = await client.searchImages({ query: 'desk' });
+
+    expect(seen.url).toContain('https://api.openverse.org/v1/images/?');
+    expect(seen.url).toContain('license_type=commercial');
+    expect(seen.hasAuth).toBe(false); // keyless — no auth header is sent
+
+    // The by-nc item is dropped by the post-filter and the item with
+    // no asset URL is skipped; the fixture's result_count still
+    // counts both upstream.
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toEqual({
+      id: 'ov-img-1',
+      media: 'image',
+      title: 'Desk setup',
+      pageUrl: 'https://example.test/photos/desk-setup',
+      creator: 'Carol Photos',
+      creatorUrl: 'https://example.test/carol',
+      previewUrl: 'https://api.openverse.org/v1/images/ov-img-1/thumb/',
+      assetUrl: 'https://cdn.example.test/desk.jpg',
+      licenseName: 'CC BY-SA 2.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/',
+      width: 1024,
+      height: 683,
+    });
+    expect(result.resultCount).toBe(3);
+    expect(result.pageCount).toBe(1);
+  });
+
+  it('falls back to the asset URL when no thumbnail is served, and maps 429 to quota', async () => {
+    const noThumb = createOpenverseClient({
+      fetchFn: vi.fn(async () =>
+        jsonRes({
+          result_count: 1,
+          page_count: 1,
+          results: [
+            {
+              id: 'ov-img-9',
+              title: 'Plain',
+              creator: 'Frank',
+              foreign_landing_url: 'https://example.test/photos/plain',
+              url: 'https://cdn.example.test/plain.jpg',
+              license: 'cc0',
+              license_version: '1.0',
+              license_url: 'https://creativecommons.org/publicdomain/zero/1.0/',
+            },
+          ],
+        })
+      ),
+    });
+    const result = await noThumb.searchImages({ query: 'plain' });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]!.previewUrl).toBe('https://cdn.example.test/plain.jpg');
+    expect(result.items[0]!.licenseName).toBe('CC0 1.0');
+
+    const limited = createOpenverseClient({
+      fetchFn: vi.fn(async () => new Response('{}', { status: 429 })),
+    });
+    await expect(limited.searchImages({ query: 'x' })).rejects.toMatchObject({
+      name: 'OpenverseError',
+      code: 'quota',
+    });
+    const broken = createOpenverseClient({
+      fetchFn: vi.fn(async () => jsonRes({ nope: true })),
+    });
+    await expect(broken.searchImages({ query: 'x' })).rejects.toMatchObject({
+      code: 'bad_response',
+    });
+  });
+});
+
 // Programme 34 (2026-11-07, Iteration-10 terminology correction): the
 // helper was renamed createDailyGlobalCap → createPerInstanceDailyCap
 // — the counter is in-memory state in ONE server process, and the old
@@ -251,21 +401,44 @@ describe('GET /api/studio/openverse', () => {
     expect(body.items[0]!.licenseName).toBe('CC BY 4.0');
   });
 
-  it('maps an upstream 429 to quota_reached with the shared-quota message', async () => {
+  it('serves kind=image from the images endpoint with the images quota message on 429', async () => {
     mockGetAuthenticatedUser.mockResolvedValue(authedUser());
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })));
-    const res = await GET(getReq('q=jazz'));
+    const fetchFn = vi.fn(async (url: string) => {
+      expect(url).toContain('https://api.openverse.org/v1/images/?');
+      return jsonRes(IMAGES_BODY);
+    });
+    vi.stubGlobal('fetch', fetchFn);
+    const res = await GET(getReq('kind=image&q=desk'));
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { ok: boolean; code: string; message: string };
-    expect(body.ok).toBe(false);
-    expect(body.code).toBe('quota_reached');
-    // P32 dated note (2026-11-07): the message copy changed under the
-    // §4 quota-precision sweep — the old wording claimed the allowance
-    // was enforced "across the whole app", which the per-instance
-    // in-memory cap does not do. The provider fact (≈200/day shared
-    // pool) is retained; the enforcement claim is gone.
-    expect(body.message).toContain('free stock-audio quota is used up');
-    expect(body.message).toContain('about 200 requests a day');
-    expect(body.message).not.toContain('across the whole app');
+    const body = (await res.json()) as {
+      ok: boolean;
+      provider: string;
+      resultCount: number;
+      items: { id: string; media: string; licenseName: string }[];
+    };
+    expect(body.ok).toBe(true);
+    expect(body.provider).toBe('openverse');
+    // NC + asset-less items excluded by the client post-filter.
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({ id: 'ov-img-1', media: 'image', licenseName: 'CC BY-SA 2.0' });
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })));
+    const limited = await GET(getReq('kind=image&q=desk'));
+    expect(limited.status).toBe(200);
+    const limitedBody = (await limited.json()) as { ok: boolean; code: string; message: string };
+    expect(limitedBody).toMatchObject({ ok: false, code: 'quota_reached' });
+    expect(limitedBody.message).toContain('free stock images quota is used up');
+  });
+
+  it('rejects an unknown kind with 400 and keeps the audio path as the default', async () => {
+    mockGetAuthenticatedUser.mockResolvedValue(authedUser());
+    vi.stubGlobal('fetch', vi.fn(async () => jsonRes(AUDIO_BODY)));
+    const bad = await GET(getReq('kind=video&q=desk'));
+    expect(bad.status).toBe(400);
+    const def = await GET(getReq('q=rain'));
+    expect(def.status).toBe(200);
+    const body = (await def.json()) as { ok: boolean; items: { id: string }[] };
+    expect(body.ok).toBe(true);
+    expect(body.items).toHaveLength(1);
   });
 });

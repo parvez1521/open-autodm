@@ -31,6 +31,9 @@ export interface StockSearchItem {
   width?: number;
   height?: number;
   durationSec?: number;
+  /** Per-item licence (Openverse images; Pexels items use its licence). */
+  licenseName?: string;
+  licenseUrl?: string;
 }
 
 export type PexelsErrorCode = "quota" | "unavailable" | "bad_response";

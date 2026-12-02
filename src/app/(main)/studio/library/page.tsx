@@ -4,18 +4,20 @@
  * Creator Studio — Stock Libraries + Meme Library (Programme S3).
  *
  * Four tabs, driven by ?tab= (images | videos | audio | memes):
- *  - Stock Images / Stock Videos search Pexels through the app's own
- *    route. Results are REFERENCES — "search → use in this project" —
- *    because the Pexels terms require a prominent Pexels link +
- *    photographer credit and prohibit standalone redistribution. The
- *    Studio never hosts copies of stock files.
+ *  - Stock Images search Pexels when its key is set, with keyless
+ *    Openverse images as the fallback when Pexels is not configured
+ *    or fails. Stock Videos search Pexels only (Openverse has no
+ *    video endpoint). Results are REFERENCES, and the Studio never
+ *    hosts copies of stock files.
  *  - Stock Audio searches Openverse (keyless, commercially-usable
  *    licences only, per-item credit + licence kept on every row).
+ *  - Every search tab runs a default browse on load so the page is
+ *    never an empty box — the search box stays primary.
  *  - Meme Library is a view over the user's own Projects tagged
  *    "meme" — the Studio does not scrape meme libraries.
  */
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -102,7 +104,15 @@ const AUDIO_NOTES: Partial<Record<StockDegradation, string>> = {
 };
 
 const NOT_CONFIGURED_TEXT =
-  "This tab searches Pexels. It needs a free Pexels API key, which the workspace owner adds as PEXELS_API_KEY. Until then the tab can't search, and no placeholder photos are shown, because presenting other images as stock results would be misleading.";
+  "Video search isn't set up yet — try Stock Images or Stock Audio for now.";
+
+// Default browse queries — run once when a search tab opens so the
+// page never looks empty. Real results with credits, not placeholders.
+const DEFAULT_BROWSE_QUERY: Record<"image" | "video" | "audio", string> = {
+  image: "workspace",
+  video: "ocean waves",
+  audio: "lo-fi beat",
+};
 
 // ── Pexels (images / videos) ───────────────────────────────────────
 
@@ -117,6 +127,11 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
   const [hasNext, setHasNext] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Which provider served the results on screen — Pexels, or the
+  // keyless Openverse fallback (images only). Drives the credit
+  // banner, the "View on" link and the saved reference.
+  const [provider, setProvider] = useState<"pexels" | "openverse" | null>(null);
+  const didDefaultBrowse = useRef(false);
 
   const runSearch = async (q: string, p: number) => {
     const trimmed = q.trim();
@@ -131,12 +146,26 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
       setItems(outcome.items);
       setTotalResults(outcome.totalResults);
       setHasNext(outcome.hasNext);
+      setProvider(outcome.provider);
     } else {
       setStatus(outcome.status);
       setItems([]);
       setHasNext(false);
+      setProvider(null);
     }
   };
+
+  // Default browse on load — the tab is never an empty box. The
+  // search box is prefilled with the same query so the state is
+  // legible, and the results line says these are starting picks.
+  useEffect(() => {
+    if (didDefaultBrowse.current) return;
+    didDefaultBrowse.current = true;
+    const fallback = DEFAULT_BROWSE_QUERY[media];
+    setInput(fallback);
+    void runSearch(fallback, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = () => {
     void runSearch(input, 1);
@@ -144,20 +173,23 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
 
   const saveReference = (item: StockSearchItem) => {
     try {
+      const source = provider === "openverse" ? "openverse" : "pexels";
       getBrowserProjectStore().save({
         kind: "stock",
         title: item.title,
-        summary: `${media} · Pexels · by ${item.creator}`,
+        summary: `${media} · ${source === "openverse" ? "Openverse" : "Pexels"} · by ${item.creator}`,
         payload: {
-          source: "pexels",
+          source,
           media,
           title: item.title,
           pageUrl: item.pageUrl,
           assetUrl: item.assetUrl,
           creator: item.creator,
           creatorUrl: item.creatorUrl,
-          licenseName: "Pexels License",
-          licenseUrl: PEXELS_LICENSE_URL,
+          licenseName:
+            source === "openverse" ? item.licenseName : "Pexels License",
+          licenseUrl:
+            source === "openverse" ? item.licenseUrl : PEXELS_LICENSE_URL,
         } satisfies StockReferencePayload,
       });
       setSavedIds((prev) => new Set(prev).add(item.id));
@@ -168,39 +200,56 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
   };
 
   const creditPrefix = media === "image" ? "Photo by" : "Video by";
+  const isDefaultBrowse = query === DEFAULT_BROWSE_QUERY[media];
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
-        Photos and videos provided by{" "}
-        <a
-          className="font-medium text-primary hover:underline"
-          href={PEXELS_PROVIDER_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Pexels
-        </a>
-        {", free to use under the "}
-        <a
-          className="font-medium text-primary hover:underline"
-          href={PEXELS_LICENSE_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Pexels licence
-        </a>
-        .
-      </div>
+      {provider === "openverse" ? (
+        <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
+          Images from{" "}
+          <a
+            className="font-medium text-primary hover:underline"
+            href="https://openverse.org"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Openverse
+          </a>
+          {", every result is filtered to licences that allow commercial use, and each keeps its "}
+          own credit and licence.
+        </div>
+      ) : (
+        <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
+          Photos and videos provided by{" "}
+          <a
+            className="font-medium text-primary hover:underline"
+            href={PEXELS_PROVIDER_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Pexels
+          </a>
+          {", free to use under the "}
+          <a
+            className="font-medium text-primary hover:underline"
+            href={PEXELS_LICENSE_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Pexels licence
+          </a>
+          .
+        </div>
+      )}
 
       <div className={studioCardClass}>
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <MagnifyingGlass className="w-4.5 h-4.5" /> Stock {media === "image" ? "Images" : "Videos"}
         </h2>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Search Pexels stock {media === "image" ? "photos" : "videos"}. Results are used as
+          Search stock {media === "image" ? "photos" : "videos"}. Results are used as
           references in your projects: save a reference to Projects. The Studio does not
-          host copies of the files; they stay on Pexels.
+          host copies of the files; they stay with the provider.
         </p>
         <form
           className="mt-4 flex gap-2"
@@ -274,6 +323,11 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
           <p className="mb-3 text-[13px] text-muted-foreground">
             {totalResults} result{totalResults === 1 ? "" : "s"} for “{query}” · Page {page}
           </p>
+          {isDefaultBrowse && page === 1 && (
+            <p className="mb-3 -mt-2 text-[13px] text-muted-foreground">
+              Popular picks to start — search above for anything else.
+            </p>
+          )}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => (
               <li key={item.id} className={cn(studioCardClass, "flex flex-col p-3")}>
@@ -300,6 +354,23 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
                     item.creator
                   )}
                   {item.durationSec != null ? ` · ${formatDuration(item.durationSec)}` : ""}
+                  {item.licenseName ? (
+                    item.licenseUrl ? (
+                      <>
+                        {" · "}
+                        <a
+                          className="text-primary hover:underline"
+                          href={item.licenseUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {item.licenseName}
+                        </a>
+                      </>
+                    ) : (
+                      ` · ${item.licenseName}`
+                    )
+                  ) : null}
                 </p>
                 <p className="mt-1">
                   <a
@@ -308,7 +379,7 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    View on Pexels <ArrowSquareOut className="w-3 h-3" />
+                    View on {provider === "openverse" ? "Openverse" : "Pexels"} <ArrowSquareOut className="w-3 h-3" />
                   </a>
                 </p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-3">
@@ -367,6 +438,7 @@ function AudioPanel() {
   const [pageCount, setPageCount] = useState(1);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [saveError, setSaveError] = useState<string | null>(null);
+  const didDefaultBrowse = useRef(false);
 
   const runSearch = async (q: string, p: number) => {
     const trimmed = q.trim();
@@ -386,6 +458,16 @@ function AudioPanel() {
       setItems([]);
     }
   };
+
+  // Default browse on load — the tab is never an empty box.
+  useEffect(() => {
+    if (didDefaultBrowse.current) return;
+    didDefaultBrowse.current = true;
+    const fallback = DEFAULT_BROWSE_QUERY.audio;
+    setInput(fallback);
+    void runSearch(fallback, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const saveReference = (item: StockAudioItem) => {
     try {
@@ -413,6 +495,7 @@ function AudioPanel() {
   };
 
   const hasNext = page < pageCount;
+  const isDefaultBrowse = query === DEFAULT_BROWSE_QUERY.audio;
 
   return (
     <div className="space-y-5">
@@ -504,6 +587,11 @@ function AudioPanel() {
             {resultCount} result{resultCount === 1 ? "" : "s"} for “{query}” · Page {page} of{" "}
             {pageCount}
           </p>
+          {isDefaultBrowse && page === 1 && (
+            <p className="mb-3 -mt-2 text-[13px] text-muted-foreground">
+              Popular picks to start — search above for anything else.
+            </p>
+          )}
           <ul className="space-y-3">
             {items.map((item) => (
               <li key={item.id} className={cn(studioCardClass, "p-4")}>
@@ -861,7 +949,7 @@ function LibraryContent() {
         title="Stock Libraries"
         purpose="Free stock images, videos and audio with their credits attached, meme sound effects, plus your own meme collection."
         points={[
-          "Pexels images and videos, photographer credit on every result",
+          "Stock images and videos with creator credit on every result",
           "Commercial-use audio from Openverse, licence kept on every item",
           "Save references to Projects, the files stay with the provider",
         ]}
