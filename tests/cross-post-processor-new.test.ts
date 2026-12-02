@@ -326,7 +326,7 @@ describe('processCrossPostJob — Telegram', () => {
       expect.objectContaining({ status: 'failed' })
     );
     const failed = targetUpdates.find((u) => u.status === 'failed');
-    expect(String(failed?.error_message)).toMatch(/Reconnect it on the Publish page/);
+    expect(String(failed?.error_message)).toMatch(/Reconnect it on the Cross Posting page/);
   });
 
   it('a transient 500 throws so the job retries', async () => {

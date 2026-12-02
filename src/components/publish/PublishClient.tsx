@@ -369,7 +369,7 @@ export function PublishClient() {
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6 pb-16">
       <div>
-        <h1 className="text-xl font-heading font-semibold tracking-tight text-foreground">Publish</h1>
+        <h1 className="text-xl font-heading font-semibold tracking-tight text-foreground">Cross Posting</h1>
         <p className="text-[13px] text-muted-foreground mt-1">
           Upload one video and post it to your connected platforms — each platform gets its own title, description and hashtags.
         </p>

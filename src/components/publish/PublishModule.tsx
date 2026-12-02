@@ -52,13 +52,13 @@ export function PublishModule() {
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6 pb-16">
       <div>
-        <h1 className="text-xl font-heading font-semibold tracking-tight text-foreground">Publish</h1>
+        <h1 className="text-xl font-heading font-semibold tracking-tight text-foreground">Cross Posting</h1>
         <p className="text-[13px] text-muted-foreground mt-1">
           Compose once and post to your connected platforms — video, image or text, now or scheduled.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Publish sections">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Cross Posting sections">
         {TABS.map((t) => (
           <button
             key={t.id}

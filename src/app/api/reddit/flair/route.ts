@@ -59,7 +59,7 @@ export async function GET(request: Request): Promise<Response> {
       : null;
     if (!refreshToken || !env.REDDIT_CLIENT_ID || !env.REDDIT_CLIENT_SECRET) {
       return Response.json(
-        { error: 'Reddit access expired. Reconnect the account on the Publish page.' },
+        { error: 'Reddit access expired. Reconnect the account on the Cross Posting page.' },
         { status: 401 }
       );
     }
@@ -84,7 +84,7 @@ export async function GET(request: Request): Promise<Response> {
     } catch (refreshErr) {
       logger.warn({ userId: user.id, err: refreshErr }, 'Reddit token refresh failed');
       return Response.json(
-        { error: 'Reddit access expired. Reconnect the account on the Publish page.' },
+        { error: 'Reddit access expired. Reconnect the account on the Cross Posting page.' },
         { status: 401 }
       );
     }

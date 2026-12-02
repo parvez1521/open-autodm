@@ -659,7 +659,7 @@ async function processYouTubeTarget(
     .eq('id', targetRow.social_account_id)
     .maybeSingle<SocialAccountRow>();
   if (accountError || !accountRow || !accountRow.is_active || accountRow.platform !== 'youtube') {
-    await markTargetFailed(db, targetRow, draftRow, 'YouTube channel is no longer connected. Reconnect it on the Publish page and try again.');
+    await markTargetFailed(db, targetRow, draftRow, 'YouTube channel is no longer connected. Reconnect it on the Cross Posting page and try again.');
     return;
   }
   if (accountRow.user_id !== draftRow.user_id) {
@@ -691,7 +691,7 @@ async function processYouTubeTarget(
     : true;
   if (tokenExpired) {
     if (!refreshToken) {
-      await markTargetFailed(db, targetRow, draftRow, 'YouTube access expired and no refresh token is stored. Reconnect the channel on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'YouTube access expired and no refresh token is stored. Reconnect the channel on the Cross Posting page and try again.');
       return;
     }
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
@@ -714,7 +714,7 @@ async function processYouTubeTarget(
       // and the engine retries.
       const message = err instanceof Error ? err.message : 'YouTube token refresh failed';
       if (/invalid_grant|revoked|deleted/i.test(message)) {
-        await markTargetFailed(db, targetRow, draftRow, 'YouTube access was revoked. Reconnect the channel on the Publish page and try again.');
+        await markTargetFailed(db, targetRow, draftRow, 'YouTube access was revoked. Reconnect the channel on the Cross Posting page and try again.');
         return;
       }
       throw err;
@@ -819,7 +819,7 @@ async function processLinkedInTarget(
     .eq('id', targetRow.social_account_id)
     .maybeSingle<SocialAccountRow>();
   if (accountError || !accountRow || !accountRow.is_active || accountRow.platform !== 'linkedin') {
-    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn account is no longer connected. Reconnect it on the Publish page and try again.');
+    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn account is no longer connected. Reconnect it on the Cross Posting page and try again.');
     return;
   }
   if (accountRow.user_id !== draftRow.user_id) {
@@ -838,7 +838,7 @@ async function processLinkedInTarget(
     ? new Date(accountRow.token_expires_at).getTime() <= Date.now()
     : true;
   if (tokenExpired) {
-    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn access expired (member tokens last 60 days). Reconnect the account on the Publish page and try again.');
+    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn access expired (member tokens last 60 days). Reconnect the account on the Cross Posting page and try again.');
     return;
   }
 
@@ -864,7 +864,7 @@ async function processLinkedInTarget(
     // or missing scope — both non-retryable. A 5xx or network error
     // is transient and the engine retries it.
     if (/LinkedIn (video upload|post creation|upload registration) failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'LinkedIn access was revoked or expired. Reconnect the account on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'LinkedIn access was revoked or expired. Reconnect the account on the Cross Posting page and try again.');
       return;
     }
     if (/LinkedIn (video upload|post creation|upload registration) failed: (400|403)/.test(message)) {
@@ -928,7 +928,7 @@ async function resolveSocialAccount(
       db,
       targetRow,
       draftRow,
-      `${label} account is no longer connected. Reconnect it on the Publish page and try again.`
+      `${label} account is no longer connected. Reconnect it on the Cross Posting page and try again.`
     );
     return null;
   }
@@ -1006,7 +1006,7 @@ async function refreshAccessTokenIfExpired(
       db,
       targetRow,
       draftRow,
-      `${label} access expired and no refresh token is stored. Reconnect the account on the Publish page and try again.`
+      `${label} access expired and no refresh token is stored. Reconnect the account on the Cross Posting page and try again.`
     );
     return null;
   }
@@ -1028,7 +1028,7 @@ async function refreshAccessTokenIfExpired(
         db,
         targetRow,
         draftRow,
-        `${label} access was revoked. Reconnect the account on the Publish page and try again.`
+        `${label} access was revoked. Reconnect the account on the Cross Posting page and try again.`
       );
       return null;
     }
@@ -1082,7 +1082,7 @@ async function processTelegramTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Telegram send failed';
     if (/failed: 401|failed: 403/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Telegram bot access was revoked or the bot was removed from the chat. Reconnect it on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'Telegram bot access was revoked or the bot was removed from the chat. Reconnect it on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message) || /Telegram (caption|text) exceeds/.test(message)) {
@@ -1122,7 +1122,7 @@ async function processBlueskyTarget(
   const handle = metadataString(accountRow.metadata ?? {}, 'handle');
   const serviceUrl = metadataString(accountRow.metadata ?? {}, 'serviceUrl') ?? undefined;
   if (!handle) {
-    await markTargetFailed(db, targetRow, draftRow, 'Bluesky handle is missing. Reconnect the account on the Publish page and try again.');
+    await markTargetFailed(db, targetRow, draftRow, 'Bluesky handle is missing. Reconnect the account on the Cross Posting page and try again.');
     return;
   }
   const fields = targetRow.fields as CrossPostBlueskyFields;
@@ -1134,7 +1134,7 @@ async function processBlueskyTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Bluesky post failed';
     if (/failed: 401|failed: 403/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Bluesky access was revoked (bad app password). Reconnect the account on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'Bluesky access was revoked (bad app password). Reconnect the account on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message) || /Bluesky text exceeds/.test(message)) {
@@ -1168,7 +1168,7 @@ async function processMastodonTarget(
   const accessToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
   const instanceUrl = metadataString(accountRow.metadata ?? {}, 'instanceUrl');
   if (!instanceUrl) {
-    await markTargetFailed(db, targetRow, draftRow, 'Mastodon instance URL is missing. Reconnect the account on the Publish page and try again.');
+    await markTargetFailed(db, targetRow, draftRow, 'Mastodon instance URL is missing. Reconnect the account on the Cross Posting page and try again.');
     return;
   }
   const fields = targetRow.fields as CrossPostMastodonFields;
@@ -1187,7 +1187,7 @@ async function processMastodonTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Mastodon post failed';
     if (/failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Mastodon access was revoked. Reconnect the account on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'Mastodon access was revoked. Reconnect the account on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message)) {
@@ -1231,7 +1231,7 @@ async function processDiscordTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Discord post failed';
     if (/failed: 401|failed: 404/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Discord webhook was deleted or revoked. Reconnect it on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'Discord webhook was deleted or revoked. Reconnect it on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message)) {
@@ -1274,7 +1274,7 @@ async function processWordPressTarget(
   const siteUrl = metadataString(accountRow.metadata ?? {}, 'siteUrl') ?? accountRow.platform_user_id;
   const username = metadataString(accountRow.metadata ?? {}, 'username');
   if (!username) {
-    await markTargetFailed(db, targetRow, draftRow, 'WordPress username is missing. Reconnect the site on the Publish page and try again.');
+    await markTargetFailed(db, targetRow, draftRow, 'WordPress username is missing. Reconnect the site on the Cross Posting page and try again.');
     return;
   }
   const fields = targetRow.fields as CrossPostWordPressFields;
@@ -1299,7 +1299,7 @@ async function processWordPressTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'WordPress post failed';
     if (/failed: 401|failed: 403/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'WordPress access was revoked (bad application password). Reconnect the site on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'WordPress access was revoked (bad application password). Reconnect the site on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message) || /WordPress post failed: (missing|title exceeds)/.test(message)) {
@@ -1386,7 +1386,7 @@ async function processTikTokTarget(
     } catch (err) {
       const message = err instanceof Error ? err.message : 'TikTok publish failed';
       if (/failed: 401/.test(message)) {
-        await markTargetFailed(db, targetRow, draftRow, 'TikTok access was revoked. Reconnect the account on the Publish page and try again.');
+        await markTargetFailed(db, targetRow, draftRow, 'TikTok access was revoked. Reconnect the account on the Cross Posting page and try again.');
         return;
       }
       if (isTerminalPlatformError(message)) {
@@ -1470,7 +1470,7 @@ async function processThreadsTarget(
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Threads token refresh failed';
       if (/failed: (400|401)/.test(message)) {
-        await markTargetFailed(db, targetRow, draftRow, 'Threads access was revoked. Reconnect the account on the Publish page and try again.');
+        await markTargetFailed(db, targetRow, draftRow, 'Threads access was revoked. Reconnect the account on the Cross Posting page and try again.');
         return;
       }
       throw err;
@@ -1498,7 +1498,7 @@ async function processThreadsTarget(
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Threads post failed';
       if (/failed: 401/.test(message)) {
-        await markTargetFailed(db, targetRow, draftRow, 'Threads access was revoked. Reconnect the account on the Publish page and try again.');
+        await markTargetFailed(db, targetRow, draftRow, 'Threads access was revoked. Reconnect the account on the Cross Posting page and try again.');
         return;
       }
       if (isTerminalPlatformError(message)) {
@@ -1537,7 +1537,7 @@ async function processThreadsTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Threads publish failed';
     if (/failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Threads access was revoked. Reconnect the account on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'Threads access was revoked. Reconnect the account on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message)) {
@@ -1614,7 +1614,7 @@ async function processPinterestTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Pinterest pin failed';
     if (/failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Pinterest access was revoked. Reconnect the account on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'Pinterest access was revoked. Reconnect the account on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message)) {
@@ -1689,7 +1689,7 @@ async function processRedditTarget(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Reddit submit failed';
     if (/failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Reddit access was revoked. Reconnect the account on the Publish page and try again.');
+      await markTargetFailed(db, targetRow, draftRow, 'Reddit access was revoked. Reconnect the account on the Cross Posting page and try again.');
       return;
     }
     // Reddit API rejections (json.errors) carry no HTTP status — any

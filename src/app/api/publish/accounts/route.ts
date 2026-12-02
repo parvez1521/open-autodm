@@ -145,7 +145,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (['tiktok', 'threads', 'pinterest', 'reddit', 'youtube', 'linkedin'].includes(platform)) {
       return Response.json(
-        { error: `${def?.name ?? platform} connects through OAuth — use its connect button on the Publish page.` },
+        { error: `${def?.name ?? platform} connects through OAuth — use its connect button on the Cross Posting page.` },
         { status: 400 }
       );
     }

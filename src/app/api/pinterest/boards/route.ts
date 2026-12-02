@@ -53,7 +53,7 @@ export async function GET(request: Request): Promise<Response> {
       : null;
     if (!refreshToken || !env.PINTEREST_CLIENT_ID || !env.PINTEREST_CLIENT_SECRET) {
       return Response.json(
-        { error: 'Pinterest access expired. Reconnect the account on the Publish page.' },
+        { error: 'Pinterest access expired. Reconnect the account on the Cross Posting page.' },
         { status: 401 }
       );
     }
@@ -78,7 +78,7 @@ export async function GET(request: Request): Promise<Response> {
     } catch (refreshErr) {
       logger.warn({ userId: user.id, err: refreshErr }, 'Pinterest token refresh failed');
       return Response.json(
-        { error: 'Pinterest access expired. Reconnect the account on the Publish page.' },
+        { error: 'Pinterest access expired. Reconnect the account on the Cross Posting page.' },
         { status: 401 }
       );
     }
