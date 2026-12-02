@@ -17,6 +17,11 @@
  * Forcing "en" on the STOCK base model for Hinglish was Captionit's
  * 2026-11-12 bug — so Hinglish must map to the fine-tune repo,
  * never to the stock repo.
+ *
+ * 2026-12-03: 20 more languages added (Bengali → Chinese), all on
+ * the same stock base model with their own Whisper token, picked
+ * from an animated dropdown instead of three pills. Tokens verified
+ * against OpenAI Whisper's tokenizer.py LANGUAGES list.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -67,14 +72,60 @@ describe('Speech models — the same as Captionit', () => {
     expect(SPEECH_MODELS.hindi.language).toBe('hi');
   });
 
-  it('offers exactly the three Captionit choices, in order', () => {
-    expect(SPEECH_LANGUAGE_CHOICES.map((m) => m.key)).toEqual(['en', 'hinglish', 'hindi']);
+  it('offers 23 languages — the three Captionit choices first, in order', () => {
+    expect(SPEECH_LANGUAGE_CHOICES.map((m) => m.key)).toEqual([
+      'en', 'hinglish', 'hindi',
+      'bengali', 'tamil', 'telugu', 'marathi', 'gujarati', 'punjabi', 'urdu',
+      'malayalam', 'kannada', 'spanish', 'french', 'german', 'portuguese',
+      'italian', 'dutch', 'russian', 'arabic', 'japanese', 'korean', 'chinese',
+    ]);
+  });
+
+  it('every added language runs on the stock base model — no new download', () => {
+    const added = [
+      'bengali', 'tamil', 'telugu', 'marathi', 'gujarati', 'punjabi', 'urdu',
+      'malayalam', 'kannada', 'spanish', 'french', 'german', 'portuguese',
+      'italian', 'dutch', 'russian', 'arabic', 'japanese', 'korean', 'chinese',
+    ] as const;
+    for (const key of added) {
+      expect(SPEECH_MODELS[key].id).toBe(SPEECH_MODELS.en.id);
+      expect(SPEECH_MODELS[key].revision).toBe(SPEECH_MODELS.en.revision);
+      expect(SPEECH_MODELS[key].approxDownloadMb).toBe(90);
+    }
   });
 
   it('passes the correct token per choice', () => {
     expect(speechLanguageToken('en')).toBe('en');
     expect(speechLanguageToken('hinglish')).toBe('en');
     expect(speechLanguageToken('hindi')).toBe('hi');
+    expect(speechLanguageToken('bengali')).toBe('bn');
+    expect(speechLanguageToken('tamil')).toBe('ta');
+    expect(speechLanguageToken('telugu')).toBe('te');
+    expect(speechLanguageToken('marathi')).toBe('mr');
+    expect(speechLanguageToken('gujarati')).toBe('gu');
+    expect(speechLanguageToken('punjabi')).toBe('pa');
+    expect(speechLanguageToken('urdu')).toBe('ur');
+    expect(speechLanguageToken('malayalam')).toBe('ml');
+    expect(speechLanguageToken('kannada')).toBe('kn');
+    expect(speechLanguageToken('spanish')).toBe('es');
+    expect(speechLanguageToken('french')).toBe('fr');
+    expect(speechLanguageToken('german')).toBe('de');
+    expect(speechLanguageToken('portuguese')).toBe('pt');
+    expect(speechLanguageToken('italian')).toBe('it');
+    expect(speechLanguageToken('dutch')).toBe('nl');
+    expect(speechLanguageToken('russian')).toBe('ru');
+    expect(speechLanguageToken('arabic')).toBe('ar');
+    expect(speechLanguageToken('japanese')).toBe('ja');
+    expect(speechLanguageToken('korean')).toBe('ko');
+    expect(speechLanguageToken('chinese')).toBe('zh');
+  });
+
+  it('shows each language with its native script', () => {
+    expect(SPEECH_MODELS.bengali.choiceLabel).toBe('Bengali (বাংলা)');
+    expect(SPEECH_MODELS.tamil.choiceLabel).toBe('Tamil (தமிழ்)');
+    expect(SPEECH_MODELS.japanese.choiceLabel).toBe('Japanese (日本語)');
+    expect(SPEECH_MODELS.arabic.choiceLabel).toBe('Arabic (العربية)');
+    expect(SPEECH_MODELS.chinese.choiceLabel).toBe('Chinese (Mandarin) (中文)');
   });
 });
 
@@ -198,7 +249,7 @@ describe('Speech worker — transformers.js loads from the CDN, never bundled', 
 });
 
 describe('Transcript page — transcribe section is wired', () => {
-  it('offers the media upload, the three languages and the progress UI', () => {
+  it('offers the media upload, the language dropdown and the progress UI', () => {
     const src = readSrc('app/(main)/studio/transcript/page.tsx');
     expect(src).toContain('Transcribe audio or video');
     expect(src).toContain('SPEECH_MEDIA_ACCEPT');
@@ -207,5 +258,21 @@ describe('Transcript page — transcribe section is wired', () => {
     expect(src).toContain('wordsToSegments');
     expect(src).toContain('up to 50 MB, 15 min');
     expect(src).toContain('your file never leaves your device');
+  });
+
+  it('uses an animated dropdown, not the old language pills', () => {
+    const src = readSrc('app/(main)/studio/transcript/page.tsx');
+    expect(src).toContain('SpeechLanguageDropdown');
+    expect(src).toContain('role="listbox"');
+    expect(src).toContain('AnimatePresence');
+    expect(src).toContain('aria-haspopup="listbox"');
+    expect(src).toContain('aria-expanded={open}');
+    // Keyboard: arrows move, Enter picks, Escape closes.
+    expect(src).toContain('ArrowDown');
+    expect(src).toContain('ArrowUp');
+    expect(src).toContain('Escape');
+    // The old pill group is gone.
+    expect(src).not.toContain('role="group" aria-label="Spoken language"');
+    expect(src).not.toContain('aria-pressed={sttLanguage === choice.key}');
   });
 });

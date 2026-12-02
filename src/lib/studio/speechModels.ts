@@ -15,6 +15,20 @@
  *   Hindi (देवनागरी)  the SAME base_timestamped repo + revision as
  *                    English, token "hi" — no second download.
  *
+ * 2026-12-03 — 20 more languages, same base model: Bengali, Tamil,
+ * Telugu, Marathi, Gujarati, Punjabi, Urdu, Malayalam, Kannada,
+ * Spanish, French, German, Portuguese, Italian, Dutch, Russian,
+ * Arabic, Japanese, Korean, Chinese (Mandarin). Every one runs on
+ * the stock whisper-base_timestamped export with its own Whisper
+ * language token — no new model download, no second download at
+ * all for a browser that has transcribed before. Tokens verified
+ * against OpenAI Whisper's own language list
+ * (openai/whisper whisper/tokenizer.py LANGUAGES, 100 entries):
+ * bn, ta, te, mr, gu, pa, ur, ml, kn, es, fr, de, pt, it, nl,
+ * ru, ar, ja, ko, zh are all valid whisper-base language codes.
+ * The first three choices stay first: English, Hindi / Hinglish,
+ * Hindi (देवनागरी).
+ *
  * The `_timestamped` exports matter: they expose the decoder
  * cross-attention transformers.js needs for `return_timestamps:
  * "word"`. A stock export fails with "Model outputs must contain
@@ -31,7 +45,30 @@
 
 import type { TranscriptSegment } from "./types";
 
-export type SpeechLanguage = "en" | "hinglish" | "hindi";
+export type SpeechLanguage =
+  | "en"
+  | "hinglish"
+  | "hindi"
+  | "bengali"
+  | "tamil"
+  | "telugu"
+  | "marathi"
+  | "gujarati"
+  | "punjabi"
+  | "urdu"
+  | "malayalam"
+  | "kannada"
+  | "spanish"
+  | "french"
+  | "german"
+  | "portuguese"
+  | "italian"
+  | "dutch"
+  | "russian"
+  | "arabic"
+  | "japanese"
+  | "korean"
+  | "chinese";
 
 export interface SpeechModel {
   key: SpeechLanguage;
@@ -57,6 +94,28 @@ export interface SpeechModel {
 }
 
 const HF = "https://huggingface.co/";
+
+/** The stock export every language except Hinglish runs on. */
+const BASE_ID = "onnx-community/whisper-base_timestamped";
+const BASE_REVISION = "608c49e61301901684bc36cac8f74b95ff6b5a8e";
+
+/** One entry per added language (2026-12-03): same base model + revision, its own Whisper token, no new download. */
+const baseLanguage = (
+  key: SpeechLanguage,
+  language: string,
+  label: string,
+  choiceLabel: string
+): SpeechModel => ({
+  key,
+  id: BASE_ID,
+  revision: BASE_REVISION,
+  host: HF,
+  language,
+  label,
+  tokensPerSecond: 12,
+  approxDownloadMb: 90,
+  choiceLabel,
+});
 
 export const SPEECH_MODELS: Record<SpeechLanguage, SpeechModel> = {
   en: {
@@ -97,6 +156,26 @@ export const SPEECH_MODELS: Record<SpeechLanguage, SpeechModel> = {
     approxDownloadMb: 90,
     choiceLabel: "Hindi (देवनागरी)",
   },
+  bengali: baseLanguage("bengali", "bn", "whisper-base · Bengali (browser)", "Bengali (বাংলা)"),
+  tamil: baseLanguage("tamil", "ta", "whisper-base · Tamil (browser)", "Tamil (தமிழ்)"),
+  telugu: baseLanguage("telugu", "te", "whisper-base · Telugu (browser)", "Telugu (తెలుగు)"),
+  marathi: baseLanguage("marathi", "mr", "whisper-base · Marathi (browser)", "Marathi (मराठी)"),
+  gujarati: baseLanguage("gujarati", "gu", "whisper-base · Gujarati (browser)", "Gujarati (ગુજરાતી)"),
+  punjabi: baseLanguage("punjabi", "pa", "whisper-base · Punjabi (browser)", "Punjabi (ਪੰਜਾਬੀ)"),
+  urdu: baseLanguage("urdu", "ur", "whisper-base · Urdu (browser)", "Urdu (اردو)"),
+  malayalam: baseLanguage("malayalam", "ml", "whisper-base · Malayalam (browser)", "Malayalam (മലയാളം)"),
+  kannada: baseLanguage("kannada", "kn", "whisper-base · Kannada (browser)", "Kannada (ಕನ್ನಡ)"),
+  spanish: baseLanguage("spanish", "es", "whisper-base · Spanish (browser)", "Spanish (Español)"),
+  french: baseLanguage("french", "fr", "whisper-base · French (browser)", "French (Français)"),
+  german: baseLanguage("german", "de", "whisper-base · German (browser)", "German (Deutsch)"),
+  portuguese: baseLanguage("portuguese", "pt", "whisper-base · Portuguese (browser)", "Portuguese (Português)"),
+  italian: baseLanguage("italian", "it", "whisper-base · Italian (browser)", "Italian (Italiano)"),
+  dutch: baseLanguage("dutch", "nl", "whisper-base · Dutch (browser)", "Dutch (Nederlands)"),
+  russian: baseLanguage("russian", "ru", "whisper-base · Russian (browser)", "Russian (Русский)"),
+  arabic: baseLanguage("arabic", "ar", "whisper-base · Arabic (browser)", "Arabic (العربية)"),
+  japanese: baseLanguage("japanese", "ja", "whisper-base · Japanese (browser)", "Japanese (日本語)"),
+  korean: baseLanguage("korean", "ko", "whisper-base · Korean (browser)", "Korean (한국어)"),
+  chinese: baseLanguage("chinese", "zh", "whisper-base · Chinese (browser)", "Chinese (Mandarin) (中文)"),
 };
 
 /** The languages the transcribe screen offers, in display order. */
@@ -104,6 +183,26 @@ export const SPEECH_LANGUAGE_CHOICES: SpeechModel[] = [
   SPEECH_MODELS.en,
   SPEECH_MODELS.hinglish,
   SPEECH_MODELS.hindi,
+  SPEECH_MODELS.bengali,
+  SPEECH_MODELS.tamil,
+  SPEECH_MODELS.telugu,
+  SPEECH_MODELS.marathi,
+  SPEECH_MODELS.gujarati,
+  SPEECH_MODELS.punjabi,
+  SPEECH_MODELS.urdu,
+  SPEECH_MODELS.malayalam,
+  SPEECH_MODELS.kannada,
+  SPEECH_MODELS.spanish,
+  SPEECH_MODELS.french,
+  SPEECH_MODELS.german,
+  SPEECH_MODELS.portuguese,
+  SPEECH_MODELS.italian,
+  SPEECH_MODELS.dutch,
+  SPEECH_MODELS.russian,
+  SPEECH_MODELS.arabic,
+  SPEECH_MODELS.japanese,
+  SPEECH_MODELS.korean,
+  SPEECH_MODELS.chinese,
 ];
 
 export type SpeechDevice = "webgpu" | "wasm";

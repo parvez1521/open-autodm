@@ -13,7 +13,8 @@
 
 import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, FloppyDisk, Check, DownloadSimple, ArrowRight, Microphone } from "@/components/phosphor";
+import { AnimatePresence, motion } from "motion/react";
+import { FileText, FloppyDisk, Check, CaretDown, DownloadSimple, ArrowRight, Microphone } from "@/components/phosphor";
 import {
   cleanTranscriptText,
   formatTimestamp,
@@ -27,6 +28,7 @@ import {
   SPEECH_MODELS,
   wordsToSegments,
   type SpeechLanguage,
+  type SpeechModel,
 } from "@/lib/studio/speechModels";
 import { SPEECH_MEDIA_ACCEPT, validateSpeechFile } from "@/lib/studio/speechAudio";
 import {
@@ -67,6 +69,172 @@ function downloadText(filename: string, content: string) {
 
 const secondaryButtonClass =
   "inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted/60 transition-colors disabled:opacity-60";
+
+/**
+ * Language picker for speech-to-text (2026-12-03): one button showing
+ * the selected language, an animated menu with all 23 languages.
+ * Fade + slight scale/slide via motion/react, same as the site's other
+ * popovers. Keyboard: arrows move, Enter picks, Escape closes.
+ */
+function SpeechLanguageDropdown({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: SpeechLanguage;
+  onChange: (language: SpeechLanguage) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const selectedIndex = SPEECH_LANGUAGE_CHOICES.findIndex((c) => c.key === value);
+
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  const choose = (choice: SpeechModel) => {
+    onChange(choice.key);
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  // Close on outside click / Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        listRef.current?.contains(e.target as Node) ||
+        buttonRef.current?.contains(e.target as Node)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  // Keep the active option focused + visible while navigating.
+  useEffect(() => {
+    if (!open) return;
+    const el = optionRefs.current[activeIndex];
+    el?.focus();
+    el?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, open]);
+
+  const openMenu = () => {
+    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setOpen(true);
+  };
+
+  const onButtonKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (!open) openMenu();
+    }
+  };
+
+  const onListKeyDown = (e: React.KeyboardEvent) => {
+    const count = SPEECH_LANGUAGE_CHOICES.length;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % count);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((i) => (i - 1 + count) % count);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const choice = SPEECH_LANGUAGE_CHOICES[activeIndex];
+      if (choice) choose(choice);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        id="stt-language-button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-labelledby="stt-language-label stt-language-button"
+        disabled={disabled}
+        onClick={() => (open ? close() : openMenu())}
+        onKeyDown={onButtonKeyDown}
+        className={cn(
+          "inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted/60 disabled:opacity-60",
+          open && "border-primary"
+        )}
+      >
+        {SPEECH_MODELS[value].choiceLabel}
+        <CaretDown
+          className={cn(
+            "w-3.5 h-3.5 text-muted-foreground transition-transform",
+            open && "rotate-180"
+          )}
+        />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            ref={listRef}
+            role="listbox"
+            aria-labelledby="stt-language-label"
+            onKeyDown={onListKeyDown}
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.15 }}
+            className="absolute left-0 z-50 mt-1 max-h-64 w-72 max-w-[calc(100vw-48px)] overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-xl"
+          >
+            {SPEECH_LANGUAGE_CHOICES.map((choice, i) => (
+              <li key={choice.key} role="presentation">
+                <button
+                  ref={(el) => {
+                    optionRefs.current[i] = el;
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={choice.key === value}
+                  onClick={() => choose(choice)}
+                  onMouseEnter={() => setActiveIndex(i)}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+                    i === activeIndex ? "bg-muted" : "bg-transparent",
+                    choice.key === value ? "text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  <span className="w-4 shrink-0">
+                    {choice.key === value && <Check className="w-3.5 h-3.5 text-primary" />}
+                  </span>
+                  {choice.choiceLabel}
+                </button>
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 export default function TranscriptToolsPage() {
   const router = useRouter();
@@ -261,26 +429,10 @@ export default function TranscriptToolsPage() {
         </div>
 
         <div className="mt-4">
-          <span className={studioLabelClass}>What language is spoken?</span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Spoken language">
-            {SPEECH_LANGUAGE_CHOICES.map((choice) => (
-              <button
-                key={choice.key}
-                type="button"
-                onClick={() => setSttLanguage(choice.key)}
-                aria-pressed={sttLanguage === choice.key}
-                disabled={sttRunning}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-xs transition-colors",
-                  sttLanguage === choice.key
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border text-muted-foreground hover:bg-muted/60"
-                )}
-              >
-                {choice.choiceLabel}
-              </button>
-            ))}
-          </div>
+          <span className={studioLabelClass} id="stt-language-label">
+            What language is spoken?
+          </span>
+          <SpeechLanguageDropdown value={sttLanguage} onChange={setSttLanguage} disabled={sttRunning} />
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
