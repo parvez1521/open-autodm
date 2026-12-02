@@ -50,6 +50,7 @@ import {
   resolveBillingWorkspace,
   workspaceFailureResponse,
 } from "@/lib/billing/access";
+import { createFirstWorkspaceForUser } from "@/app/api/workspaces/workspaceShared";
 import {
   getWorkspaceSubscription,
   listBillingOrders,
@@ -69,10 +70,16 @@ export async function GET(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
   const db = createServiceClient();
+  // Auto-provision (2026-12-02): a fresh customer has no workspace
+  // at all — without this the status read 403s not-a-member and the
+  // Billing page renders that raw error. The callback runs the
+  // create_workspace RPC through the caller's own user-JWT client;
+  // any failure falls closed to the original not-a-member result.
   const resolved = await resolveBillingWorkspace(
     db,
     user.id,
     billingWorkspaceSelector(request),
+    { createFirstWorkspace: () => createFirstWorkspaceForUser(request, user.id) },
   );
   if (!resolved.ok) return workspaceFailureResponse(resolved);
   const ctx = resolved.ctx;

@@ -637,6 +637,13 @@ describe('§5 no app-layer path writes workspace_memberships (self-escalation sc
     // Phase G (Programme 18) legitimately added the four …000031 RPC
     // call sites under src/app/api/workspaces/** — the briefed routes.
     // Any other caller outside that tree (or src/lib/tenancy) fails.
+    // Reconciliation (2026-12-02, billing auto-provision fix): one
+    // more create_workspace call site — workspaceShared.ts hosts the
+    // createFirstWorkspaceForUser helper the billing routes use to
+    // provision a fresh customer's first workspace (signup creates
+    // none). It runs through the caller's own user-JWT client (F-J1)
+    // and returns only the new id; the membership row itself is
+    // still created database-side by the SECURITY DEFINER RPC.
     expect(
       callers.filter((c) => !c.startsWith('lib/tenancy/') && !c.startsWith('app/api/workspaces/'))
     ).toEqual([]);
@@ -645,6 +652,7 @@ describe('§5 no app-layer path writes workspace_memberships (self-escalation sc
       'app/api/workspaces/[workspaceId]/members/[userId]/route.ts → remove_member',
       'app/api/workspaces/accept/route.ts → accept_workspace_invitation',
       'app/api/workspaces/route.ts → create_workspace',
+      'app/api/workspaces/workspaceShared.ts → create_workspace',
     ]);
   });
 

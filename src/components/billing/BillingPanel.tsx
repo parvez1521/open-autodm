@@ -211,6 +211,16 @@ export default function BillingPanel() {
       // billing failure — the caller of load() forgets the stored
       // id and restarts with server-side resolution.
       if (wsId && res.status === 403 && data?.code === "not-a-member") return "stale-workspace";
+      // A 403 not-a-member with NO selector means the account has
+      // no workspace at all (first-workspace provisioning failed
+      // or is unavailable) — never surface the raw server message
+      // ("The user does not belong to any workspace.") as the whole
+      // page; the retry in the error branch re-runs the load, which
+      // re-attempts the server-side provisioning.
+      if (!wsId && res.status === 403 && data?.code === "not-a-member") {
+        setError("Your workspace couldn't be set up just now. Please try again.");
+        return null;
+      }
       if (!res.ok || !data?.ok) {
         setError(data && "message" in data ? String((data as { message?: string }).message ?? "Could not load billing.") : "Could not load billing.");
         return null;
@@ -466,6 +476,16 @@ export default function BillingPanel() {
       <div className="border border-border p-6" data-testid="billing-error">
         <h1 className="font-heading text-xl font-semibold">Billing</h1>
         <p className="mt-2 text-sm text-muted-foreground">{error ?? "Billing could not be loaded."}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            void load(workspaceId);
+          }}
+          className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background"
+        >
+          Try again
+        </button>
       </div>
     );
   }

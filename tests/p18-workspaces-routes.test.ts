@@ -6,6 +6,10 @@
  *  - EVERY new handler: flag OFF ⇒ 503 'workspace-runtime-disabled'
  *    (after authentication — unauthenticated + flag OFF ⇒ 401).
  *  - GET /api/workspaces: creator lists own workspace (name + role).
+ *  - GET /api/workspaces auto-provision (2026-12-02 billing fix): a
+ *    user with ZERO memberships gets their first workspace created
+ *    via the create_workspace RPC ('My workspace', owner) and listed;
+ *    an RPC failure keeps the honest empty list (fail-soft).
  *  - GET members: non-member ⇒ 403; viewer (any member) CAN read.
  *  - Invitations: viewer/member ⇒ 403; admin ⇒ 201, raw token returned
  *    once, and ONLY its sha256 hash reaches the db layer.
@@ -183,8 +187,35 @@ describe('GET /api/workspaces (flag ON)', () => {
     ]);
   });
 
-  it('an outsider lists nothing (membership-derived only)', async () => {
+  it('an outsider with no workspace gets their first workspace provisioned (My workspace, owner)', async () => {
     mockAuth.mockResolvedValue(OUTSIDER);
+    const seen: Array<Record<string, unknown>> = [];
+    fake.setRpcHandler('create_workspace', (params) => {
+      seen.push(params);
+      fake.seed('workspaces', [
+        { id: WS_NEW, name: 'My workspace', created_by: OUTSIDER.id, created_at: '2026-12-02T00:00:00Z' },
+      ]);
+      fake.seed('workspace_memberships', [
+        { workspace_id: WS_NEW, user_id: OUTSIDER.id, role: 'owner', created_at: '2026-12-02T00:00:00Z' },
+      ]);
+      return { data: WS_NEW, error: null };
+    });
+    const res = await listWorkspaces(req('https://app.example/api/workspaces'));
+    expect(res.status).toBe(200);
+    expect(seen).toEqual([{ p_name: 'My workspace' }]);
+    const body = (await res.json()) as {
+      workspaces: Array<{ workspaceId: string; name: string | null; role: string; created_at: string | null }>;
+    };
+    expect(body.workspaces).toEqual([
+      { id: WS_NEW, workspaceId: WS_NEW, name: 'My workspace', role: 'owner', created_at: '2026-12-02T00:00:00Z' },
+    ]);
+  });
+
+  it('a failed provision keeps the honest empty list (fail-soft, no crash)', async () => {
+    mockAuth.mockResolvedValue(OUTSIDER);
+    fake.setRpcHandler('create_workspace', () => {
+      return { data: null, error: { message: 'authentication required' } };
+    });
     const res = await listWorkspaces(req('https://app.example/api/workspaces'));
     expect(res.status).toBe(200);
     expect(((await res.json()) as { workspaces: unknown[] }).workspaces).toEqual([]);

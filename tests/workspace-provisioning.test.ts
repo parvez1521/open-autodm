@@ -16,9 +16,11 @@
  *  - provisionIfEmpty decision logic (unit).
  *  - Provider wiring (source pins, matching the p18 UI test style).
  *  - The full sequence against the REAL routes with the fake db:
- *    a membership-less user lists [] → POST creates (RPC) →
- *    lists their workspace as owner — i.e. exactly what the
- *    provider now drives on a new customer's first console load.
+ *    a membership-less user's first GET provisions the first
+ *    workspace (2026-12-02 billing fix) and lists it as owner —
+ *    no explicit POST needed; a second list provisions nothing
+ *    more. The explicit POST creation path stays covered by the
+ *    p18 workspace-route suite.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -118,7 +120,7 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient: vi.fn() }));
 vi.mock('@/lib/supabase/userClient', () => ({ createUserRpcClient: vi.fn() }));
 
-import { GET as listWorkspaces, POST as createWorkspace } from '@/app/api/workspaces/route';
+import { GET as listWorkspaces } from '@/app/api/workspaces/route';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { createUserRpcClient } from '@/lib/supabase/userClient';
@@ -166,29 +168,13 @@ afterEach(() => {
 });
 
 describe('signup → workspace (route level)', () => {
-  it('a membership-less user lists [], provisions via POST, then lists their workspace as owner', async () => {
+  it('a membership-less user lists their first workspace as owner on first GET (auto-provisioned)', async () => {
     const before = await listWorkspaces(new Request('https://app.example/api/workspaces'));
     expect(before.status).toBe(200);
-    expect(((await before.json()) as { workspaces: unknown[] }).workspaces).toEqual([]);
-
-    const created = await createWorkspace(
-      new Request('https://app.example/api/workspaces', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: DEFAULT_WORKSPACE_NAME }),
-      }),
-    );
-    expect(created.status).toBe(201);
-    const createdBody = (await created.json()) as { workspace: { workspaceId: string; role: string } };
-    expect(createdBody.workspace.workspaceId).toBe(WS_PROVISIONED);
-    expect(createdBody.workspace.role).toBe('owner');
-
-    const after = await listWorkspaces(new Request('https://app.example/api/workspaces'));
-    expect(after.status).toBe(200);
-    const afterBody = (await after.json()) as {
+    const beforeBody = (await before.json()) as {
       workspaces: Array<{ workspaceId: string; name: string | null; role: string }>;
     };
-    expect(afterBody.workspaces).toEqual([
+    expect(beforeBody.workspaces).toEqual([
       {
         id: WS_PROVISIONED,
         workspaceId: WS_PROVISIONED,
@@ -197,5 +183,11 @@ describe('signup → workspace (route level)', () => {
         created_at: '2026-11-08T00:00:00Z',
       },
     ]);
+
+    // A second list provisions nothing more: exactly one workspace.
+    const after = await listWorkspaces(new Request('https://app.example/api/workspaces'));
+    expect(after.status).toBe(200);
+    const afterBody = (await after.json()) as { workspaces: unknown[] };
+    expect(afterBody.workspaces).toHaveLength(1);
   });
 });

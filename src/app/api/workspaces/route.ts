@@ -24,6 +24,7 @@ import {
 } from '@/lib/entitlements/guard';
 import { listUserWorkspaces } from '@/lib/tenancy/routeContext';
 import { isOwnerFree } from '@/lib/owner';
+import { DEFAULT_WORKSPACE_NAME } from '@/lib/tenancy/provisioning';
 import {
   workspaceDisabledResponse,
   readJsonBody,
@@ -52,7 +53,26 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ error: rpcClient.error }, { status: rpcClient.status });
   }
   const db = rpcClient.client;
-  const memberships = await listUserWorkspaces(db, user.id);
+  let memberships = await listUserWorkspaces(db, user.id);
+
+  // Auto-provision (2026-12-02 billing fix): a fresh customer has
+  // no workspace at all (signup never creates one). The console
+  // shell's WorkspaceProvider would provision one — but it is inert
+  // while WORKSPACE_RUNTIME_ENABLED is off, so the list dead-ends
+  // empty. Create the first workspace via the create_workspace RPC
+  // through this user-JWT client (F-J1: auth.uid() is the caller
+  // here) and re-read; any failure keeps the honest empty list
+  // (fail-soft — the caller keeps the empty state, exactly as
+  // before). Only the empty case provisions; a user with ≥1
+  // membership never creates here.
+  if (memberships.length === 0) {
+    const { data, error } = await db.rpc('create_workspace', {
+      p_name: DEFAULT_WORKSPACE_NAME,
+    });
+    if (!error && typeof data === 'string' && data.trim().length > 0) {
+      memberships = await listUserWorkspaces(db, user.id);
+    }
+  }
 
   // Enrich with names/created_at for the selector UI. The id list comes
   // exclusively from the caller's own memberships above.

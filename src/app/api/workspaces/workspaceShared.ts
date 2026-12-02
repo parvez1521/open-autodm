@@ -27,6 +27,8 @@ import {
   assertWorkspaceRouteEnabled,
 } from '@/lib/tenancy/workspaceFlags';
 import { WorkspaceAccessError } from '@/lib/tenancy/context';
+import { createUserRpcClient } from '@/lib/supabase/userClient';
+import { DEFAULT_WORKSPACE_NAME } from '@/lib/tenancy/provisioning';
 
 /** 503 response when WORKSPACE_RUNTIME_ENABLED is off, else null. */
 export function workspaceDisabledResponse(): Response | null {
@@ -120,4 +122,49 @@ export async function readJsonBody(request: Request): Promise<Record<string, unk
 export function stringField(body: Record<string, unknown>, key: string): string {
   const value = body[key];
   return typeof value === 'string' ? value.trim() : '';
+}
+
+/**
+ * First-workspace provisioning for server-side callers (2026-12-02
+ * billing fix).
+ *
+ * Signup never creates a workspace, so a fresh customer arrives
+ * with zero memberships. The client-side WorkspaceProvider would
+ * provision one on console load — but it is inert while
+ * WORKSPACE_RUNTIME_ENABLED is off (the live default), and POST
+ * /api/workspaces is flag-gated 503, so that path can never run
+ * live. Billing routes deliberately do NOT gate on the flag, so
+ * they provision here instead, through the same create_workspace
+ * RPC (workspace row + 'owner' membership, atomically).
+ *
+ * LOCATION NOTE (§5, tests/tenancy-security-matrix.test.ts): the
+ * membership-RPC call sites are pinned to the briefed
+ * src/app/api/workspaces/** tree — this helper is the one
+ * additional create_workspace call site, and the pin's expected
+ * list names it. It lives here (not in lib/billing) for exactly
+ * that reason.
+ *
+ * F-J1: the RPC derives its actor from auth.uid(), which is NULL
+ * under the service role, so it runs through the caller's own
+ * user-JWT client built from this request — never the service
+ * client. Returns the new workspace id, or null when creation
+ * failed for any reason. Never throws.
+ */
+export async function createFirstWorkspaceForUser(
+  request: Request,
+  userId: string,
+): Promise<string | null> {
+  try {
+    const rpcClient = await createUserRpcClient(request, userId, {
+      alreadyVerifiedUserId: userId,
+    });
+    if (!rpcClient.ok) return null;
+    const { data, error } = await rpcClient.client.rpc('create_workspace', {
+      p_name: DEFAULT_WORKSPACE_NAME,
+    });
+    if (error || typeof data !== 'string' || data.trim().length === 0) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }

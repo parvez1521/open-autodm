@@ -72,6 +72,7 @@ import {
   billingManagerFailure,
   workspaceFailureResponse,
 } from "@/lib/billing/access";
+import { createFirstWorkspaceForUser } from "@/app/api/workspaces/workspaceShared";
 import {
   createBillingOrder,
   getWorkspaceSubscription,
@@ -253,6 +254,9 @@ export async function POST(request: Request): Promise<Response> {
     db,
     user.id,
     billingWorkspaceSelector(request, fields.workspaceId),
+    // Auto-provision (2026-12-02): a fresh customer has no workspace;
+    // see the status route for why the callback exists.
+    { createFirstWorkspace: () => createFirstWorkspaceForUser(request, user.id) },
   );
   if (!resolved.ok) return workspaceFailureResponse(resolved);
   const managerFailure = billingManagerFailure(resolved.ctx);

@@ -321,6 +321,14 @@ describe('source pins: no service-role membership RPC remains', () => {
       'app/api/workspaces/[workspaceId]/members/[userId]/route.ts → remove_member',
       'app/api/workspaces/accept/route.ts → accept_workspace_invitation',
       'app/api/workspaces/route.ts → create_workspace',
+      // Reconciliation (2026-12-02, billing auto-provision fix):
+      // workspaceShared.ts hosts createFirstWorkspaceForUser, the
+      // one helper the billing routes use to provision a fresh
+      // customer's first workspace. It builds its client via the
+      // user-JWT factory (asserted above for every invocation), and
+      // the membership row itself is still created database-side
+      // by the SECURITY DEFINER RPC.
+      'app/api/workspaces/workspaceShared.ts → create_workspace',
     ]);
   });
 

@@ -26,11 +26,18 @@ vi.mock('@/lib/auth', () => ({
   unauthorized: () =>
     Response.json({ error: 'Unauthorized', message: 'Valid session required' }, { status: 401 }),
 }));
+// Billing auto-provision (2026-12-02): the status/checkout/trial
+// routes run the create_workspace RPC through the caller's own
+// user-JWT client. The factory is mocked here (same pattern as the
+// p18 workspace-route suite); the default is fail-closed and
+// individual tests override it.
+vi.mock('@/lib/supabase/userClient', () => ({ createUserRpcClient: vi.fn() }));
 
 import { POST as checkoutPOST } from '@/app/api/billing/checkout/route';
 import { POST as webhookPOST } from '@/app/api/billing/webhook/route';
 import { POST as trialPOST } from '@/app/api/billing/trial/route';
 import { GET as statusGET } from '@/app/api/billing/status/route';
+import { createUserRpcClient } from '@/lib/supabase/userClient';
 import {
   evaluateTrialStart,
   trialWindow,
@@ -144,6 +151,14 @@ beforeEach(() => {
   razorpayDown = false;
   stubRazorpayFetch();
   setEnv(FULL_ENV);
+  // Auto-provision default: the user-JWT factory is unavailable, so
+  // any provisioning attempt fails closed (existing tests that pin
+  // the 403 not-a-member behaviour keep passing).
+  vi.mocked(createUserRpcClient).mockResolvedValue({
+    ok: false,
+    status: 401,
+    error: 'Authentication required for this workspace operation',
+  });
 });
 afterEach(() => {
   for (const k of ENV_KEYS) {
@@ -440,6 +455,71 @@ describe('POST /api/billing/trial + status read model', () => {
     const res = await trialPOST(trialReq({ planId: 'agency', workspaceId: WS3 }));
     expect(res.status).toBe(409);
     expect(((await res.json()) as { code: string }).code).toBe('ALREADY_SUBSCRIBED');
+  });
+});
+
+// ══ 4b. Billing auto-provision (2026-12-02) ═════════════════════════════
+// A fresh customer has zero memberships; the status read must create
+// their first workspace and load the Free plan instead of 403ing
+// not-a-member. The mocked user-JWT client simulates the
+// create_workspace RPC by inserting the membership row the real RPC
+// would create atomically.
+describe('GET /api/billing/status — first-workspace auto-provision', () => {
+  const WS_NEW = 'ws-new-provisioned';
+
+  function provisionRpcSuccess() {
+    vi.mocked(createUserRpcClient).mockResolvedValue({
+      ok: true,
+      client: {
+        rpc: async (name: string, params: Record<string, unknown>) => {
+          expect(name).toBe('create_workspace');
+          expect(params).toEqual({ p_name: 'My workspace' });
+          fake.rows('workspace_memberships').push({
+            workspace_id: WS_NEW,
+            user_id: OUTSIDER.id,
+            role: 'owner',
+          });
+          return { data: WS_NEW, error: null };
+        },
+      } as unknown as import('@supabase/supabase-js').SupabaseClient,
+    });
+  }
+
+  it('a brand-new user gets a workspace provisioned and status loads Free', async () => {
+    holder.user = OUTSIDER;
+    provisionRpcSuccess();
+    const res = await statusGET(statusReq());
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      workspaceId: string;
+      role: string;
+      entitlement: { planId: string; planName: string };
+    };
+    expect(body.ok).toBe(true);
+    expect(body.workspaceId).toBe(WS_NEW);
+    expect(body.role).toBe('owner');
+    expect(body.entitlement.planId).toBe('free');
+    expect(fake.rows('workspace_memberships')).toContainEqual(
+      expect.objectContaining({ workspace_id: WS_NEW, user_id: OUTSIDER.id, role: 'owner' }),
+    );
+  });
+
+  it('a failed provision fails closed with 403 not-a-member (no workspace created)', async () => {
+    holder.user = OUTSIDER;
+    // Default beforeEach mock: the user-JWT factory is unavailable.
+    const res = await statusGET(statusReq());
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code: string }).code).toBe('not-a-member');
+    expect(fake.rows('workspace_memberships')).toHaveLength(6);
+  });
+
+  it('a user with one membership never provisions (factory not called)', async () => {
+    holder.user = SINGLE;
+    const res = await statusGET(statusReq());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { workspaceId: string }).workspaceId).toBe(WS5);
+    expect(vi.mocked(createUserRpcClient)).not.toHaveBeenCalled();
   });
 });
 
