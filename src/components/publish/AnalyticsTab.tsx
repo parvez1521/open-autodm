@@ -88,8 +88,8 @@ export function AnalyticsTab() {
   return (
     <div className="space-y-6">
       <p className="text-[13px] leading-relaxed text-muted-foreground">
-        Counts only — computed from your posts and publishing attempts. No views, likes or comments are stored by
-        OpenDM, so engagement stats are not available here.
+        Counts only — no views, likes or comments are stored, so engagement stats
+        aren&apos;t available here.
       </p>
 
       {loading ? (

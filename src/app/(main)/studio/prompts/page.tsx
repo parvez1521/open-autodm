@@ -56,11 +56,6 @@ export default function PromptLibraryPage() {
         icon={Books}
         title="Prompt Library"
         purpose="Ready-to-use prompts for hooks, scripts, thumbnails, SEO and brand outreach."
-        points={[
-          "Search the library and filter by category",
-          "One-click copy, just fill in the [bracketed] parts",
-          "Copy & open hand-off into the matching Studio tool",
-        ]}
       />
       <div className={studioCardClass}>
         <p className="text-[13px] text-muted-foreground">

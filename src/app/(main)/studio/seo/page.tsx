@@ -64,17 +64,8 @@ export default function SeoWorkspacePage() {
         icon={FileMagnifyingGlass}
         title="SEO Workspace"
         purpose="Titles, a structured description and a right-sized tag list, ready to paste."
-        points={[
-          "Title options with character counts",
-          "A structured description, ready to paste",
-          "Tags sized to YouTube's ~500-character budget",
-        ]}
       />
       <div className={studioCardClass}>
-        <p className="text-[13px] text-muted-foreground">
-          Turn a topic into a publish-ready pack: titles, a description and tags sized to
-          platform limits. Works fully offline.
-        </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
             <label className={studioLabelClass} htmlFor="seo-topic">Video topic or working title</label>

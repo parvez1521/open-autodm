@@ -27,9 +27,7 @@ export default function BillingPage() {
       <div className="mx-auto max-w-md space-y-4 rounded-xl border border-border bg-card p-6" data-testid="billing-inert">
         <h1 className="font-heading text-xl font-semibold">Billing is not enabled</h1>
         <p className="text-sm text-muted-foreground">
-          This prototype workspace is on the Free plan. Paid plans are not available yet —
-          billing is gated by BILLING_ENABLED, which is off by default, and no payment method
-          can be added or charged.
+          Paid plans are not available yet — this workspace is on the Free plan.
         </p>
       </div>
     );

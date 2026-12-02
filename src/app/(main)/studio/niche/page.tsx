@@ -85,17 +85,8 @@ export default function NicheFinderPage() {
         icon={Crosshair}
         title="Niche Finder"
         purpose="Score a topic before you commit to it, demand, competition, ease and earning potential."
-        points={[
-          "Scores for demand, competition, ease of starting and earning potential",
-          "Audience size and indicative CPM bands for the niche",
-          "Save the report to Projects to compare niches later",
-        ]}
       />
       <div className={studioCardClass}>
-        <p className="text-[13px] text-muted-foreground">
-          Describe the niche you are considering. The Studio scores it against its
-          built-in dataset of creator niches.
-        </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_220px_auto] sm:items-end">
           <div>
             <label className={studioLabelClass} htmlFor="niche-topic">Topic or niche</label>

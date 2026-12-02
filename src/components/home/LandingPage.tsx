@@ -63,7 +63,7 @@ const FEATURES = [
         icon: PencilLine,
         title: "Script Writer",
         note: "New",
-        body: "Writes the Reel before the automation exists: three hook options, a timestamped script paced for speaking, caption and hashtags. It ends on your comment keyword, so the script and the automation use the same word.",
+        body: "Writes the Reel before the automation exists — three hook options, a timestamped script paced for speaking, caption and hashtags, ending on your comment keyword.",
         href: "#script-writer",
         linkLabel: "See an example",
     },
@@ -111,13 +111,11 @@ const STUDIO_GROUPS = [
                 icon: Crosshair,
                 name: "Niche Finder",
                 does: "Score a topic before you commit to making the video.",
-                get: "demand, competition, ease and earning-potential scores for the topic.",
             },
             {
                 icon: Lightbulb,
                 name: "Next Video Ideas",
                 does: "Generate your next videos from formats that already work.",
-                get: "proven formats, real audience questions and trending angles.",
             },
         ],
     },
@@ -128,19 +126,16 @@ const STUDIO_GROUPS = [
                 icon: PencilLine,
                 name: "Script Builder",
                 does: "Build a video script section by section.",
-                get: "a structured script with a hook, sections and a closing CTA.",
             },
             {
                 icon: Waveform,
                 name: "Voiceover Studio",
                 does: "Generate narration right in your browser, nothing is uploaded.",
-                get: "a voiceover you can preview and use in your video.",
             },
             {
                 icon: FileText,
                 name: "Transcript Tools",
                 does: "Paste or upload a transcript you already have.",
-                get: "a cleaned, formatted transcript you can reuse anywhere.",
             },
         ],
     },
@@ -151,13 +146,11 @@ const STUDIO_GROUPS = [
                 icon: PresentationChart,
                 name: "Presentations",
                 does: "Turn a topic into a slide deck.",
-                get: "a deck you can present in the browser or export as a file.",
             },
             {
                 icon: MagnifyingGlassPlus,
                 name: "SEO Workspace",
                 does: "Package every video for search and discovery.",
-                get: "titles, a structured description and right-sized tags.",
             },
         ],
     },
@@ -168,7 +161,6 @@ const STUDIO_GROUPS = [
                 icon: Books,
                 name: "Prompt Library",
                 does: "Start from prompts that are ready to use.",
-                get: "prompts for hooks, scripts, thumbnails, SEO and outreach.",
             },
         ],
     },
@@ -358,8 +350,7 @@ export default function LandingPage({
                             className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground lg:text-lg lg:leading-relaxed"
                         >
                             open-autoDM is Instagram comment-to-DM automation, hosted
-                            and managed for you. No per-seat pricing, and your access
-                            tokens stay encrypted at rest.
+                            and managed for you.
                         </p>
                         <div data-hero="cta" className="mt-8 flex flex-wrap items-center gap-3">
                             <span className="conic-glow-pill">
@@ -499,11 +490,6 @@ export default function LandingPage({
                         <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight text-foreground lg:text-3xl">
                             What it does
                         </h2>
-                        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-                            One console for the whole loop: the Reel that brings the comment,
-                            the automation that answers it, and the numbers that prove it
-                            worked.
-                        </p>
                         <RevealRule className="mt-6 max-w-24" />
                         </Reveal>
 
@@ -551,9 +537,8 @@ export default function LandingPage({
                             Watch a comment become a <em>customer</em>
                         </h2>
                         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-                            This is the whole product in ten seconds. Pick a keyword,
-                            run the flow, and see exactly what your visitor receives —
-                            simulated here, automatic on your account.
+                            Pick a keyword, run the flow, and see exactly what your visitor
+                            receives — simulated here, automatic on your account.
                         </p>
                         <RevealRule className="mt-6 max-w-24" />
                         </Reveal>
@@ -649,7 +634,7 @@ export default function LandingPage({
                                     </li>
                                     <li className="flex gap-3">
                                         <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-primary" />
-                                        Runs on free AI (Groq + Cloudflare Workers AI). No extra
+                                        Runs on free AI. No extra
                                         Meta permission, no new data stored
                                     </li>
                                     <li className="flex gap-3">
@@ -730,12 +715,6 @@ export default function LandingPage({
                                                         <span className="block text-sm leading-relaxed text-muted-foreground">
                                                             {tool.does}
                                                         </span>
-                                                        <span className="mt-1 block text-[13px] leading-relaxed text-muted-foreground">
-                                                            <span className="font-medium text-foreground">
-                                                                You get:
-                                                            </span>{" "}
-                                                            {tool.get}
-                                                        </span>
                                                     </span>
                                                     <motion.span
                                                         className="hidden shrink-0 sm:mt-1 sm:block"
@@ -764,11 +743,6 @@ export default function LandingPage({
                                 Open Creator Studio
                                 <ArrowRight className="h-4 w-4" />
                             </motion.a>
-                            <p className="max-w-xl text-[13px] leading-relaxed text-muted-foreground">
-                                The Studio tools run on built-in engines that work offline.
-                                Where a free AI tier is configured, they can enhance the
-                                output, and it is always labelled when they do.
-                            </p>
                         </div>
                     </div>
                 </section>
@@ -783,27 +757,21 @@ export default function LandingPage({
                                     Simple, <em>honest</em> pricing
                                 </h2>
                                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                                    The plans below are hosted and managed for you.{" "}
                                     {siteState.checkoutLive ? (
                                         <>
-                                            Checkout is live. Paid plans start with a {TRIAL_DAYS}-day
-                                            free trial, no card needed, and payments are processed
-                                            securely. No per-seat pricing and no per-message charges,
-                                            either way.
+                                            Checkout is live — paid plans start with a {TRIAL_DAYS}-day
+                                            free trial — no card needed. No per-seat pricing and no
+                                            per-message charges.
                                         </>
                                     ) : siteState.trialAvailable ? (
                                         <>
-                                            Checkout is being switched on, but paid plans already
-                                            open with a {TRIAL_DAYS}-day free trial, no card needed.
-                                            Start on the Free plan or start a trial today. No
-                                            per-seat pricing and no per-message charges, either way.
+                                            Checkout is being switched on — paid plans open with a{" "}
+                                            {TRIAL_DAYS}-day free trial, no card needed.
                                         </>
                                     ) : (
                                         <>
                                             Checkout is being switched on — for now, start on the Free
-                                            plan, and paid plans open with a {TRIAL_DAYS}-day free
-                                            trial, no card needed, as soon as checkout is live. No
-                                            per-seat pricing and no per-message charges, either way.
+                                            plan.
                                         </>
                                     )}
                                 </p>
@@ -854,8 +822,7 @@ export default function LandingPage({
                                             </span>
                                             <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
                                                 More accounts, custom limits and priority
-                                                support — tell us what you run and we will
-                                                put a number on it. Creator Studio included.
+                                                support — Creator Studio included.
                                             </span>
                                             <a
                                                 href={CONTACT_HREF}
@@ -908,19 +875,8 @@ export default function LandingPage({
                             )}
                         </div>
                         <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
-                            {siteState.trialAvailable ? (
-                                <>
-                                    Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
-                                    needed. Safety and compliance features are included on every
-                                    plan, Free included, and are never metered.
-                                </>
-                            ) : (
-                                <>
-                                    Every paid plan starts with a {TRIAL_DAYS}-day free trial — no card
-                                    needed — once billing is switched on. Safety and compliance features
-                                    are included on every plan, Free included, and are never metered.
-                                </>
-                            )}
+                            Safety and compliance features are included on every plan, Free
+                            included, and are never metered.
                         </p>
                     </div>
                 </section>

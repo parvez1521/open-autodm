@@ -186,8 +186,7 @@ export default function ScriptWriterPage() {
             Script Writer
           </h1>
           <p className="text-[13px] text-muted-foreground mt-1 max-w-xl leading-relaxed">
-            Hook-first Reel scripts written for Instagram retention, on a free model
-            (Cloudflare Workers AI, Groq fallback). The script ends with your comment
+            Hook-first Reel scripts for Instagram retention — ending with your comment
             keyword, ready to become an automation.
           </p>
         </div>
@@ -195,7 +194,7 @@ export default function ScriptWriterPage() {
           <div className="hidden sm:flex flex-col items-end gap-1 shrink-0" data-no-reveal>
             <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
               <span className={cn("w-1.5 h-1.5 rounded-full", status.groq || status.workersAiRest ? "bg-secondary" : "bg-muted-foreground/50")} />
-              {status.workersAiRest ? "Workers AI ready" : status.groq ? "Groq ready" : "Free AI unavailable"}
+              {status.workersAiRest || status.groq ? "Free AI ready" : "Free AI unavailable"}
             </span>
           </div>
         )}
@@ -344,8 +343,8 @@ export default function ScriptWriterPage() {
               </span>
               <h2 className="text-[14px] font-heading font-semibold text-foreground mt-3">Your script will appear here</h2>
               <p className="text-[13px] text-muted-foreground mt-1 max-w-sm mx-auto leading-relaxed">
-                Fill the topic, pick a duration and language, and generate. You will get 3 hook
-                options, a timestamped script, a ready caption and shooting tips.
+                Fill the topic, pick a duration and language, and generate — 3 hooks, a
+                timestamped script, caption and shooting tips.
               </p>
             </div>
           )}
@@ -357,7 +356,7 @@ export default function ScriptWriterPage() {
                   <div className="min-w-0">
                     <h2 className="text-[15px] font-heading font-semibold text-foreground leading-snug">{script.title}</h2>
                     <p className="text-[12px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" /> {duration}s · via {result.provider === "groq" ? "Groq" : "Workers AI"} · {result.model.split("/").pop()}
+                      <Clock className="w-3.5 h-3.5" /> {duration}s
                     </p>
                   </div>
                   <CopyButton text={scriptToText(script)} label="Copy full script" />

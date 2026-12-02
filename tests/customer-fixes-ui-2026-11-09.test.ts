@@ -239,7 +239,9 @@ describe('M — no user-visible prototype wording on live surfaces', () => {
   it('the landing AI line is provider-neutral (no model-name claim)', () => {
     const src = readSrc('components/home/LandingPage.tsx');
     expect(src).not.toContain('Llama 3.3 70B on Cloudflare Workers');
-    expect(src).toContain('free AI (Groq + Cloudflare Workers AI)');
+    expect(src).not.toContain('Groq');
+    expect(src).not.toContain('Cloudflare Workers AI');
+    expect(src).toContain('Runs on free AI');
   });
 });
 

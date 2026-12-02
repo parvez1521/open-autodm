@@ -142,8 +142,7 @@ export default function SetupWizard() {
                         Setup Wizard
                     </h1>
                     <p className="text-[13px] text-muted-foreground mt-1 max-w-md">
-                        Connect your own free Meta developer app. Everything you enter is stored
-                        encrypted in your Supabase database.
+                        Connect your own free Meta developer app.
                     </p>
                 </div>
                 {configured && (

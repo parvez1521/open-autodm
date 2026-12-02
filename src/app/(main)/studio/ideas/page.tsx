@@ -122,17 +122,8 @@ export default function VideoIdeasPage() {
         icon={Lightbulb}
         title="Next Video Ideas"
         purpose="Generate video ideas in proven formats, audience questions and trending angles."
-        points={[
-          "Three idea styles, proven formats, audience questions, trending angles",
-          "Optional Free AI enhancement, always labelled by engine",
-          "Save ideas to Projects, or write the script in one click",
-        ]}
       />
       <div className={studioCardClass}>
-        <p className="text-[13px] text-muted-foreground">
-          Pick a topic and a style. The built-in engine answers instantly; free AI can
-          enhance the list when it is configured.
-        </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_220px] sm:items-end">
           <div>
             <label className={studioLabelClass} htmlFor="ideas-topic">Topic or niche</label>

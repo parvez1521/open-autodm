@@ -67,9 +67,6 @@ function PlanSection() {
         <section className="bg-card border border-border rounded-xl p-5 space-y-4" data-testid="settings-plan">
             <div>
                 <h2 className="text-[14px] font-heading font-semibold text-foreground">Your plan</h2>
-                <p className="text-[13px] text-muted-foreground mt-0.5">
-                    What this workspace is on, and how much of it you have used this month.
-                </p>
             </div>
             {isPending ? (
                 <div className="space-y-2">
@@ -701,7 +698,7 @@ function SettingsContent() {
                     <div className="min-w-0">
                         <h2 className="text-[14px] font-heading font-semibold text-foreground">Facebook Pages</h2>
                         <p className="text-[13px] text-muted-foreground mt-0.5">
-                            Pages you admin. Automations reply in Messenger when someone comments on a Page post or messages the Page.
+                            Pages you admin — automations reply in Messenger.
                         </p>
                     </div>
                     <button

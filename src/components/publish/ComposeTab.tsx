@@ -687,8 +687,7 @@ export function ComposeTab() {
         <div>
           <h2 className="text-[15px] font-semibold">Compose</h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Write once, then tailor each platform below. Text you leave blank on a platform uses the
-            global caption.
+            Write once, then tailor each platform below — blank fields use the global caption.
           </p>
         </div>
 
@@ -837,8 +836,7 @@ export function ComposeTab() {
           <div>
             <h3 className="text-[14px] font-semibold">Preview</h3>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              How each post will look on that platform — full text with hashtags, cut only at the
-              platform&apos;s own limit, media at the platform&apos;s aspect.
+              How each post will look on that platform.
             </p>
             <div className="mt-3 space-y-3">
               {selected.map((platform) => {

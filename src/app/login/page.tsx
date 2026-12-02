@@ -70,7 +70,7 @@ export default function LoginPage() {
                         </li>
                         <li className="flex items-center gap-3">
                             <FilmStrip className="h-4 w-4 shrink-0" />
-                            Creator Studio — ten tools that run in your browser
+                            Creator Studio — tools that run in your browser
                         </li>
                         <li className="flex items-center gap-3">
                             <Timer className="h-4 w-4 shrink-0" />

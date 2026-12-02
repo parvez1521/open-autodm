@@ -89,7 +89,7 @@ export function CalendarTab() {
         </div>
       </div>
       <p className="text-[13px] text-muted-foreground">
-        Posts are grouped by their scheduled time, or by when they were created when not scheduled. Click a day to see its posts.
+        Click a day to see its posts.
       </p>
 
       {draftsQuery.isPending ? (

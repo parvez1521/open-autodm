@@ -232,11 +232,6 @@ export default function TranscriptToolsPage() {
         icon={FileText}
         title="Transcript Tools"
         purpose="Clean, format and reuse transcripts — paste, upload, or transcribe audio and video in your browser."
-        points={[
-          "Paste text, upload .srt, .vtt or .txt — or transcribe a video or audio file",
-          "Timestamped and clean-text views, with word and timing stats",
-          "Download clean text or SRT, or send it to the Script Builder",
-        ]}
       />
       <div className={studioCardClass}>
         <div className="flex items-center gap-2">
@@ -244,10 +239,8 @@ export default function TranscriptToolsPage() {
           <h2 className="text-sm font-medium">Transcribe audio or video</h2>
         </div>
         <p className="mt-2 text-[13px] text-muted-foreground">
-          Upload a video or audio file and get a timed transcript. The speech model runs in this
-          browser — your file is never uploaded. The model downloads once (about 90 MB), and the
-          speech engine it runs on downloads once too — both are cached afterwards, so the next
-          transcription starts straight away. Up to 50 MB, up to 15 minutes.
+          Upload a video or audio file (up to 50 MB, 15 min) — transcribed in your
+          browser, your file never leaves your device.
         </p>
 
         <div className="mt-4">
@@ -288,9 +281,6 @@ export default function TranscriptToolsPage() {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Hindi / Hinglish is read in Roman letters; Hindi (देवनागरी) comes out in Devanagari script.
-          </p>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -341,14 +331,8 @@ export default function TranscriptToolsPage() {
       </div>
       <div className={studioCardClass}>
         <p className="text-[13px] text-muted-foreground">
-          Bring in a transcript, tidy it up, and reuse it: check the timing and speaking
-          rate, read it with timestamps or as clean text, download it, save it to Projects,
-          or send the clean text straight into the Script Builder.
-        </p>
-        <p className="mt-2 text-[13px] text-muted-foreground">
-          Transcripts come in by pasting or uploading a caption file. There is no compliant
-          free way to pull them straight from a video URL, so the Studio doesn&rsquo;t offer
-          one. If a site offers you a transcript download, bring the file here.
+          Paste a transcript or upload a caption file (.srt, .vtt, .txt) — check the
+          timing, clean it up, download it, or send it to the Script Builder.
         </p>
 
         <div className="mt-4">

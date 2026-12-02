@@ -274,11 +274,6 @@ export default function PresentationsPage() {
         icon={Presentation}
         title="Presentations"
         purpose="Turn a topic into a slide deck, present in the browser or export it."
-        points={[
-          "A complete deck from a topic and audience in seconds",
-          "Edit, reorder and present fullscreen in the browser",
-          "Export a standalone HTML deck, or print one slide per page to PDF",
-        ]}
       />
       <div className={studioCardClass}>
         <p className="text-[13px] text-muted-foreground">
@@ -351,17 +346,12 @@ export default function PresentationsPage() {
             Build deck
           </button>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Decks are built by the built-in engine and work fully offline. A slide can
-          optionally be polished with Free AI when it is configured.
-        </p>
       </div>
 
       {!deck && (
         <div className={studioCardClass}>
           <p className="text-sm text-muted-foreground">
-            No deck yet. Add a topic and audience above, choose how many slides you need,
-            and build your first deck.
+            No deck yet — add a topic and audience above, then build one.
           </p>
         </div>
       )}

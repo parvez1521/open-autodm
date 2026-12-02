@@ -217,11 +217,6 @@ export default function ScriptBuilderPage() {
         icon={PencilLine}
         title="Script Builder"
         purpose="Build a structured script with a hook, sections and a closing call to action."
-        points={[
-          "Hook, timed sections and a closing call to action",
-          "Three formats and four tones, every section editable",
-          "Copy, download, save to Projects, or send to Voiceover Studio",
-        ]}
       />
       <div className={studioCardClass}>
         <p className="text-[13px] text-muted-foreground">
@@ -314,8 +309,7 @@ export default function ScriptBuilderPage() {
       {!draft && (
         <div className={studioCardClass}>
           <p className="text-sm text-muted-foreground">
-            No script yet. Add a topic above, pick a format and tone, and build your first
-            draft, it takes a second and works fully offline.
+            No script yet — add a topic above and build your first draft.
           </p>
         </div>
       )}

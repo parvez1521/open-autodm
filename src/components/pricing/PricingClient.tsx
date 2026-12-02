@@ -281,8 +281,8 @@ function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable 
           <h2 className="font-heading text-base font-semibold">{plan.name}</h2>
           <p className="mt-3 font-heading text-3xl font-semibold">Custom pricing</p>
           <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
-            For Business / Agency. Tell us how many accounts you run and we
-            will put a number on it — no checkout, no card.
+            For Business / Agency — tell us how many accounts you run and we will put a
+            number on it, no checkout, no card.
           </p>
           <a
             href={CONTACT_HREF}
@@ -460,10 +460,8 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
           <div className="mt-4 max-w-2xl rounded-xl border border-primary/30 bg-primary/5 p-4" data-testid="plan-picker-banner">
             <p className="font-heading text-[15px] font-semibold">Choose your plan</p>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              One step before your console: pick a plan for your workspace.{" "}
-              {trialAvailable
-                ? "Paid plans start with a free trial, and you can change plans any time in Billing."
-                : "Paid plans will start with a free trial once billing is switched on; for now, the Free plan is available."}
+              Pick a plan for your workspace — paid plans start with a free trial, and
+              you can change plans any time in Billing.
             </p>
             <button
               type="button"
@@ -539,9 +537,8 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
       >
         <p className="micro-label">On every plan, including Free</p>
         <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
-          Creator Studio comes with every plan — limited on Free, full on paid plans. Safety and
-          compliance features, recipient opt-outs, data deletion, webhook verification and comment
-          moderation are included on every tier including Free and are never metered.
+          Creator Studio, safety and compliance features on every plan, Free included —
+          never metered.
         </p>
       </motion.div>
     </div>

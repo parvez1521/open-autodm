@@ -205,6 +205,7 @@ describe('Transcript page — transcribe section is wired', () => {
     expect(src).toContain('SPEECH_LANGUAGE_CHOICES');
     expect(src).toContain('runSpeechTranscribe');
     expect(src).toContain('wordsToSegments');
-    expect(src).toContain('about 90 MB');
+    expect(src).toContain('up to 50 MB, 15 min');
+    expect(src).toContain('your file never leaves your device');
   });
 });

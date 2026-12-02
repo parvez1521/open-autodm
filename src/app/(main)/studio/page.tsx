@@ -12,6 +12,7 @@ import {
 } from "@/components/phosphor";
 import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem } from "@/components/motion/primitives";
+import type { Icon } from "@phosphor-icons/react";
 
 /**
  * Creator Studio — landing page (Programmes S1 + S2 + S3; landing
@@ -68,31 +69,30 @@ const STEPS = [
   },
 ];
 
-const DIRECTORY = [
+const DIRECTORY: {
+  label: string;
+  tools: { name: string; blurb?: string; href: string; icon: Icon }[];
+}[] = [
   {
     label: "Create",
     tools: [
       {
         name: "Niche Finder",
-        blurb: "Score a topic before you commit to it, demand, competition, ease and earning potential.",
         href: "/studio/niche",
         icon: Crosshair,
       },
       {
         name: "Next Video Ideas",
-        blurb: "Generate video ideas in proven formats, audience questions and trending angles.",
         href: "/studio/ideas",
         icon: Lightbulb,
       },
       {
         name: "Script Builder",
-        blurb: "Build a structured script with a hook, sections and a closing call to action.",
         href: "/studio/script",
         icon: PencilLine,
       },
       {
         name: "Voiceover Studio",
-        blurb: "Turn the script into narration with free voices — on your device, or Fish Audio with true previews.",
         href: "/studio/voiceover",
         icon: Waveform,
       },
@@ -115,7 +115,6 @@ const DIRECTORY = [
     tools: [
       {
         name: "SEO Workspace",
-        blurb: "Titles, a structured description and a right-sized tag list, ready to paste.",
         href: "/studio/seo",
         icon: FileMagnifyingGlass,
       },
@@ -140,13 +139,6 @@ export default function StudioHomePage() {
         <h2 className="text-lg font-semibold tracking-tight">
           One video, planned and packaged end to end
         </h2>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          The Creator Studio is a set of dedicated tools that take a video from a
-          rough topic to a publish-ready package: score the niche, pick the idea,
-          write the script, add a voiceover and finish with
-          SEO, each tool on its own page. Follow the five-step workflow below, or jump straight
-          to the tool you need from the directory.
-        </p>
       </section>
       </StaggerItem>
 
@@ -237,9 +229,11 @@ export default function StudioHomePage() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium">{tool.name}</span>
-                        <span className="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">
-                          {tool.blurb}
-                        </span>
+                        {tool.blurb && (
+                          <span className="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">
+                            {tool.blurb}
+                          </span>
+                        )}
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
                         Open <ArrowRight className="w-3.5 h-3.5" />
@@ -254,20 +248,6 @@ export default function StudioHomePage() {
       </section>
       </StaggerItem>
 
-      <StaggerItem>
-      <section className="border-t border-border pt-6">
-        <h2 className="text-sm font-medium">How the Studio stays free</h2>
-        <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-muted-foreground">
-          Every tool runs on a built-in engine that works offline and costs nothing. Where a
-          free AI tier is configured, tools can optionally enhance their output
-          with it. Results are always labelled{" "}
-          <span className="text-foreground font-medium">Built-in engine</span> or{" "}
-          <span className="text-foreground font-medium">Free AI</span> so you know what
-          produced them. Free AI quotas are shared and finite; when they run out, the
-          built-in engines keep working.
-        </p>
-      </section>
-      </StaggerItem>
     </Stagger>
   );
 }

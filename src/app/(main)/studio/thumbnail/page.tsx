@@ -565,17 +565,8 @@ export default function ThumbnailEditorPage() {
         icon={ImageIcon}
         title="Thumbnail Editor"
         purpose="Compose a 1280×720 thumbnail on a canvas editor with templates and your own images."
-        points={[
-          "Layer-based canvas with drag, resize and rotate",
-          "Templates, text, shapes, backgrounds and your own images",
-          "Exports a PNG at exactly 1280×720; optional AI images on the free tier",
-        ]}
       />
       <div className={studioCardClass}>
-        <p className="text-[13px] text-muted-foreground">
-          Design a thumbnail on a 1280×720 canvas and export it as a PNG at exactly that size.
-          Everything edits locally in your browser; AI images are an optional extra.
-        </p>
         {handoffNote && <p className="mt-3 text-xs text-muted-foreground">{handoffNote}</p>}
       </div>
 
@@ -897,8 +888,8 @@ export default function ThumbnailEditorPage() {
               {aiNote && <p className="text-xs text-muted-foreground">{aiNote}</p>}
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Free tier: AI generations draw from one shared daily pool for the whole workspace
-              (about 57 images a day in total), so generations are limited per person.
+              Free tier: AI images draw from one shared daily pool (about 57 a day), so
+              generations are limited per person.
             </p>
           </div>
         </div>

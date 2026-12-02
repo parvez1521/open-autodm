@@ -21,10 +21,6 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
     <div className="mx-auto w-full max-w-[1600px]">
       <div className="mb-6 border-b border-border pb-5">
         <h1 className="text-xl font-semibold tracking-tight">Creator Studio</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Plan, write and package your next video, from niche to publish, with built-in
-          tools that work offline and free AI where it is configured.
-        </p>
       </div>
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
         <aside className="w-full shrink-0 lg:sticky lg:top-6 lg:w-60 lg:self-start">

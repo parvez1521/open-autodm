@@ -43,7 +43,7 @@ function CrossPostComingSoon() {
       </span>
       <h1 className="text-xl font-heading font-semibold tracking-tight text-foreground">Cross Posting</h1>
       <p className="text-sm text-muted-foreground max-w-md">
-        Cross Posting is coming soon. We are putting the finishing touches on it — check back after launch.
+        Cross Posting is coming soon — check back after launch.
       </p>
     </div>
   );
