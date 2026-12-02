@@ -52,6 +52,23 @@ export function isOwnerConfigured(): boolean {
   return Boolean(process.env['OWNER_USER_ID']?.trim() || process.env['OWNER_EMAIL']?.trim());
 }
 
+/**
+ * Cross Posting admin-only gate (owner directive 2026-12-02 ~20:46 IST):
+ * Cross Posting stays visible but DISABLED for everyone except the
+ * owner while it is under review (TikTok audit, Meta App Review).
+ * Non-owners see the nav entry greyed out with a "Coming Soon" badge
+ * and the /publish route renders a Coming Soon state instead of the
+ * tool; the owner keeps FULL access (testing + review submissions).
+ *
+ * Fail-closed: a missing/anonymous identity is never the owner.
+ * This is the same owner identity as the forever-free comp above
+ * (isOwnerFree) — no second admin concept.
+ */
+export function canUseCrossPosting(user: Pick<AuthenticatedUser, 'id' | 'email'> | null): boolean {
+  if (!user) return false;
+  return isOwnerFree(user);
+}
+
 /** True when `user` is the configured instance owner. */
 export function isInstanceOwner(user: Pick<AuthenticatedUser, 'id' | 'email'>): boolean {
   const envOwnerId = process.env['OWNER_USER_ID']?.trim();

@@ -68,15 +68,26 @@ const NAV = {
  * (the ADMIN_EMAILS gate, same as /admin). It defaults to false, so
  * any render path that does not prove adminship hides the item; the
  * /setup route additionally 404s non-admins server-side.
+ *
+ * Cross Posting (owner directive, 2026-12-02): the item renders
+ * greyed out + non-clickable with a "Coming Soon" badge unless
+ * `isCrossPostOwner` — a server-computed boolean from the (main)
+ * layout (the owner check in src/lib/owner.ts). It defaults to
+ * false, so any render path that does not prove ownership gates the
+ * item; the /publish route enforces the same gate itself, so the
+ * entry cannot be reached by direct URL either. The owner sees the
+ * item exactly as before.
  */
 function NavGroups({
     collapsed,
     onNavigate,
     isAdmin = false,
+    isCrossPostOwner = false,
 }: {
     collapsed: boolean;
     onNavigate?: () => void;
     isAdmin?: boolean;
+    isCrossPostOwner?: boolean;
 }) {
     const pathname = usePathname();
     const visibleNav = Object.entries(NAV).map(
@@ -104,6 +115,35 @@ function NavGroups({
                                 !item.external &&
                                 pathname.startsWith(item.href) &&
                                 !(item.href === "/settings" && pathname.startsWith("/settings/workspace"));
+                            // Cross Posting admin-only gate (owner
+                            // directive, 2026-12-02): non-owners get
+                            // a greyed-out, non-clickable row with a
+                            // "Coming Soon" badge — a <span>, never a
+                            // <Link>, so there is nothing to click.
+                            // The owner renders the normal link below.
+                            if (item.href === "/publish" && !isCrossPostOwner) {
+                                return (
+                                    <span
+                                        key={item.name}
+                                        aria-disabled="true"
+                                        title={collapsed ? "Cross Posting — Coming Soon" : undefined}
+                                        className={cn(
+                                            "group relative flex items-center h-8 rounded-md text-[13px] text-muted-foreground/50 cursor-not-allowed",
+                                            collapsed ? "justify-center" : "px-2.5 gap-2.5"
+                                        )}
+                                    >
+                                        <item.icon className="w-4 h-4 shrink-0" />
+                                        {!collapsed && (
+                                            <>
+                                                <span className="truncate">{item.name}</span>
+                                                <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold bg-amber-500/15 text-amber-600 shrink-0">
+                                                    Coming Soon
+                                                </span>
+                                            </>
+                                        )}
+                                    </span>
+                                );
+                            }
                             return (
                                 <Link
                                     key={item.name}
@@ -132,7 +172,7 @@ function NavGroups({
     );
 }
 
-export function Sidebar({ workspaceRuntimeEnabled = false, userEmail = null, isAdmin = false }: { workspaceRuntimeEnabled?: boolean; userEmail?: string | null; isAdmin?: boolean } = {}) {
+export function Sidebar({ workspaceRuntimeEnabled = false, userEmail = null, isAdmin = false, isCrossPostOwner = false }: { workspaceRuntimeEnabled?: boolean; userEmail?: string | null; isAdmin?: boolean; isCrossPostOwner?: boolean } = {}) {
     const [isCollapsed, setIsCollapsed] = useState(false);
 
     return (
@@ -173,7 +213,7 @@ export function Sidebar({ workspaceRuntimeEnabled = false, userEmail = null, isA
 
             {/* Nav */}
             <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-none py-4">
-                <NavGroups collapsed={isCollapsed} isAdmin={isAdmin} />
+                <NavGroups collapsed={isCollapsed} isAdmin={isAdmin} isCrossPostOwner={isCrossPostOwner} />
             </div>
 
             {/* Workspace switcher — Programme 18 Phase G, flag-gated:
@@ -198,7 +238,7 @@ export function Sidebar({ workspaceRuntimeEnabled = false, userEmail = null, isA
  * Mobile navigation drawer (< lg). Opened by the Topbar hamburger via
  * useUiStore; closes on backdrop tap, the X button, Escape, or navigation.
  */
-export function MobileSidebar({ workspaceRuntimeEnabled = false, userEmail = null, isAdmin = false }: { workspaceRuntimeEnabled?: boolean; userEmail?: string | null; isAdmin?: boolean } = {}) {
+export function MobileSidebar({ workspaceRuntimeEnabled = false, userEmail = null, isAdmin = false, isCrossPostOwner = false }: { workspaceRuntimeEnabled?: boolean; userEmail?: string | null; isAdmin?: boolean; isCrossPostOwner?: boolean } = {}) {
     const isOpen = useUiStore((s) => s.mobileSidebarOpen);
     const close = useUiStore((s) => s.closeMobileSidebar);
     const pathname = usePathname();
@@ -256,7 +296,7 @@ export function MobileSidebar({ workspaceRuntimeEnabled = false, userEmail = nul
 
                         {/* Nav */}
                         <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-none py-4">
-                            <NavGroups collapsed={false} onNavigate={close} isAdmin={isAdmin} />
+                            <NavGroups collapsed={false} onNavigate={close} isAdmin={isAdmin} isCrossPostOwner={isCrossPostOwner} />
                         </div>
 
                         {/* Workspace switcher — flag-gated, as desktop. */}
