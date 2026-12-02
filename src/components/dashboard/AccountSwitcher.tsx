@@ -278,9 +278,17 @@ export function AccountSwitcher({ isCollapsed, userEmail = null }: { isCollapsed
                         exit={{ opacity: 0, y: 6, scale: 0.98 }}
                         transition={{ duration: 0.12 }}
                         role="listbox"
+                        // Fixed 264px width (2026-12-02): the popover
+                        // used to stretch to the sidebar width
+                        // (212px desktop / 240px mobile drawer), which
+                        // left the two channel pills — ~211px of min
+                        // content — with almost no slack, so the
+                        // Facebook pill clipped on narrow screens
+                        // (owner screenshot). 264px gives the toggle
+                        // ~238px; both pills fit with room on every
+                        // sidebar width. max-w guards tiny viewports.
                         className={cn(
-                            "absolute bottom-full mb-2 w-56 bg-popover border border-border rounded-xl shadow-xl overflow-hidden z-[100]",
-                            isCollapsed ? "left-0" : "left-0 right-0 w-auto min-w-[210px]"
+                            "absolute bottom-full left-0 mb-2 w-[264px] max-w-[calc(100vw-24px)] bg-popover border border-border rounded-xl shadow-xl overflow-hidden z-[100]"
                         )}
                     >
                         {/* Channel toggle (2026-11-20) — shared PillToggle
