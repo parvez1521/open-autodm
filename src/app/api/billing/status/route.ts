@@ -50,6 +50,12 @@ import {
   resolveBillingWorkspace,
   workspaceFailureResponse,
 } from "@/lib/billing/access";
+import {
+  countWorkspaceActiveAutomations,
+  countWorkspaceDmsThisMonth,
+  countWorkspaceFacebookPages,
+  countWorkspaceInstagramAccounts,
+} from "@/lib/entitlements/guard";
 import { createFirstWorkspaceForUser } from "@/app/api/workspaces/workspaceShared";
 import {
   getWorkspaceSubscription,
@@ -143,6 +149,34 @@ export async function GET(request: Request): Promise<Response> {
     const saas = readSaasFlags(process.env);
     const trialing = effective?.status === "trialing";
 
+    // Usage counters for the Settings "Your plan" section (owner,
+    // 2026-12-02): the same count-only queries the DM-cap gate uses
+    // (guard.ts) — dm_jobs sent this calendar month, active
+    // automations, connected accounts. Display-only: a read failure
+    // must never fail the whole status read, so it resolves to null
+    // and the UI hides the counters instead of erroring.
+    let usage: {
+      dmsSentThisMonth: number;
+      activeAutomations: number;
+      connectedInstagramAccounts: number;
+      connectedFacebookPages: number;
+    } | null = null;
+    try {
+      const [dmsSentThisMonth, activeAutomations, connectedInstagramAccounts, connectedFacebookPages] =
+        await Promise.all([
+          countWorkspaceDmsThisMonth(db, ctx.workspaceId),
+          countWorkspaceActiveAutomations(db, ctx.workspaceId),
+          countWorkspaceInstagramAccounts(db, ctx.workspaceId),
+          countWorkspaceFacebookPages(db, ctx.workspaceId),
+        ]);
+      usage = { dmsSentThisMonth, activeAutomations, connectedInstagramAccounts, connectedFacebookPages };
+    } catch (err) {
+      logger.warn(
+        { error: err instanceof Error ? err.message : String(err) },
+        "billing status usage counters failed (display-only)",
+      );
+    }
+
     return Response.json({
       ok: true,
       workspaceId: ctx.workspaceId,
@@ -179,6 +213,9 @@ export async function GET(request: Request): Promise<Response> {
         endsAt: row?.trialEndsAt ?? null,
         daysRemaining: trialing ? trialDaysRemaining(row?.trialEndsAt ?? null, now) : 0,
       },
+      // Usage counters (see above) — null when the display-only
+      // read failed; the UI hides the counters in that case.
+      usage,
       entitlement: {
         planId: entitlement.plan.id,
         planName: entitlement.plan.name,

@@ -80,6 +80,13 @@ function baseSeed() {
     subscriptions: [] as Record<string, unknown>[],
     billing_orders: [] as Record<string, unknown>[],
     billing_events: [] as Record<string, unknown>[],
+    // Usage-block tables (Settings "Your plan", 2026-12-02): the
+    // fake's rows() helper returns a throwaway array for tables
+    // absent from the seed, so these must exist here even empty.
+    dm_jobs: [] as Record<string, unknown>[],
+    automations: [] as Record<string, unknown>[],
+    instagram_accounts: [] as Record<string, unknown>[],
+    facebook_pages: [] as Record<string, unknown>[],
   };
 }
 
@@ -542,6 +549,76 @@ describe('GET /api/billing/status — plan account limits (1/3/5)', () => {
       limits[ws] = body.entitlement.limits.instagramAccounts;
     }
     expect(limits).toEqual({ [WS2]: 1, [WS3]: 3, [WS4]: 5 });
+  });
+});
+
+// ══ 5b. Status: usage block (Settings "Your plan", owner 2026-12-02) ═══
+describe('GET /api/billing/status — usage block', () => {
+  it('counts this-month DMs, active automations and connected accounts for the workspace', async () => {
+    holder.user = SINGLE;
+    const now = new Date();
+    const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15)).toISOString();
+    const nowIso = now.toISOString();
+    fake.rows('dm_jobs').push(
+      { id: 'j1', workspace_id: WS5, status: 'sent', sent_at: nowIso },
+      { id: 'j2', workspace_id: WS5, status: 'sent', sent_at: nowIso },
+      // Last month's send and a failed job this month do not count.
+      { id: 'j3', workspace_id: WS5, status: 'sent', sent_at: lastMonth },
+      { id: 'j4', workspace_id: WS5, status: 'failed', sent_at: nowIso },
+      // Another workspace's send does not count.
+      { id: 'j5', workspace_id: WS2, status: 'sent', sent_at: nowIso },
+    );
+    fake.rows('automations').push(
+      { id: 'a1', workspace_id: WS5, user_id: SINGLE.id, is_active: true },
+      { id: 'a2', workspace_id: WS5, user_id: SINGLE.id, is_active: true },
+      { id: 'a3', workspace_id: WS5, user_id: SINGLE.id, is_active: false },
+      { id: 'a4', workspace_id: WS2, user_id: OWNER2.id, is_active: true },
+    );
+    fake.rows('instagram_accounts').push(
+      { id: 'ig1', workspace_id: WS5, is_active: true },
+      { id: 'ig2', workspace_id: WS5, is_active: false },
+      { id: 'ig3', workspace_id: WS2, is_active: true },
+    );
+    fake.rows('facebook_pages').push(
+      { id: 'fb1', workspace_id: WS5, is_active: true },
+      { id: 'fb2', workspace_id: WS2, is_active: true },
+    );
+    const res = await statusGET(statusReq());
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      usage: {
+        dmsSentThisMonth: number;
+        activeAutomations: number;
+        connectedInstagramAccounts: number;
+        connectedFacebookPages: number;
+      };
+    };
+    expect(body.usage).toEqual({
+      dmsSentThisMonth: 2,
+      activeAutomations: 2,
+      connectedInstagramAccounts: 1,
+      connectedFacebookPages: 1,
+    });
+  });
+
+  it('an empty workspace reports all zeros, never null usage', async () => {
+    holder.user = SINGLE;
+    const res = await statusGET(statusReq());
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      usage: {
+        dmsSentThisMonth: number;
+        activeAutomations: number;
+        connectedInstagramAccounts: number;
+        connectedFacebookPages: number;
+      };
+    };
+    expect(body.usage).toEqual({
+      dmsSentThisMonth: 0,
+      activeAutomations: 0,
+      connectedInstagramAccounts: 0,
+      connectedFacebookPages: 0,
+    });
   });
 });
 

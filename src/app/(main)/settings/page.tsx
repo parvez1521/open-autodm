@@ -14,6 +14,10 @@ import { useInstagramAccounts, useRefreshInstagramToken, useResubscribeWebhook, 
 import { useFacebookPages, useDisconnectFacebookPage, useResubscribeFacebookPage } from "@/hooks/useFacebookPages";
 import { useProfilePictures } from "@/hooks/useProfilePictures";
 import { useSetupStatus } from "@/hooks/useSetup";
+import { useBillingStatus, type BillingStatusSummary } from "@/hooks/useBillingStatus";
+import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
+import { formatPriceMinor } from "@/lib/billing/geo";
+import type { CurrencyCode } from "@/lib/billing/catalogue";
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppLoader } from "@/components/ui/AppLoader";
@@ -42,6 +46,171 @@ function FacebookPageAvatar({ page }: { page: { name: string; profile_picture_ur
         <span className="w-9 h-9 rounded-full bg-[#1877F2]/10 flex items-center justify-center shrink-0">
             <FacebookLogo className="w-4 h-4 text-[#1877F2]" weight="fill" />
         </span>
+    );
+}
+
+/** "Your plan" — Settings plan section (owner, 2026-12-02): the four
+ * plans with the current one highlighted, plus this month's usage
+ * counters from the same billing-status read the dashboard plan
+ * card uses (hooks/useBillingStatus). The 1,000 cap is DMs/month —
+ * automations are unlimited on every plan — so the counter says
+ * DMs, never automations. Usage counts come from the status
+ * route's display-only usage block (guard.ts count queries, the
+ * same ones the DM-cap gate uses); a null block hides the counters
+ * instead of erroring. Prices are monthly, in the visitor's
+ * display currency. */
+function PlanSection() {
+    const currency = useDisplayCurrency();
+    const { data: status, isPending, isError, refetch } = useBillingStatus();
+
+    return (
+        <section className="bg-card border border-border rounded-xl p-5 space-y-4" data-testid="settings-plan">
+            <div>
+                <h2 className="text-[14px] font-heading font-semibold text-foreground">Your plan</h2>
+                <p className="text-[13px] text-muted-foreground mt-0.5">
+                    What this workspace is on, and how much of it you have used this month.
+                </p>
+            </div>
+            {isPending ? (
+                <div className="space-y-2">
+                    {[1, 2, 3].map((i) => (
+                        <div key={i} className="h-10 rounded-lg bg-muted/50 animate-pulse" />
+                    ))}
+                </div>
+            ) : isError || !status ? (
+                <div className="text-center py-6 text-[13px]" role="alert">
+                    <p className="font-medium text-foreground">Couldn&apos;t load your plan.</p>
+                    <p className="text-muted-foreground mt-1">Your automations are unaffected — this is just the plan view.</p>
+                    <button
+                        onClick={() => void refetch()}
+                        className="mt-3 inline-flex h-8 items-center rounded-lg border border-border px-3 text-[13px] font-semibold hover:bg-muted transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    >
+                        Try again
+                    </button>
+                </div>
+            ) : (
+                <PlanSectionLoaded status={status} currency={currency} />
+            )}
+        </section>
+    );
+}
+
+function PlanSectionLoaded({ status, currency }: { status: BillingStatusSummary; currency: CurrencyCode }) {
+    const limits = status.entitlement.limits;
+    const dmLimit = limits?.dmsPerMonth ?? null;
+    const usage = status.usage ?? null;
+    const dmUsed = usage?.dmsSentThisMonth ?? 0;
+    // 0 when unlimited — every use below is guarded by dmLimit !== null.
+    const dmLeft = dmLimit === null ? 0 : Math.max(0, dmLimit - dmUsed);
+    const dmPct = dmLimit === null || dmLimit === 0 ? 0 : Math.min(100, Math.round((dmUsed / dmLimit) * 100));
+    const dmSummary =
+        dmLimit === null
+            ? `${dmUsed.toLocaleString("en-IN")} sent · Unlimited`
+            : `${dmUsed.toLocaleString("en-IN")} / ${dmLimit.toLocaleString("en-IN")} used · ${dmLeft.toLocaleString("en-IN")} left`;
+    const plans = status.plans ?? [];
+
+    return (
+        <div className="space-y-4">
+            <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                    <p className="text-[13px] font-semibold text-foreground">{status.entitlement.planName}</p>
+                    {status.trial.active ? (
+                        <span className="text-[12px] text-muted-foreground">
+                            Trial — {status.trial.daysRemaining} day{status.trial.daysRemaining === 1 ? "" : "s"} left
+                        </span>
+                    ) : status.subscription?.status === "active" && status.subscription.currentPeriodEnd ? (
+                        <span className="text-[12px] text-muted-foreground">
+                            Renews {new Date(status.subscription.currentPeriodEnd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </span>
+                    ) : null}
+                </div>
+                {usage ? (
+                    <>
+                        <div>
+                            <div className="flex items-center justify-between gap-3 text-[13px]">
+                                <span className="text-muted-foreground">DMs this month</span>
+                                <span className="font-medium text-foreground">{dmSummary}</span>
+                            </div>
+                            {dmLimit !== null && (
+                                <div
+                                    className="mt-1.5 h-1.5 rounded-full bg-muted overflow-hidden"
+                                    role="progressbar"
+                                    aria-valuenow={dmPct}
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                >
+                                    <div className="h-full rounded-full bg-primary" style={{ width: `${dmPct}%` }} />
+                                </div>
+                            )}
+                            {dmLimit !== null && dmLeft <= 0 && (
+                                <p className="mt-1.5 text-[12px] font-medium text-amber-600">
+                                    You have used all {dmLimit.toLocaleString("en-IN")} free DMs this month. Upgrade in Billing to keep sending.
+                                </p>
+                            )}
+                            {dmLimit !== null && dmLeft > 0 && dmPct >= 80 && (
+                                <p className="mt-1.5 text-[12px] text-muted-foreground">
+                                    Almost out of free DMs — {dmLeft.toLocaleString("en-IN")} left this month.
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+                            <span className="text-muted-foreground">
+                                Active automations <span className="font-medium text-foreground">{usage.activeAutomations} · Unlimited</span>
+                            </span>
+                            <span className="text-muted-foreground">
+                                Instagram accounts{" "}
+                                <span className="font-medium text-foreground">
+                                    {usage.connectedInstagramAccounts}
+                                    {limits?.instagramAccounts == null ? " · Unlimited" : ` / ${limits.instagramAccounts}`}
+                                </span>
+                            </span>
+                            <span className="text-muted-foreground">
+                                Facebook Pages <span className="font-medium text-foreground">{usage.connectedFacebookPages}</span>
+                            </span>
+                        </div>
+                    </>
+                ) : (
+                    <p className="text-[13px] text-muted-foreground">Usage for this month couldn&apos;t be loaded.</p>
+                )}
+            </div>
+
+            {plans.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                    {plans.map((plan) => {
+                        const isCurrent = plan.id === status.entitlement.planId;
+                        const price = plan.prices[currency];
+                        return (
+                            <div
+                                key={plan.id}
+                                className={cn(
+                                    "rounded-lg border p-4",
+                                    isCurrent ? "border-primary/60 bg-primary/5" : "border-border",
+                                )}
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[13px] font-semibold text-foreground">{plan.name}</span>
+                                    {isCurrent && (
+                                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                                            Current plan
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="mt-1 text-[13px] text-muted-foreground">
+                                    {price ? `${formatPriceMinor(price.monthlyMinor, currency)} / month` : "—"}
+                                </p>
+                                <p className="mt-1 text-[12px] text-muted-foreground">
+                                    {plan.instagramAccounts == null ? "Unlimited" : plan.instagramAccounts} Instagram
+                                    account{plan.instagramAccounts === 1 ? "" : "s"}
+                                </p>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+            <Link href="/billing" className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+                Manage billing
+            </Link>
+        </div>
     );
 }
 
@@ -627,6 +796,10 @@ function SettingsContent() {
                     )}
                 </div>
             </section>
+
+            {/* Your plan (owner, 2026-12-02): plans + this month's usage,
+                below the connected accounts. */}
+            <PlanSection />
 
             {/* Password */}
             <section className="bg-card border border-border rounded-xl p-5 space-y-4">

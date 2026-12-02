@@ -166,3 +166,38 @@ describe('QA fix 5 — dashboard getting-started steps are label↔target truthf
     expect(dashboard).toContain('{ label: "Activate it", done: activeCount > 0, href: "/automations" }');
   });
 });
+
+describe('Settings "Your plan" section (owner, 2026-12-02)', () => {
+  const settings = readSrc('app/(main)/settings/page.tsx');
+
+  it('the section exists below the connected accounts, with the current plan and the DM counter', () => {
+    expect(settings).toContain('data-testid="settings-plan"');
+    expect(settings).toContain('Your plan');
+    expect(settings).toContain('DMs this month');
+    expect(settings).toContain('Current plan');
+    expect(settings).toContain('Manage billing');
+    // The section RENDERS below the Facebook Pages section, above
+    // Password (the component is defined earlier in the file, so
+    // assert on the render site, not the testid).
+    expect(settings.indexOf('<PlanSection />')).toBeGreaterThan(
+      settings.indexOf('Facebook Pages'),
+    );
+    expect(settings.indexOf('<PlanSection />')).toBeLessThan(
+      settings.indexOf('{/* Password */}'),
+    );
+  });
+
+  it('the 1,000 cap is labelled DMs, never automations', () => {
+    // Automations are unlimited on every plan — the counter must
+    // never present the DM cap as an automation cap.
+    expect(settings).not.toContain('1,000 automations');
+    expect(settings).not.toContain('automations / 1,000');
+    expect(settings).toContain('Active automations');
+    expect(settings).toContain('Unlimited');
+  });
+
+  it('a failed plan fetch is honest with a retry, never a raw server error', () => {
+    expect(settings).toContain("Couldn&apos;t load your plan.");
+    expect(settings).toContain('Try again');
+  });
+});

@@ -472,6 +472,17 @@ export default function DashboardClient({
                                         ? `Active subscription. Current period ends ${formatPlanDate(billingStatus.subscription?.currentPeriodEnd ?? null)}.`
                                         : "Free plan limits apply to this workspace."}
                             </p>
+                            {/* DMs used this month (Settings "Your plan"
+                                section, owner 2026-12-02): same
+                                billing-status usage block, no new
+                                fetch. The 1,000 cap is DMs/month. */}
+                            {billingStatus.usage && (
+                                <p className="text-[12.5px] text-muted-foreground mt-1">
+                                    {billingStatus.entitlement.limits?.dmsPerMonth == null
+                                        ? `${billingStatus.usage.dmsSentThisMonth} DMs sent this month · Unlimited`
+                                        : `${billingStatus.usage.dmsSentThisMonth} / ${billingStatus.entitlement.limits.dmsPerMonth} DMs used this month`}
+                                </p>
+                            )}
                             <Link href="/billing" className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-foreground underline underline-offset-4">
                                 Manage billing <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
