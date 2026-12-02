@@ -78,7 +78,7 @@ export function StudioToolHeader({
 }: {
   icon: Icon;
   title: string;
-  purpose: string;
+  purpose?: string;
   points?: string[];
 }) {
   const shown = points?.slice(0, 3) ?? [];
@@ -90,7 +90,7 @@ export function StudioToolHeader({
         </span>
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{purpose}</p>
+          {purpose && <p className="mt-1 text-sm text-muted-foreground">{purpose}</p>}
         </div>
       </div>
       {shown.length > 0 && (

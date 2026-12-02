@@ -44,7 +44,6 @@ import {
 } from "@/lib/studio/projects";
 import { formatDuration } from "@/lib/studio/scriptEngine";
 import {
-  HINDI_MODEL_VOICES,
   VOICE_LANGUAGES,
   estimateSpeechSeconds,
   initialVoiceoverState,
@@ -418,26 +417,9 @@ export default function VoiceoverStudioPage() {
 
   return (
     <div className="space-y-5">
-      <StudioToolHeader
-        icon={Waveform}
-        title="Voiceover Studio"
-        purpose="Turn the script into narration — free Kokoro voices on your device, or Fish Audio voices with true previews."
-        points={[
-          "Fish Audio voices with true voice previews (when set up)",
-          "Export a real WAV with Kokoro-82M running on your device",
-          "Kokoro runs on your device — your text never leaves it",
-        ]}
-      />
+      <StudioToolHeader icon={Waveform} title="Voiceover Studio" />
       <div className={studioCardClass}>
-        <p className="text-[13px] text-muted-foreground">
-          Turn a script into narration. Preview instantly with your
-          browser's built-in voice, export a real audio file with the
-          Kokoro-82M voice model running on this device, or use a Fish
-          Audio voice with a true preview and an MP3 export. Kokoro is
-          free and on-device; Fish Audio sends your text to Fish Audio's
-          servers and uses the free s2.1-pro-free model.
-        </p>
-        <div className="mt-4">
+        <div>
           <label className={studioLabelClass} htmlFor="voiceover-text">
             Narration text
           </label>
@@ -504,23 +486,12 @@ export default function VoiceoverStudioPage() {
                 </option>
               ))}
             </select>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              English is Kokoro's quality tier, its strongest, most natural voices.
-            </p>
           </div>
         ) : (
           <div className="mt-4 rounded-lg border border-dashed border-border bg-muted/30 p-3.5">
-            <p className="text-[13px] font-medium">
-              Beta, Hindi voices are experimental
-            </p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              The Kokoro model family includes four Hindi voices (
-              {HINDI_MODEL_VOICES.map((v) => v.name).join(", ")}), but the in-browser
-              library build used here ships English voices only, so Hindi export is not
-              available in this build. We would rather say that plainly than offer a
-              button that cannot work. If your device has a Hindi voice installed, the
-              Preview below can still read Hindi text aloud. Fish Audio voices below
-              work in Hindi when set up.
+            <p className="text-[13px] text-muted-foreground">
+              Hindi export isn't available in this build. Fish Audio voices
+              below work in Hindi when set up.
             </p>
           </div>
         )}
@@ -537,31 +508,17 @@ export default function VoiceoverStudioPage() {
           </p>
         )}
         {fishStatus === "not-configured" && (
-          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Fish Audio voices are not set up on this workspace yet. The
-            workspace owner needs to add the Fish Audio API key to the
-            worker — until then, the Kokoro voices below work without any
-            setup.
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Fish Audio voices — not set up yet.
           </p>
         )}
         {fishStatus === "error" && (
-          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Fish Audio setup could not be checked right now — the Kokoro
-            voices below still work.
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Fish Audio setup could not be checked.
           </p>
         )}
         {fishStatus === "configured" && (
           <>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              Preview plays a short sample in that exact voice — not your
-              browser's voice. Generate turns the text above into an MP3
-              in the selected voice. Your text is sent to Fish Audio's
-              servers for this, using the free s2.1-pro-free model (fair
-              use). Previews are cached, so the second listen is instant.
-              {language === "hi"
-                ? " Fish Audio voices work in Hindi — Kokoro export does not in this build."
-                : ""}
-            </p>
             <div className="mt-3 space-y-2">
               {fishVoices.map((v) => {
                 const selected = fishVoiceId === v.id;
@@ -691,11 +648,6 @@ export default function VoiceoverStudioPage() {
           <h3 className="flex items-center gap-2 text-sm font-semibold">
             <Play className="w-4 h-4" /> Preview, browser speech
           </h3>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Instant playback using your device's built-in voice. Preview only: the
-            browser cannot save this as an audio file, use Export when you need the
-            file.
-          </p>
           <div className="mt-3 flex items-center gap-2">
             {speaking ? (
               <button type="button" className={studioPrimaryButtonClass} onClick={stopPreview}>
@@ -724,17 +676,11 @@ export default function VoiceoverStudioPage() {
             <FileAudio className="w-4 h-4" /> Export, Kokoro-82M in your browser
           </h3>
           {language === "hi" ? (
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              Export is not available for Hindi in this build (see the note above).
-              Switch to an English language to generate a WAV file.
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Hindi export isn't available in this build.
             </p>
           ) : (
             <>
-              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                First use downloads the voice model (about 90 MB) into your browser;
-                after that it runs on your device, even offline. Generation produces a
-                WAV file you can download and use anywhere.
-              </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -762,10 +708,6 @@ export default function VoiceoverStudioPage() {
                   </button>
                 )}
               </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                Projects saves the text and voice choice, audio files are not stored at
-                this tier; you can regenerate the WAV any time.
-              </p>
               {saveError && (
                 <p role="alert" className="mt-1.5 text-xs text-red-500">
                   {saveError}
@@ -782,9 +724,8 @@ export default function VoiceoverStudioPage() {
                     <Warning className="w-4 h-4" /> The export engine could not be
                     initialised in this browser.
                   </p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                    The voice model could not be downloaded or started here. Your text
-                    and settings are unchanged, and the Preview above still works.
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    The voice model could not be downloaded or started here.
                     {engineDetail ? ` (${engineDetail})` : ""}
                   </p>
                 </div>
@@ -794,8 +735,8 @@ export default function VoiceoverStudioPage() {
                   <p className="flex items-center gap-1.5 text-[13px] font-medium">
                     <Warning className="w-4 h-4" /> Generation failed partway through.
                   </p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                    Your text and settings are unchanged, try again.
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    Try again.
                     {engineDetail ? ` (${engineDetail})` : ""}
                   </p>
                 </div>
