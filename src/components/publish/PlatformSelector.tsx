@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 export const AVAILABILITY_LABEL: Record<PlatformAvailability, string> = {
   operational: 'Operational',
-  gated: 'Needs approval',
+  gated: 'Coming Soon',
   unavailable: 'Not available',
 };
 

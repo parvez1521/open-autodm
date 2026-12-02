@@ -69,14 +69,14 @@ export const PLATFORMS: readonly PlatformDef[] = [
     name: 'YouTube',
     availability: 'gated',
     reason:
-      'YouTube needs a Google Cloud project with the YouTube Data API v3 and an OAuth client — GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set yet.',
+      'YouTube is almost ready — the Google Cloud project, YouTube Data API v3 and OAuth client are already set up. Only the worker variables GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are still pending.',
     mediaKinds: ['video'],
     maxTextChars: 5000,
     maxHashtags: null,
     accountKind: 'social_account',
     connectKind: 'oauth',
     gateNote:
-      'YouTube is not configured yet — the owner needs to create a Google Cloud OAuth client and set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.',
+      'YouTube is almost ready — the Google Cloud project, YouTube Data API v3 and OAuth client are already set up. Only the worker variables GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are still pending.',
   },
   {
     id: 'linkedin',

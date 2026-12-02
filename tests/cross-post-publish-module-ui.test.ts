@@ -6,7 +6,7 @@
  * (src/lib/publish/platforms.ts), never hard-coded labels: X and
  * Google Business Profile are unavailable, Telegram/Bluesky/Mastodon/
  * Discord/WordPress are operational, and the gated platforms show
- * "Needs approval" with the registry reason.
+ * "Coming Soon" with the registry reason.
  *
  * The repo's vitest config has tsconfig jsx: preserve, so a .tsx
  * component cannot be imported directly — same pattern as
@@ -115,11 +115,40 @@ describe('PlatformSelector availability comes from the registry', () => {
     }
   });
 
-  it('gated platforms show Needs approval with their registry reason', () => {
+  it('gated platforms show Coming Soon with their registry reason', () => {
     const html = renderSelector('video');
-    expect(html).toContain('Needs approval');
+    expect(html).toContain('Coming Soon');
     expect(html).toContain('instagram_business_content_publish');
     expect(html).toContain('threads_content_publish');
+  });
+
+  it('X and Google Business Profile never show Coming Soon', () => {
+    const html = renderSelector('text');
+    for (const platform of ['X', 'Google Business Profile']) {
+      const idx = html.indexOf(`>${platform}<`);
+      expect(idx).toBeGreaterThan(-1);
+      const slice = html.slice(idx, idx + 200);
+      expect(slice).toContain('Not available');
+      expect(slice).not.toContain('Coming Soon');
+    }
+  });
+
+  it('AccountsTab offers no Connect button for gated platforms', () => {
+    // Source-level pin: a gated branch renders badge + reason with no
+    // connect action and sits before the OAuth branch, so a gated
+    // platform never reaches the live "Connect" button (the OAuth
+    // route would only 409 with *_not_configured until the gate lifts).
+    const src = readFileSync(
+      path.resolve(process.cwd(), 'src/components/publish/AccountsTab.tsx'),
+      'utf8'
+    );
+    const gatedIdx = src.indexOf("def.availability === 'gated'");
+    expect(gatedIdx).toBeGreaterThan(-1);
+    const oauthIdx = src.indexOf('// OAuth platforms.');
+    expect(oauthIdx).toBeGreaterThan(gatedIdx);
+    const gatedBlock = src.slice(gatedIdx, oauthIdx);
+    expect(gatedBlock).toContain('AvailabilityBadge');
+    expect(gatedBlock).not.toContain('onConnectOAuth');
   });
 
   it('a platform that cannot take the post kind is disabled with the reason', () => {
@@ -152,7 +181,7 @@ describe('AvailabilityBadge', () => {
 
   it('labels each availability state', () => {
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'operational' }))).toContain('Operational');
-    expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'gated' }))).toContain('Needs approval');
+    expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'gated' }))).toContain('Coming Soon');
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'unavailable' }))).toContain('Not available');
   });
 });

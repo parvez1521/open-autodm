@@ -333,6 +333,19 @@ export function AccountsTab() {
               </div>
             );
           }
+          // Gated platforms are Coming Soon: the registry reason is
+          // shown and no Connect button is offered — the OAuth route
+          // would only 409 with *_not_configured until the gate lifts.
+          if (def.availability === 'gated') {
+            return (
+              <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                  {def.name} <AvailabilityBadge availability={def.availability} />
+                </p>
+                <p className="text-[13px] leading-relaxed text-muted-foreground">{def.reason}</p>
+              </div>
+            );
+          }
           if ((TOKEN_PLATFORMS as readonly string[]).includes(def.id)) {
             const isOpen = openForm === def.id;
             return (
@@ -397,7 +410,9 @@ export function AccountsTab() {
               </div>
             );
           }
-          // OAuth platforms (gated: tiktok, threads, pinterest, reddit, youtube, linkedin).
+          // OAuth platforms. Gated platforms never reach this branch
+          // (handled above) — only an operational OAuth platform
+          // offers a Connect button here.
           return (
             <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
