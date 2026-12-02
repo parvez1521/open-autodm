@@ -15,6 +15,7 @@
     "cf:deploy": "opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion && opennextjs-cloudflare deploy"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.0",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.58.0",
@@ -22,6 +23,7 @@
     "clsx": "^2.1.1",
     "jose": "^5.9.6",
     "kokoro-js": "^1.2.1",
+    "mediabunny": "^1.47.0",
     "motion": "^12.43.0",
     "next": "^15.5.4",
     "next-themes": "^0.4.6",

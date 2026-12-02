@@ -11,9 +11,9 @@
  * in the header.
  */
 
-import { useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, FloppyDisk, Check, DownloadSimple, ArrowRight } from "@/components/phosphor";
+import { FileText, FloppyDisk, Check, DownloadSimple, ArrowRight, Microphone } from "@/components/phosphor";
 import {
   cleanTranscriptText,
   formatTimestamp,
@@ -22,6 +22,20 @@ import {
   timestampedText,
   transcriptStats,
 } from "@/lib/studio/transcriptEngine";
+import {
+  SPEECH_LANGUAGE_CHOICES,
+  SPEECH_MODELS,
+  wordsToSegments,
+  type SpeechLanguage,
+} from "@/lib/studio/speechModels";
+import { SPEECH_MEDIA_ACCEPT, validateSpeechFile } from "@/lib/studio/speechAudio";
+import {
+  SPEECH_STAGE_LABELS,
+  canTranscribeInBrowser,
+  runSpeechTranscribe,
+  type SpeechStage,
+  type SpeechTranscribeRun,
+} from "@/lib/studio/speechTranscribe";
 import type {
   TranscriptDoc,
   TranscriptProjectPayload,
@@ -64,6 +78,24 @@ export default function TranscriptToolsPage() {
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  // Speech-to-text: a video or audio file transcribed in this browser
+  // (Whisper base, ~90 MB model downloaded once and cached; the file
+  // itself is never uploaded).
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [sttLanguage, setSttLanguage] = useState<SpeechLanguage>("en");
+  const [sttStage, setSttStage] = useState<SpeechStage | null>(null);
+  const [sttProgress, setSttProgress] = useState(0);
+  const [sttDevice, setSttDevice] = useState<string | null>(null);
+  const [sttError, setSttError] = useState<string | null>(null);
+  const [sttRunning, setSttRunning] = useState(false);
+  const [sttWords, setSttWords] = useState(0);
+  const [sttSupported, setSttSupported] = useState(false);
+  const sttRunRef = useRef<SpeechTranscribeRun | null>(null);
+
+  useEffect(() => {
+    setSttSupported(canTranscribeInBrowser());
+  }, []);
+
   const stats = doc ? transcriptStats(doc) : null;
   const cleanText = doc ? cleanTranscriptText(doc, { removeBracketed }) : "";
   const srtText = doc ? serializeSrt(doc) : "";
@@ -95,6 +127,68 @@ export default function TranscriptToolsPage() {
     if (!input.trim()) return;
     setDoc(parseTranscript(input));
     setSaved(false);
+  };
+
+  const handleMediaFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const problem = validateSpeechFile(file);
+    if (problem) {
+      setMediaFile(null);
+      setSttError(problem);
+      return;
+    }
+    setMediaFile(file);
+    setSttError(null);
+    setSttStage(null);
+    setSttProgress(0);
+    setSttWords(0);
+  };
+
+  const transcribe = () => {
+    if (!mediaFile || sttRunning) return;
+    setSttError(null);
+    setSttRunning(true);
+    setSttProgress(0);
+    setSttWords(0);
+    const run = runSpeechTranscribe(mediaFile, sttLanguage, {
+      onStatus: (stage, progress, device) => {
+        setSttStage(stage);
+        setSttProgress(progress);
+        if (device) setSttDevice(device);
+      },
+      onPartial: (words, progress) => {
+        setSttWords(words.length);
+        setSttProgress(progress);
+      },
+    });
+    sttRunRef.current = run;
+    run.promise
+      .then((result) => {
+        const segments = wordsToSegments(result.words);
+        if (segments.length === 0) {
+          setSttError("No speech was found in this file.");
+        } else {
+          setDoc({ format: "srt", segments, skipped: 0 });
+          setFileName(mediaFile.name);
+          setSaved(false);
+        }
+        setSttRunning(false);
+        sttRunRef.current = null;
+      })
+      .catch((err: unknown) => {
+        if ((err as { code?: string }).code === "ABORTED") {
+          setSttError(null);
+        } else {
+          setSttError(err instanceof Error ? err.message : "Transcription failed.");
+        }
+        setSttRunning(false);
+        sttRunRef.current = null;
+      });
+  };
+
+  const cancelTranscribe = () => {
+    sttRunRef.current?.cancel();
   };
 
   const save = () => {
@@ -137,13 +231,114 @@ export default function TranscriptToolsPage() {
       <StudioToolHeader
         icon={FileText}
         title="Transcript Tools"
-        purpose="Clean, format and reuse transcripts, paste or upload, no fetching."
+        purpose="Clean, format and reuse transcripts — paste, upload, or transcribe audio and video in your browser."
         points={[
-          "Paste text or upload .srt, .vtt or .txt caption files",
+          "Paste text, upload .srt, .vtt or .txt — or transcribe a video or audio file",
           "Timestamped and clean-text views, with word and timing stats",
           "Download clean text or SRT, or send it to the Script Builder",
         ]}
       />
+      <div className={studioCardClass}>
+        <div className="flex items-center gap-2">
+          <Microphone className="w-4 h-4 text-primary" />
+          <h2 className="text-sm font-medium">Transcribe audio or video</h2>
+        </div>
+        <p className="mt-2 text-[13px] text-muted-foreground">
+          Upload a video or audio file and get a timed transcript. The speech model runs in this
+          browser — your file is never uploaded. The model downloads once (about 90 MB) and is
+          cached afterwards, so the next transcription starts straight away. Up to 50 MB, up to 15
+          minutes.
+        </p>
+
+        <div className="mt-4">
+          <label className={studioLabelClass} htmlFor="transcript-media-file">
+            Video or audio file
+          </label>
+          <input
+            id="transcript-media-file"
+            type="file"
+            accept={SPEECH_MEDIA_ACCEPT}
+            onChange={handleMediaFile}
+            disabled={sttRunning}
+            className="block text-sm text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-xs file:text-foreground hover:file:bg-muted/60"
+          />
+          {mediaFile && (
+            <p className="mt-1.5 text-xs text-muted-foreground">Loaded: {mediaFile.name}</p>
+          )}
+        </div>
+
+        <div className="mt-4">
+          <span className={studioLabelClass}>What language is spoken?</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Spoken language">
+            {SPEECH_LANGUAGE_CHOICES.map((choice) => (
+              <button
+                key={choice.key}
+                type="button"
+                onClick={() => setSttLanguage(choice.key)}
+                aria-pressed={sttLanguage === choice.key}
+                disabled={sttRunning}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-xs transition-colors",
+                  sttLanguage === choice.key
+                    ? "bg-primary text-primary-foreground"
+                    : "border border-border text-muted-foreground hover:bg-muted/60"
+                )}
+              >
+                {choice.choiceLabel}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Hindi / Hinglish is read in Roman letters; Hindi (देवनागरी) comes out in Devanagari script.
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={studioPrimaryButtonClass}
+            onClick={transcribe}
+            disabled={!mediaFile || sttRunning || !sttSupported}
+          >
+            {sttRunning ? "Transcribing…" : "Transcribe"}
+          </button>
+          {sttRunning && (
+            <button type="button" className={secondaryButtonClass} onClick={cancelTranscribe}>
+              Cancel
+            </button>
+          )}
+          {!sttSupported && (
+            <span className="text-xs text-muted-foreground">
+              This browser can&apos;t run transcription (it needs Web Workers and WebAssembly).
+            </span>
+          )}
+        </div>
+
+        {sttStage && (
+          <div className="mt-3">
+            <p className="text-xs text-muted-foreground">
+              {SPEECH_STAGE_LABELS[sttStage]}
+              {sttStage === "download"
+                ? ` — about ${SPEECH_MODELS[sttLanguage].approxDownloadMb} MB, once, then cached`
+                : ""}
+              {sttDevice ? ` · ${sttDevice === "webgpu" ? "GPU" : "CPU"}` : ""} ·{" "}
+              {Math.round(sttProgress * 100)}%
+              {sttWords > 0 ? ` · ${sttWords} words so far` : ""}
+            </p>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${Math.round(sttProgress * 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
+        {sttError && (
+          <p role="alert" className="mt-3 text-xs text-red-500">
+            {sttError}
+          </p>
+        )}
+      </div>
       <div className={studioCardClass}>
         <p className="text-[13px] text-muted-foreground">
           Bring in a transcript, tidy it up, and reuse it: check the timing and speaking

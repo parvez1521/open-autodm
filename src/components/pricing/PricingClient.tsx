@@ -209,8 +209,15 @@ const DIMENSIONS: { label: string; value: (plan: Plan, trialAvailable: boolean) 
   {
     label: "Transcript Tools",
     // No plan gate on the transcript tool: client-side text /
-    // caption-file work only — no audio, no speech-to-text.
+    // caption-file work, plus in-browser speech-to-text — the
+    // model runs in the user's browser, no server, no key.
     value: () => "Included",
+  },
+  {
+    label: "Speech-to-text",
+    // No plan gate: the Whisper model runs in the browser, so
+    // there is nothing per-plan to meter — included on Free too.
+    value: () => "Included — upload audio or video, get a transcript in your browser",
   },
 ];
 

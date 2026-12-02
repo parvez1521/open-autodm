@@ -1,0 +1,200 @@
+/**
+ * Creator Studio speech-to-text (owner order, 2026-12-02 ~21:34 + ~21:37 IST).
+ *
+ * Transcript Tools gains audio/video upload → transcript, with the
+ * SAME models Captionit runs (read from Captionit's own transcribe
+ * runtime, open-caption-pr/.../features/transcribe/runtime.ts, and
+ * verified live against Hugging Face):
+ *   English          onnx-community/whisper-base_timestamped @ 608c49e…
+ *   Hindi / Hinglish ishaan-g/whisper-hinglish-swift_timestamped
+ *                    @ eb0fe25c… (ONNX export of the Oriserve Swift
+ *                    fine-tune)
+ *   Hindi (देवनागरी)  the same base_timestamped repo + revision as
+ *                    English, token "hi" — no second download.
+ *
+ * The Hinglish trap, pinned here: the "en" token is correct ONLY
+ * because the model is the Oriserve fine-tune trained with "en".
+ * Forcing "en" on the STOCK base model for Hinglish was Captionit's
+ * 2026-11-12 bug — so Hinglish must map to the fine-tune repo,
+ * never to the stock repo.
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  SPEECH_LANGUAGE_CHOICES,
+  SPEECH_MODELS,
+  speechErrorMessage,
+  wordsToSegments,
+  type SpeechWord,
+} from '@/lib/studio/speechModels';
+import { speechLanguageToken } from '@/lib/studio/speechTranscribe';
+import {
+  LinearResampler,
+  SPEECH_MAX_BYTES,
+  SPEECH_SR,
+  downmixToMono,
+  validateSpeechFile,
+} from '@/lib/studio/speechAudio';
+import { capWordEnd, dropRepeatedRuns, isLooping } from '@/lib/studio/speechLoopGuard';
+
+function readSrc(rel: string): string {
+  return readFileSync(path.resolve(process.cwd(), 'src', rel), 'utf8');
+}
+
+const word = (text: string, startSec: number, endSec: number): SpeechWord => ({ text, startSec, endSec });
+
+describe('Speech models — the same as Captionit', () => {
+  it('English uses the stock whisper-base_timestamped export, token "en"', () => {
+    expect(SPEECH_MODELS.en.id).toBe('onnx-community/whisper-base_timestamped');
+    expect(SPEECH_MODELS.en.revision).toBe('608c49e61301901684bc36cac8f74b95ff6b5a8e');
+    expect(SPEECH_MODELS.en.language).toBe('en');
+    expect(SPEECH_MODELS.en.approxDownloadMb).toBe(90);
+  });
+
+  it('Hinglish uses the Oriserve Swift fine-tune ONNX export, NOT the stock model', () => {
+    expect(SPEECH_MODELS.hinglish.id).toBe('ishaan-g/whisper-hinglish-swift_timestamped');
+    expect(SPEECH_MODELS.hinglish.revision).toBe('eb0fe25c3aba1799633033ad4a58ef0cad877606');
+    expect(SPEECH_MODELS.hinglish.id).not.toBe(SPEECH_MODELS.en.id);
+    // The fine-tune was trained with "en": this token belongs to
+    // the fine-tune, it is not the stock-model bug.
+    expect(SPEECH_MODELS.hinglish.language).toBe('en');
+  });
+
+  it('Hindi (Devanagari) reuses the English model files with the "hi" token', () => {
+    expect(SPEECH_MODELS.hindi.id).toBe(SPEECH_MODELS.en.id);
+    expect(SPEECH_MODELS.hindi.revision).toBe(SPEECH_MODELS.en.revision);
+    expect(SPEECH_MODELS.hindi.language).toBe('hi');
+  });
+
+  it('offers exactly the three Captionit choices, in order', () => {
+    expect(SPEECH_LANGUAGE_CHOICES.map((m) => m.key)).toEqual(['en', 'hinglish', 'hindi']);
+  });
+
+  it('passes the correct token per choice', () => {
+    expect(speechLanguageToken('en')).toBe('en');
+    expect(speechLanguageToken('hinglish')).toBe('en');
+    expect(speechLanguageToken('hindi')).toBe('hi');
+  });
+});
+
+describe('wordsToSegments — Captionit standalone rule', () => {
+  it('groups a steady stream of words into one segment', () => {
+    const words = [word('hello', 0, 0.4), word('world', 0.5, 0.9), word('again', 1.0, 1.4)];
+    const segs = wordsToSegments(words);
+    expect(segs).toHaveLength(1);
+    expect(segs[0]).toEqual({ startSec: 0, endSec: 1.4, text: 'hello world again' });
+  });
+
+  it('splits on a >=900 ms silence gap', () => {
+    const words = [word('one', 0, 0.4), word('two', 2.0, 2.4)];
+    const segs = wordsToSegments(words);
+    expect(segs).toHaveLength(2);
+    expect(segs[0]?.text).toBe('one');
+    expect(segs[1]?.text).toBe('two');
+  });
+
+  it('splits after 8 seconds and after 16 words', () => {
+    const long: SpeechWord[] = [];
+    for (let i = 0; i < 20; i++) long.push(word(`w${i}`, i * 0.4, i * 0.4 + 0.3));
+    const segs = wordsToSegments(long);
+    expect(segs.length).toBeGreaterThan(1);
+    expect(segs.every((s) => s.text.split(' ').length <= 16)).toBe(true);
+    const slow = [word('a', 0, 0.5), word('b', 9.0, 9.5)];
+    expect(wordsToSegments(slow)).toHaveLength(2);
+  });
+
+  it('returns no segments for empty or blank words', () => {
+    expect(wordsToSegments([])).toEqual([]);
+    expect(wordsToSegments([word('  ', 0, 0.5)])).toEqual([]);
+  });
+});
+
+describe('Speech audio helpers', () => {
+  it('downmixes stereo by averaging and passes mono through', () => {
+    const mono = new Float32Array([1, 2, 3]);
+    expect(downmixToMono([mono])).toBe(mono);
+    const out = downmixToMono([new Float32Array([2, 4]), new Float32Array([4, 8])]);
+    expect(Array.from(out)).toEqual([3, 6]);
+  });
+
+  it('resamples 8 kHz up to 16 kHz (about double the samples)', () => {
+    const r = new LinearResampler(8000);
+    const out = r.push(new Float32Array(8000).fill(0.5));
+    expect(out.length).toBeGreaterThan(15000);
+    expect(out.length).toBeLessThan(17000);
+    expect(r.flush().length).toBeLessThan(100);
+  });
+
+  it('passes 16 kHz audio through unchanged in length', () => {
+    const r = new LinearResampler(SPEECH_SR);
+    const input = new Float32Array(1600).fill(0.25);
+    const out = r.push(input);
+    expect(out.length).toBe(1600);
+    expect(out[0]).toBeCloseTo(0.25);
+  });
+
+  it('rejects non-media files, empty files and files over 50 MB', () => {
+    const fake = (name: string, size: number, type: string) =>
+      ({ name, size, type }) as File;
+    expect(validateSpeechFile(fake('notes.pdf', 100, 'application/pdf'))).toMatch(/video or audio/);
+    expect(validateSpeechFile(fake('clip.mp4', 0, 'video/mp4'))).toMatch(/empty/);
+    expect(validateSpeechFile(fake('clip.mp4', SPEECH_MAX_BYTES + 1, 'video/mp4'))).toMatch(/50 MB/);
+    expect(validateSpeechFile(fake('clip.mp4', 1000, 'video/mp4'))).toBeNull();
+    expect(validateSpeechFile(fake('song.mp3', 1000, ''))).toBeNull();
+  });
+
+  it('maps failure codes to one-line messages', () => {
+    expect(speechErrorMessage('NO_AUDIO')).toMatch(/no audio track/);
+    expect(speechErrorMessage('AUDIO_UNSUPPORTED')).toMatch(/can't decode/);
+    expect(speechErrorMessage('LOAD_FAILED')).toMatch(/couldn't download/);
+    expect(speechErrorMessage('SOMETHING_ELSE')).toMatch(/failed/);
+  });
+});
+
+describe('Whisper loop guards', () => {
+  it('isLooping spots a repeated token phrase', () => {
+    expect(isLooping([1, 2, 1, 2, 1, 2, 1, 2])).toBe(true);
+    expect(isLooping([1, 2, 3, 4, 5, 6, 7])).toBe(false);
+  });
+
+  it('dropRepeatedRuns removes a looped phrase but keeps real repetition', () => {
+    const words = ['ha', 'ha', 'ha', 'ha', 'ha', 'hello', 'world'].map((text, i) => ({
+      text,
+      startSec: i,
+      endSec: i + 0.5,
+    }));
+    const kept = dropRepeatedRuns(words);
+    expect(kept.map((w) => w.text)).toEqual(['ha', 'ha', 'hello', 'world']);
+  });
+
+  it('capWordEnd never runs past the audio or the word', () => {
+    expect(capWordEnd('hello', 1, 9, 10)).toBeLessThanOrEqual(1 + 0.6 + 0.12 * 5);
+    expect(capWordEnd('hello', 9.8, 12, 10)).toBe(10);
+  });
+});
+
+describe('Pricing — speech-to-text is claimed only now that it ships', () => {
+  it('has a Speech-to-text row, Included on every plan', () => {
+    const src = readSrc('components/pricing/PricingClient.tsx');
+    expect(src).toContain('label: "Speech-to-text"');
+    expect(src).toMatch(/Speech-to-text[\s\S]{0,300}Included/);
+  });
+
+  it('no longer claims the transcript tool has no speech-to-text', () => {
+    const src = readSrc('components/pricing/PricingClient.tsx');
+    expect(src).not.toContain('no audio, no speech-to-text');
+  });
+});
+
+describe('Transcript page — transcribe section is wired', () => {
+  it('offers the media upload, the three languages and the progress UI', () => {
+    const src = readSrc('app/(main)/studio/transcript/page.tsx');
+    expect(src).toContain('Transcribe audio or video');
+    expect(src).toContain('SPEECH_MEDIA_ACCEPT');
+    expect(src).toContain('SPEECH_LANGUAGE_CHOICES');
+    expect(src).toContain('runSpeechTranscribe');
+    expect(src).toContain('wordsToSegments');
+    expect(src).toContain('about 90 MB');
+  });
+});
