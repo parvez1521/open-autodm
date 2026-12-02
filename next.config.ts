@@ -19,6 +19,19 @@ const nextConfig: NextConfig = {
   // plain <img> tags throughout the app, so the image optimizer is unused.
   // Keeping it disabled makes the build identical on Vercel and Cloudflare.
   images: { unoptimized: true },
+  webpack(config, { webpack }) {
+    // onnxruntime-node (reached via kokoro-js → @huggingface/transformers)
+    // ships native .node binaries that webpack cannot parse — "Module parse
+    // failed: Unexpected character" on onnxruntime_binding.node. The Node
+    // backend is never used here: Kokoro and the speech worker run on the web
+    // backend in the browser, and the Cloudflare Worker runtime cannot load
+    // native modules anyway, so stub those requires instead of bundling them.
+    // (Surfaced 2026-12-02 when npm reinstalled the tree for the
+    // @huggingface/transformers 4.3.0 + mediabunny install and the
+    // onnxruntime-node bin/ files landed in node_modules.)
+    config.plugins.push(new webpack.IgnorePlugin({ resourceRegExp: /\.node$/ }));
+    return config;
+  },
   // P0 readiness (2026-11-30): /privacy was a 404 while the policy
   // lives at /privacy-policy — redirect it permanently.
   async redirects() {
