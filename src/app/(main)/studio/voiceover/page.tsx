@@ -25,6 +25,13 @@ const VoiceoverStudioPage = dynamic(() => import("./voiceoverClient"), {
   ),
 });
 
-export default function VoiceoverStudioPageWrapper() {
-  return <VoiceoverStudioPage />;
+export default async function VoiceoverStudioPageWrapper({
+  searchParams,
+}: {
+  searchParams?: Promise<{ voice?: string }>;
+}) {
+  // Deep link from the All voices page: /studio/voiceover?voice=<id>
+  // pre-selects that voice (Fish or Kokoro) in the tool below.
+  const params = (await searchParams) ?? {};
+  return <VoiceoverStudioPage initialVoice={params.voice} />;
 }

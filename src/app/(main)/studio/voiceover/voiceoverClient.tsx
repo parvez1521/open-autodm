@@ -26,6 +26,7 @@
  */
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Waveform,
   Play,
@@ -55,6 +56,7 @@ import {
   FISH_GENERATE_MAX_CHARS,
   fishVoicesForSampleLanguage,
 } from "@/lib/studio/fishAudio";
+import { resolveVoiceoverVoice } from "@/lib/studio/allVoices";
 import { KokoroEngineError, generateVoiceoverWav } from "@/lib/studio/kokoroEngine";
 import type { VoiceLanguage, VoiceoverProjectPayload } from "@/lib/studio/types";
 import {
@@ -130,7 +132,12 @@ const PREVIEW_LANG: Record<VoiceLanguage, string> = {
   hi: "hi-IN",
 };
 
-export default function VoiceoverStudioPage() {
+export default function VoiceoverStudioPage({
+  initialVoice,
+}: {
+  /** Deep link from the All voices page (?voice=<id>). */
+  initialVoice?: string;
+}) {
   const [text, setText] = useState("");
   const [handoffNote, setHandoffNote] = useState<string | null>(null);
   const [language, setLanguage] = useState<VoiceLanguage>("en-US");
@@ -218,6 +225,26 @@ export default function VoiceoverStudioPage() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // ── Deep link from the All voices page (?voice=<id>) ──────────
+  // Runs once on mount: selects the named voice (Fish or Kokoro)
+  // and switches to its language tab. Unknown ids are ignored —
+  // the tool keeps its default voice.
+  useEffect(() => {
+    const selection = resolveVoiceoverVoice(initialVoice);
+    if (!selection) return;
+    if (selection.engine === "fish") {
+      setFishVoiceId(selection.voiceId);
+    } else {
+      setVoiceId(selection.voiceId);
+    }
+    setLanguage(selection.language);
+    setResult(null);
+    setSaved(false);
+    setFishResult(null);
+    setFishError(null);
+    setFishPreviewError(null);
   }, []);
 
   // ── Fish Audio voice clones: load once, then poll while training ──
@@ -998,6 +1025,12 @@ export default function VoiceoverStudioPage() {
             )}
           </>
         )}
+        <Link
+          href="/studio/voices"
+          className="mt-4 block text-center text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
+        >
+          View all voices
+        </Link>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
