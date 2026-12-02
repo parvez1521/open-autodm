@@ -187,6 +187,16 @@ describe('Pricing — speech-to-text is claimed only now that it ships', () => {
   });
 });
 
+describe('Speech worker — transformers.js loads from the CDN, never bundled', () => {
+  it('dynamic-imports the pinned CDN build with webpackIgnore and no static import', () => {
+    const src = readSrc('lib/studio/speechWorker.ts');
+    expect(src).toContain('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0/+esm');
+    expect(src).toContain('webpackIgnore');
+    expect(src).not.toContain('from "@huggingface/transformers"');
+    expect(src).not.toContain("from '@huggingface/transformers'");
+  });
+});
+
 describe('Transcript page — transcribe section is wired', () => {
   it('offers the media upload, the three languages and the progress UI', () => {
     const src = readSrc('app/(main)/studio/transcript/page.tsx');

@@ -6,6 +6,15 @@
  * downloads once (~90 MB) and is cached by the browser (Cache
  * Storage). No audio ever leaves the device.
  *
+ * transformers.js itself loads from the jsDelivr CDN at first use
+ * (dynamic import, webpackIgnore) instead of being bundled: bundling
+ * it pulls onnxruntime-web's 26.8 MB threaded WASM into the
+ * Cloudflare Worker build, over the 25 MiB per-file asset cap, and
+ * the deploy fails. The CDN build is transformers' own web build
+ * (transformers.web.js) with its imports rewritten to the CDN, so
+ * the WASM runtime loads from there too. The model files still come
+ * from Hugging Face, and everything is cached by the browser.
+ *
  * Pipeline:
  *   1. the model loads while the audio decodes (Mediabunny streams
  *      the audio track to 16 kHz mono; the whole file is never held
@@ -21,12 +30,28 @@
  * compile, or loses its device mid-run, falls back to WASM.
  */
 
-import { pipeline, env, StoppingCriteria } from "@huggingface/transformers";
 import { SPEECH_MODELS, hasWebgpuF16, isConstrainedDevice, speechRuntimeFor, type SpeechDevice, type SpeechLanguage } from "./speechModels";
 import { capWordEnd, dropRepeatedRuns, isLooping } from "./speechLoopGuard";
 import { LinearResampler, SPEECH_MAX_DURATION_SEC, SPEECH_SR, downmixToMono } from "./speechAudio";
 
-env.allowLocalModels = false;
+/**
+ * transformers.js, loaded from its pinned CDN build at first use.
+ * The package stays in dependencies for its types; nothing in the
+ * app imports it statically, so webpack never bundles it (and its
+ * oversized onnxruntime-web WASM never lands in the Worker build).
+ */
+const TRANSFORMERS_CDN_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0/+esm";
+type TransformersModule = typeof import("@huggingface/transformers");
+let transformersPromise: Promise<TransformersModule> | null = null;
+function loadTransformers(): Promise<TransformersModule> {
+  transformersPromise ??= (async () => {
+    // webpackIgnore: the URL is fetched at runtime, never bundled.
+    const mod = (await import(/* webpackIgnore: true */ TRANSFORMERS_CDN_URL)) as TransformersModule;
+    mod.env.allowLocalModels = false;
+    return mod;
+  })();
+  return transformersPromise;
+}
 
 export type SpeechWorkerWord = { text: string; startMs: number; endMs: number };
 export type In =
@@ -68,14 +93,20 @@ let loading: Promise<AsrCall> | null = null;
 /** the model the current run wants */
 let wanted: SpeechLanguage = "en";
 
-/** Ends a window's decoding the moment Whisper starts repeating itself. */
-class StopLoops extends StoppingCriteria {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  _call(inputIds: (number | bigint)[][]): boolean[] {
-    return inputIds.map((ids) => isLooping(ids));
+/** Ends a window's decoding the moment Whisper starts repeating itself. Created lazily once transformers.js has loaded (its StoppingCriteria base class comes from the CDN module). */
+let stopLoops: unknown = null;
+function getStopLoops(mod: TransformersModule): unknown {
+  if (!stopLoops) {
+    const Base = mod.StoppingCriteria;
+    stopLoops = new (class extends Base {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      _call(inputIds: (number | bigint)[][]): boolean[] {
+        return inputIds.map((ids) => isLooping(ids));
+      }
+    })();
   }
+  return stopLoops;
 }
-const stopLoops = new StopLoops();
 
 function load(forceWasm = false): Promise<AsrCall> {
   if (loadedFor !== wanted) {
@@ -99,6 +130,9 @@ function load(forceWasm = false): Promise<AsrCall> {
 async function loadModel(forceWasm: boolean): Promise<AsrCall> {
   if (asr) return asr;
   const spec = SPEECH_MODELS[wanted];
+  const mod = await loadTransformers();
+  const { env, pipeline } = mod;
+  getStopLoops(mod);
   // WASM threads need SharedArrayBuffer, which only exists when the page is cross-origin isolated.
   // Phones/low-memory devices stay on ONE thread: extra WASM threads multiply the runtime's memory.
   const wasm = env.backends.onnx.wasm;

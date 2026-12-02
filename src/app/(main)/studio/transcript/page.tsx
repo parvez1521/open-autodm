@@ -245,9 +245,9 @@ export default function TranscriptToolsPage() {
         </div>
         <p className="mt-2 text-[13px] text-muted-foreground">
           Upload a video or audio file and get a timed transcript. The speech model runs in this
-          browser — your file is never uploaded. The model downloads once (about 90 MB) and is
-          cached afterwards, so the next transcription starts straight away. Up to 50 MB, up to 15
-          minutes.
+          browser — your file is never uploaded. The model downloads once (about 90 MB), and the
+          speech engine it runs on downloads once too — both are cached afterwards, so the next
+          transcription starts straight away. Up to 50 MB, up to 15 minutes.
         </p>
 
         <div className="mt-4">
