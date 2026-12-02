@@ -22,7 +22,9 @@ export interface PlatformDef {
   /** Real platform name. */
   name: string;
   availability: PlatformAvailability;
-  /** Plain-English reason when gated or unavailable; null when operational. */
+  /** Internal-only: plain-English reason when gated or unavailable; null
+   * when operational. Never rendered in the UI — kept for code and API
+   * reference only. The UI shows the name + status badge. */
   reason: string | null;
   /** Media kinds the platform accepts from OpenDM. */
   mediaKinds: ('video' | 'image' | 'text')[];
@@ -34,7 +36,8 @@ export interface PlatformDef {
   accountKind: 'facebook_page' | 'instagram_account' | 'social_account';
   /** How the account is connected. */
   connectKind: 'existing' | 'oauth' | 'credentials';
-  /** UI note shown until the gate lifts (gated platforms only). */
+  /** Internal-only UI note for gated platforms. Never rendered in the UI
+   * — kept for code reference only. The UI shows the name + status badge. */
   gateNote?: string;
 }
 

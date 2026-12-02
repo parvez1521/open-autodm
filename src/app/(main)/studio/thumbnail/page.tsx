@@ -521,7 +521,7 @@ export default function ThumbnailEditorPage() {
     switch (outcome.status) {
       case "not_configured":
         setAiNote(
-          "AI image generation is not configured on this workspace yet. The editor works fully without it, upload your own images or use stock from the Libraries."
+          "AI image generation isn't available on this workspace yet. The editor works fully without it, upload your own images or use stock from the Libraries."
         );
         break;
       case "quota_reached":

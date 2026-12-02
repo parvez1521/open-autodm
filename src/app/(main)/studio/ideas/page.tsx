@@ -40,7 +40,7 @@ const MODES = Object.keys(IDEA_MODE_LABELS) as IdeaMode[];
 
 const AI_NOTES: Partial<Record<AiIdeasOutcome["status"], string>> = {
   not_configured:
-    "Free AI is not configured here, so you are seeing the built-in engine's ideas.",
+    "Free AI isn't available here, so you are seeing the built-in engine's ideas.",
   quota_reached:
     "Today's shared free AI quota is used up. The built-in engine's ideas are shown instead, they keep working.",
   daily_quota_reached:

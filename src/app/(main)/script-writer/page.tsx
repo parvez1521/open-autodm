@@ -195,9 +195,8 @@ export default function ScriptWriterPage() {
           <div className="hidden sm:flex flex-col items-end gap-1 shrink-0" data-no-reveal>
             <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
               <span className={cn("w-1.5 h-1.5 rounded-full", status.groq || status.workersAiRest ? "bg-secondary" : "bg-muted-foreground/50")} />
-              {status.workersAiRest ? "Workers AI ready" : status.groq ? "Groq ready" : "Workers AI binding / Groq"}
+              {status.workersAiRest ? "Workers AI ready" : status.groq ? "Groq ready" : "Free AI unavailable"}
             </span>
-            <span className="text-[11px] text-muted-foreground/70">Groq: {status.groq ? "configured" : "not set"} · Workers AI REST: {status.workersAiRest ? "configured" : "not set"}</span>
           </div>
         )}
       </div>
@@ -329,16 +328,9 @@ export default function ScriptWriterPage() {
             <div className="bg-card border border-amber-500/30 rounded-xl p-5" role="alert">
               <h2 className="text-[14px] font-heading font-semibold text-foreground flex items-center gap-2">
                 <Warning className="w-4 h-4 text-amber-500" />
-                {error.kind === "ai_unavailable" ? "Script model not configured yet" : "Generation failed"}
+                {error.kind === "ai_unavailable" ? "Free AI isn't available right now" : "Generation failed"}
               </h2>
               <p className="text-[13px] text-muted-foreground mt-1.5 leading-relaxed">{error.message}</p>
-              {error.kind === "ai_unavailable" && (
-                <ol className="text-[13px] text-muted-foreground mt-3 space-y-1.5 list-decimal list-inside leading-relaxed">
-                  <li>Cloudflare deploy: the Workers AI binding ships in <span className="text-foreground font-medium">wrangler.jsonc</span> - just redeploy.</li>
-                  <li>Or set <span className="text-foreground font-medium">CLOUDFLARE_ACCOUNT_ID</span> + <span className="text-foreground font-medium">CLOUDFLARE_API_TOKEN</span> for the REST path.</li>
-                  <li>Or add a free <span className="text-foreground font-medium">GROQ_API_KEY</span> from console.groq.com as the fallback.</li>
-                </ol>
-              )}
               <button type="button" onClick={onGenerate} disabled={loading} className="mt-4 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border text-[12.5px] font-medium hover:bg-muted/60 transition-colors disabled:opacity-40">
                 Try again
               </button>

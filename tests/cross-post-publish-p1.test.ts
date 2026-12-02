@@ -67,11 +67,16 @@ describe('validateInstagramFields', () => {
 });
 
 describe('Instagram gate notes', () => {
-  it('names the content_publish permission', () => {
+  it('names the content_publish permission (server-side gate message only)', () => {
     expect(IG_CONTENT_PUBLISH_PERMISSION).toBe('instagram_business_content_publish');
     expect(INSTAGRAM_PUBLISH_GATE_MESSAGE).toContain('instagram_business_content_publish');
     expect(INSTAGRAM_PUBLISH_GATE_MESSAGE).toContain('App Review');
-    expect(INSTAGRAM_PUBLISH_GATE_NOTE).toContain('App Review');
+  });
+
+  it('keeps the user-visible gate note free of internal copy', () => {
+    expect(INSTAGRAM_PUBLISH_GATE_NOTE).toContain('coming soon');
+    expect(INSTAGRAM_PUBLISH_GATE_NOTE).not.toContain('instagram_business_content_publish');
+    expect(INSTAGRAM_PUBLISH_GATE_NOTE).not.toContain('App Review');
   });
 
   it('says song/collaborator/location are manual post-publish steps', () => {

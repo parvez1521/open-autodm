@@ -153,4 +153,4 @@ export async function generateWithAi(
 }
 
 export const NO_PROVIDER_MESSAGE =
-  "No AI provider is configured yet. On Cloudflare: add the Workers AI binding (already in wrangler.jsonc - redeploy), or set CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN. Anywhere: set GROQ_API_KEY (free at console.groq.com) to enable the Groq fallback. See .env.example.";
+  "Free AI isn't available right now — try again later.";

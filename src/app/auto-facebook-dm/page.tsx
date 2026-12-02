@@ -53,7 +53,7 @@ export const metadata: Metadata = {
 const FAQS: readonly FaqEntry[] = [
   {
     q: "Does it work on Facebook Pages?",
-    a: "Yes. Auto Facebook DM runs on your connected Facebook Page: a comment on the Page's post gets a public reply and a DM with your link. Facebook App Review is currently in progress with Meta — the feature is live on OpenDM and works on connected Pages.",
+    a: "Yes. Auto Facebook DM runs on your connected Facebook Page: a comment on the Page's post gets a public reply and a DM with your link. Facebook approval is currently in progress with Meta — the feature is live on OpenDM and works on connected Pages.",
   },
   {
     q: "Do I need my own Meta app?",
@@ -142,7 +142,7 @@ export default function AutoFacebookDmPage() {
               automatically. A viewer comments your keyword on a post, and
               they get a public reply under their comment and a DM with your
               link. Set it up once, and every matching comment after that
-              answers itself. Facebook App Review is currently in progress
+              answers itself. Facebook approval is currently in progress
               with Meta — the feature is live on OpenDM and works on
               connected Pages.
             </p>

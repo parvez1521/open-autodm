@@ -20,8 +20,8 @@ export default function WorkspaceSettingsPage() {
             >
                 <h1 className="font-heading text-xl font-semibold">Workspaces are not enabled</h1>
                 <p className="text-sm text-muted-foreground">
-                    Workspace runtime is gated by WORKSPACE_RUNTIME_ENABLED, which is off by
-                    default. The service keeps its single-owner behaviour in this mode.
+                    Workspaces aren&apos;t available yet. This workspace keeps
+                    its single-owner setup for now.
                 </p>
             </div>
         );

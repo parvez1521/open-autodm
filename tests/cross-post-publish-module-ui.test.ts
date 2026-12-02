@@ -88,10 +88,10 @@ describe('PlatformSelector availability comes from the registry', () => {
     }
   });
 
-  it('X shows Not available with the paid-API reason and is disabled', () => {
+  it('X shows Not available with name + badge only and is disabled', () => {
     const html = renderSelector('text');
     expect(html).toContain('Not available');
-    expect(html).toContain('X posting is paid-only');
+    expect(html).not.toContain('X posting is paid-only');
     const xIndex = html.indexOf('aria-label="Post to X"');
     expect(xIndex).toBeGreaterThan(-1);
     expect(html.slice(Math.max(0, xIndex - 200), xIndex + 60)).toContain('disabled');
@@ -100,7 +100,7 @@ describe('PlatformSelector availability comes from the registry', () => {
   it('Google Business Profile shows Not available and is disabled', () => {
     const html = renderSelector('text');
     expect(html).toContain('Google Business Profile');
-    expect(html).toContain('per-project Google approval');
+    expect(html).not.toContain('per-project Google approval');
     const gbpIndex = html.indexOf('aria-label="Post to Google Business Profile"');
     expect(gbpIndex).toBeGreaterThan(-1);
     expect(html.slice(Math.max(0, gbpIndex - 200), gbpIndex + 60)).toContain('disabled');
@@ -115,11 +115,13 @@ describe('PlatformSelector availability comes from the registry', () => {
     }
   });
 
-  it('gated platforms show Coming Soon with their registry reason', () => {
+  it('gated platforms show Coming Soon with name + badge only (no internal reason)', () => {
     const html = renderSelector('video');
     expect(html).toContain('Coming Soon');
-    expect(html).toContain('instagram_business_content_publish');
-    expect(html).toContain('threads_content_publish');
+    expect(html).not.toContain('instagram_business_content_publish');
+    expect(html).not.toContain('threads_content_publish');
+    expect(html).not.toContain('GOOGLE_CLIENT_ID');
+    expect(html).not.toContain('App Review');
   });
 
   it('X and Google Business Profile never show Coming Soon', () => {
@@ -134,9 +136,10 @@ describe('PlatformSelector availability comes from the registry', () => {
   });
 
   it('AccountsTab offers no Connect button for gated platforms', () => {
-    // Source-level pin: a gated branch renders badge + reason with no
-    // connect action and sits before the OAuth branch, so a gated
-    // platform never reaches the live "Connect" button (the OAuth
+    // Source-level pin: a gated branch renders badge only (name +
+    // badge, no internal reason) with no connect action and sits
+    // before the OAuth branch, so a gated platform never reaches the
+    // live "Connect" button (the OAuth
     // route would only 409 with *_not_configured until the gate lifts).
     const src = readFileSync(
       path.resolve(process.cwd(), 'src/components/publish/AccountsTab.tsx'),

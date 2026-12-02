@@ -1100,7 +1100,6 @@ function PlatformEditor({
   return (
     <div className="space-y-4 border-t border-border pt-5">
       <h3 className="text-[14px] font-semibold">{name}</h3>
-      {def?.gateNote && <p className="text-[13px] leading-relaxed text-amber-600">{def.gateNote}</p>}
       <div>
         <label className="mb-1.5 block text-[13px] font-medium">{name} account</label>
         <select value={accountId} onChange={(e) => onAccountChange(e.target.value)} className={inputClass}>

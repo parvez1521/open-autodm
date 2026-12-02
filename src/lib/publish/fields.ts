@@ -126,10 +126,10 @@ export function buildInstagramCaption(caption: string, hashtags: string[]): stri
   return base ? `${base}\n\n${tagLine}` : tagLine;
 }
 
-/** Short UI note shown on the Instagram section until Meta approves
- * content_publish (App Review pending since 2026-11-30). */
-export const INSTAGRAM_PUBLISH_GATE_NOTE =
-  'Instagram publishing needs the instagram_business_content_publish permission — it is waiting on Meta App Review. Once approved, reconnect this Instagram account in Settings and publishing will work.';
+/** Short UI note shown on the Instagram section until publishing
+ * opens. Name + status only — the approval detail stays internal
+ * (see platforms.ts). */
+export const INSTAGRAM_PUBLISH_GATE_NOTE = 'Instagram publishing is coming soon.';
 
 /** UI hint: the three Instagram fields the API cannot set (plan §4b). */
 export const INSTAGRAM_MANUAL_STEPS_NOTE =

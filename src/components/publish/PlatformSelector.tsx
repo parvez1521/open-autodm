@@ -9,7 +9,7 @@ export const AVAILABILITY_LABEL: Record<PlatformAvailability, string> = {
   unavailable: 'Not available',
 };
 
-/** Availability badge. The label and the reason come from the
+/** Availability badge. The label comes from the
  * platform registry (src/lib/publish/platforms.ts) — never hard-coded
  * in the UI. */
 export function AvailabilityBadge({ availability }: { availability: PlatformAvailability }) {
@@ -28,19 +28,19 @@ export function AvailabilityBadge({ availability }: { availability: PlatformAvai
 }
 
 function platformDisabled(def: PlatformDef, postKind: 'video' | 'image' | 'text'): string | null {
-  if (def.availability === 'unavailable') return def.reason ?? 'Not available.';
+  if (def.availability === 'unavailable') return 'Not available.';
   if (!def.mediaKinds.includes(postKind)) return `Does not support ${postKind} posts.`;
   return null;
 }
 
 /**
  * Platform selector for the composer. Renders all 15 registry
- * platforms with their availability badge and reason. Unavailable
- * platforms (and platforms that cannot take this post kind) are
- * disabled with the reason shown — never shown as connectable or
- * working. Pure presentational component: selection lives in the
- * parent, so it renders identically in tests without any data
- * fetching.
+ * platforms with their availability badge only — name + badge, never
+ * the registry's internal reason text. Unavailable platforms (and
+ * platforms that cannot take this post kind) are disabled — never
+ * shown as connectable or working. Pure presentational component:
+ * selection lives in the parent, so it renders identically in tests
+ * without any data fetching.
  */
 export function PlatformSelector({
   postKind,
@@ -77,11 +77,6 @@ export function PlatformSelector({
                 <span className="text-sm font-medium">{def.name}</span>
                 <AvailabilityBadge availability={def.availability} />
               </span>
-              {def.availability !== 'operational' && def.reason && (
-                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
-                  {def.reason}
-                </span>
-              )}
               {disabledReason && def.availability !== 'unavailable' && (
                 <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
                   {disabledReason}

@@ -128,7 +128,7 @@ export function AccountsTab() {
       setBusyPlatform(platform);
       try {
         const res = await sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, `/${platform}/connect`);
-        if (!res.url) throw new Error(res.message ?? `${platformDef(platform)?.name ?? platform} is not configured yet.`);
+        if (!res.url) throw new Error(res.message ?? `${platformDef(platform)?.name ?? platform} couldn't be connected yet — please try again later.`);
         window.location.href = res.url;
       } catch (err) {
         setOauthError(err instanceof Error ? err.message : 'Connect failed. Try again.');
@@ -329,20 +329,19 @@ export function AccountsTab() {
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {def.name} <AvailabilityBadge availability={def.availability} />
                 </p>
-                <p className="text-[13px] leading-relaxed text-muted-foreground">{def.reason}</p>
               </div>
             );
           }
-          // Gated platforms are Coming Soon: the registry reason is
-          // shown and no Connect button is offered — the OAuth route
-          // would only 409 with *_not_configured until the gate lifts.
+          // Gated platforms are Coming Soon: no Connect button is
+          // offered — the OAuth route would only 409 with
+          // *_not_configured until the gate lifts. Name + badge only;
+          // the registry reason stays internal (see platforms.ts).
           if (def.availability === 'gated') {
             return (
               <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {def.name} <AvailabilityBadge availability={def.availability} />
                 </p>
-                <p className="text-[13px] leading-relaxed text-muted-foreground">{def.reason}</p>
               </div>
             );
           }
@@ -418,7 +417,6 @@ export function AccountsTab() {
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 {def.name} <AvailabilityBadge availability={def.availability} />
               </p>
-              {def.reason && <p className="text-[13px] leading-relaxed text-muted-foreground">{def.reason}</p>}
               <button
                 type="button"
                 onClick={() => onConnectOAuth(def.id)}

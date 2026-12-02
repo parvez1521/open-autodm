@@ -297,7 +297,7 @@ function PexelsPanel({ media }: { media: "image" | "video" }) {
 
       {!loading && status === "not_configured" && (
         <div className={studioCardClass}>
-          <p className="text-sm font-medium">Stock search is not configured yet</p>
+          <p className="text-sm font-medium">Stock search isn&apos;t available right now</p>
           <p className="mt-1 text-[13px] text-muted-foreground leading-relaxed">{NOT_CONFIGURED_TEXT}</p>
         </div>
       )}

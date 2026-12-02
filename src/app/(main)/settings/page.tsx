@@ -500,7 +500,7 @@ function SettingsContent() {
                     <p className="text-[13px] text-muted-foreground mt-0.5 truncate">
                         {setup?.configured
                             ? <>Configured - app <code className="font-mono text-[11px] bg-muted px-1.5 py-0.5 rounded">{setup.metaAppId}</code></>
-                            : "Not configured - the engine is offline until setup is complete."}
+                            : "Not connected yet — finish setup to bring it online."}
                     </p>
                 </div>
                 <Link
