@@ -9,10 +9,16 @@ import { StudioNav } from "@/components/studio/StudioNav";
  * Studio navigation in a sticky left rail on large screens (stacked
  * above the content as a compact scrolling row on smaller screens),
  * and the tool page itself in the flexible content column.
+ *
+ * Container (owner order, 2026-12-02): the old centred 1280px cap
+ * (max-w-7xl) left ~200px of dead empty gutter on the left of wide
+ * screens once the app sidebar is collapsed. The container now
+ * fills the available width with only an ultrawide cap, so the
+ * Studio tools use the space instead of centring a narrow column.
  */
 export default function StudioLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto w-full max-w-[1600px]">
       <div className="mb-6 border-b border-border pb-5">
         <h1 className="text-xl font-semibold tracking-tight">Creator Studio</h1>
         <p className="mt-1 text-sm text-muted-foreground">

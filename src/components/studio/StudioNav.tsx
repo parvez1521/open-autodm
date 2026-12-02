@@ -103,7 +103,7 @@ export function StudioNav() {
   return (
     <nav
       aria-label="Creator Studio"
-      className="flex gap-6 overflow-x-auto pb-1 lg:flex-col lg:gap-5 lg:overflow-visible lg:pb-0"
+      className="flex gap-6 overflow-x-auto pb-1 lg:flex-col lg:gap-4 lg:overflow-visible lg:pb-0"
     >
       {GROUPS.map((group) => (
         <div key={group.label} className="min-w-max lg:min-w-0">

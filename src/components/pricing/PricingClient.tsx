@@ -192,6 +192,26 @@ const DIMENSIONS: { label: string; value: (plan: Plan, trialAvailable: boolean) 
     // paid plans, limited on Free.
     value: (p) => (p.id === "free" ? "Included (limited)" : "Included"),
   },
+  {
+    label: "Cross Posting",
+    // Owner order, 2026-12-02: Facebook is live now; Instagram,
+    // YouTube, LinkedIn and the rest are coming soon — never claim
+    // a gated platform is live. No plan gate on the publish
+    // routes, so the same value on every plan, Free included.
+    value: () => "Included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon",
+  },
+  {
+    label: "Voiceover (text-to-speech)",
+    // No plan gate on the voiceover route (auth + the same
+    // per-user rate limits on every plan) — included on Free too.
+    value: () => "Included",
+  },
+  {
+    label: "Transcript Tools",
+    // No plan gate on the transcript tool: client-side text /
+    // caption-file work only — no audio, no speech-to-text.
+    value: () => "Included",
+  },
 ];
 
 /** The Studio line for a plan column: limited on Free, full elsewhere. */

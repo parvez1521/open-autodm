@@ -241,7 +241,7 @@ export const PLANS: readonly Plan[] = [
     capabilityNotes: [
       'Comment-to-DM, story-reply and keyword-DM automations',
       'Recipient opt-out handling, comment moderation basics, webhook safety and data-deletion compliance are included and unrestricted (see phase11-pricing-and-packaging.md §Safety floor)',
-      'Creator Studio included (limited) — niche research, ideas, scripts, voiceover, SEO and projects',
+      'Creator Studio included (limited) — niche research, ideas, scripts, voiceover, transcripts, cross posting, SEO and projects',
     ],
   },
   {
@@ -279,6 +279,7 @@ export const PLANS: readonly Plan[] = [
       'Everything in Free, with higher allowances',
       'Public comment replies and follow-up messages',
       'Creator Studio included',
+      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
     ],
   },
   {
@@ -316,6 +317,7 @@ export const PLANS: readonly Plan[] = [
       'Everything in Starter, for creators running several accounts',
       'Flow-graph automations, Traffic Guard, analytics',
       'Creator Studio included',
+      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
     ],
   },
   {
@@ -353,6 +355,7 @@ export const PLANS: readonly Plan[] = [
       'Everything in Growth, with room for five accounts',
       'Workspace-level subscription, member roles (owner/admin/member)',
       'Creator Studio included',
+      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
     ],
   },
   {
@@ -391,6 +394,7 @@ export const PLANS: readonly Plan[] = [
       'Custom limits — accounts, seats and volumes agreed with you',
       'Priority support',
       'Creator Studio included',
+      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
     ],
   },
 ] as const;
