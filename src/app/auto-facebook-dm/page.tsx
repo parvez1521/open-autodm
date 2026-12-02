@@ -28,8 +28,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * Facebook App Review was submitted 1 Dec 2026 and is IN PROGRESS,
  * not approved: no Meta-approval wording appears in any
  * Facebook context on this page. No testimonials, no ratings, no
- * invented numbers. Checkout is still being switched on, so the
- * trial mention carries "once billing is switched on".
+ * invented numbers. Checkout is live, so the trial mention
+ * states the live 30-day trial, no card needed.
  */
 const TITLE = "Auto Facebook DM: Comment-to-DM for Facebook Pages";
 const DESCRIPTION =
@@ -451,8 +451,7 @@ export default function AutoFacebookDmPage() {
                 Start Free and put a comment-to-DM automation on your Page
                 today. Move up when you add accounts or teammates. DMs and
                 automations stay unlimited on every tier. Every paid plan
-                starts with a 30-day free trial, no card needed, once billing
-                is switched on.
+                starts with a 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

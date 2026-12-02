@@ -26,7 +26,7 @@ describe("design pass — DemoShowcase", () => {
   const src = read("components/home/DemoShowcase.tsx");
 
   it("exists, is used by the landing page, and the page anchors it at #demo", () => {
-    const page = read("app/page.tsx");
+    const page = read("components/home/LandingPage.tsx");
     expect(page).toContain("DemoShowcase");
     expect(page).toContain('id="demo"');
     expect(page).toContain('href: "#demo"');
@@ -49,7 +49,7 @@ describe("design pass — FaqSection", () => {
   const src = read("components/home/FaqSection.tsx");
 
   it("exists, is used by the landing page, and the page anchors it at #faq", () => {
-    const page = read("app/page.tsx");
+    const page = read("components/home/LandingPage.tsx");
     expect(page).toContain("FaqSection");
     expect(page).toContain('id="faq"');
     expect(page).toContain('href: "#faq"');
@@ -90,7 +90,7 @@ describe("design pass round 2 — login split panel + mobile hero", () => {
   });
 
   it("the landing hero has a mobile-only three-row loop visual (desktop keeps the NodeEditor)", () => {
-    const page = read("app/page.tsx");
+    const page = read("components/home/LandingPage.tsx");
     expect(page).toContain("lg:hidden");
     expect(page).toContain("A visitor comments your keyword");
     expect(page).toContain("The DM lands in their inbox");
@@ -101,7 +101,7 @@ describe("design pass round 3 — FlowBuilder, CountUp, hero loop chip", () => {
   const builder = read("components/home/FlowBuilder.tsx");
 
   it("the builder is wired into the landing at #builder with all three controls", () => {
-    const page = read("app/page.tsx");
+    const page = read("components/home/LandingPage.tsx");
     expect(page).toContain("FlowBuilder");
     expect(page).toContain('id="builder"');
     expect(builder).toContain("Trigger keyword");
@@ -118,7 +118,7 @@ describe("design pass round 3 — FlowBuilder, CountUp, hero loop chip", () => {
   });
 
   it("the safety figures animate via CountUp and stay the shipped caps", () => {
-    const page = read("app/page.tsx");
+    const page = read("components/home/LandingPage.tsx");
     const counter = read("components/home/CountUp.tsx");
     expect(page).toContain("CountUp");
     expect(page).toContain("count: 180");
@@ -128,7 +128,7 @@ describe("design pass round 3 — FlowBuilder, CountUp, hero loop chip", () => {
   });
 
   it("the hero carries the cycling loop chip, reduced-motion aware", () => {
-    const page = read("app/page.tsx");
+    const page = read("components/home/LandingPage.tsx");
     expect(page).toContain("HeroLoopChip");
     expect(page).toContain("comment 'PRICE'");
     expect(page).toContain("prefers-reduced-motion");
@@ -159,7 +159,7 @@ describe("design pass round 3 — FlowBuilder, CountUp, hero loop chip", () => {
  * see the round-5 describe at the end of this file.
  */
 describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
-  const page = read("app/page.tsx");
+  const page = read("components/home/LandingPage.tsx");
   const ticker = read("components/home/KeywordTicker.tsx");
   const css = read("app/globals.css");
 
@@ -265,7 +265,7 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
  *     2026-11-08 ~17:59 IST instruction.)
  */
 describe("design pass round 5 — motion kit, hero choreography, pipeline packet", () => {
-  const page = read("app/page.tsx");
+  const page = read("components/home/LandingPage.tsx");
   const css = read("app/globals.css");
   const reveal = read("components/home/Reveal.tsx");
   const pipeline = read("components/home/PipelineShowcase.tsx");
@@ -388,7 +388,7 @@ describe("design pass round 5 — motion kit, hero choreography, pipeline packet
 });
 
 describe("design pass round 5 — approved pricing on the landing band", () => {
-  const page = read("app/page.tsx");
+  const page = read("components/home/LandingPage.tsx");
   const pricing = read("components/pricing/PricingClient.tsx");
 
   it("the band offers the trial and Studio inclusion from the catalogue", () => {
@@ -466,7 +466,7 @@ describe("design pass round 5 — approved pricing on the landing band", () => {
 describe("design pass round 7 — shared motion system (motion package)", () => {
   const presets = read("lib/motion/presets.ts");
   const primitives = read("components/motion/primitives.tsx");
-  const page = read("app/page.tsx");
+  const page = read("components/home/LandingPage.tsx");
   const pricing = read("components/pricing/PricingClient.tsx");
   const providers = read("components/providers/Providers.tsx");
 
@@ -547,7 +547,7 @@ describe("design pass round 7 — shared motion system (motion package)", () => 
  * to short key facts — see the final describe in this file.)
  */
 describe("pricing columns — tall vertical columns side by side", () => {
-  const page = read("app/page.tsx");
+  const page = read("components/home/LandingPage.tsx");
   const pricing = read("components/pricing/PricingClient.tsx");
 
   it("/pricing lays the five plans out as side-by-side columns, not stacked bands", () => {
@@ -596,7 +596,7 @@ describe("pricing columns — tall vertical columns side by side", () => {
  * on mount for non-India visitors.
  */
 describe("de-clutter + geo currency + monthly-only (owner, 2026-11-08 ~19:38 IST)", () => {
-  const page = read("app/page.tsx");
+  const page = read("components/home/LandingPage.tsx");
   const pricing = read("components/pricing/PricingClient.tsx");
   const panel = read("components/billing/BillingPanel.tsx");
   const middleware = read("middleware.ts");

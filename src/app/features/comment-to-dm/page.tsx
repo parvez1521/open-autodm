@@ -22,8 +22,8 @@ import {
  * a file attachment, caps are 180 DMs/hour, the 24-hour window
  * checked before every send, 1 DM per person per automation per
  * day, Private Replies within 7 days. No testimonials, no
- * ratings, no invented numbers. Checkout is still being switched
- * on, so the trial mention carries "once billing is switched on".
+ * ratings, no invented numbers. Checkout is live, so the trial
+ * mention states the live 30-day trial, no card needed.
  */
 const TITLE = "Comment-to-DM Automation: How It Works";
 const DESCRIPTION =
@@ -389,8 +389,7 @@ export default function CommentToDmFeaturePage() {
                   account, unlimited DMs and unlimited automations, no card
                   needed. Paid plans add accounts, from ₹299 a month, and
                   more AI drafting, Script Writer and follow-ups. Every paid
-                  plan begins with a 30-day free trial, no card upfront, once
-                  billing is switched on. See the full comparison on the{" "}
+                  plan begins with a 30-day free trial, no card upfront. See the full comparison on the{" "}
                   <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">
                     pricing page
                   </a>

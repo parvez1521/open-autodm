@@ -23,9 +23,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * contacts claim of any kind appears anywhere on this page.
  * Rival figures are the verified 1 Dec 2026 list from the brief,
  * dated on the page with links to each pricing page. No
- * testimonials, no ratings, no invented numbers. Checkout is still
- * being switched on, so every trial mention carries "once billing
- * is switched on".
+ * testimonials, no ratings, no invented numbers. Checkout is live,
+ * so trial mentions state the live 30-day trial, no card needed.
  */
 const TITLE = "Unlimited Auto DM: No Caps on DMs or Automations";
 const DESCRIPTION =
@@ -514,8 +513,7 @@ export default function UnlimitedAutoDmPage() {
                 Paid plans add accounts and higher allowances, not more DMs:
                 Starter ₹299 a month for 1 account, Growth ₹500 for 3,
                 Pro ₹799 for 5, Enterprise custom for 25. Every paid plan
-                starts with a 30-day free trial, no card needed, once billing
-                is switched on, and drops back to Free at expiry without
+                starts with a 30-day free trial, no card needed, and drops back to Free at expiry without
                 ever charging silently. Full comparison on the{" "}
                 <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">
                   pricing page

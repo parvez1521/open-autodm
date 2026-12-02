@@ -110,7 +110,7 @@ describe('QA fix 2 — /pricing: one catalogue source, honest Free action', () =
   });
 
   it('the landing band reads the same catalogue (single source of truth)', () => {
-    const landing = readSrc('app/page.tsx');
+    const landing = readSrc('components/home/LandingPage.tsx');
     expect(landing).toContain('lib/billing/catalogue');
     expect(landing).toContain('PLANS.map');
   });

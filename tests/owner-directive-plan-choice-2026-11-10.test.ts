@@ -278,7 +278,7 @@ describe('Task F — homepage never bounces (2026-11-10)', () => {
   });
 
   it('the landing page itself performs no auth redirect', () => {
-    const page = read('app/page.tsx');
+    const page = read('components/home/LandingPage.tsx');
     expect(page).not.toContain('redirect(');
     // F4 as amended 2026-11-30 (P0, owner decision: open signup):
     // the signed-out primary CTAs land on the signup page.

@@ -42,7 +42,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
 const read = (rel: string) => readFileSync(path.join(process.cwd(), rel), 'utf8');
-const pageSrc = read('src/app/page.tsx');
+const pageSrc = read('src/components/home/LandingPage.tsx');
 const loginSrc = read('src/components/auth/LoginForm.tsx');
 const pipelineSrc = read('src/components/home/PipelineShowcase.tsx');
 

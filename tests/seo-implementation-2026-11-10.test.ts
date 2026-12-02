@@ -191,11 +191,11 @@ describe("SEO P0/P4 — noindex utility pages + internal links", () => {
   });
 
   it("home nav + footer and the SaaS shell link to /auto-dm", () => {
-    const home = read("src/app/page.tsx");
+    const home = read("src/components/home/LandingPage.tsx");
     expect(home).toContain('href: "/auto-dm"');
     expect(home).toContain('href="/auto-dm"');
     expect(home).toContain("softwareApplicationJsonLd()");
-    expect(home).toContain("faqPageJsonLd(FAQS)");
+    expect(home).toContain("faqPageJsonLd(getFaqs(");
     expect(read("src/app/(saas)/layout.tsx")).toContain('href="/auto-dm"');
   });
 

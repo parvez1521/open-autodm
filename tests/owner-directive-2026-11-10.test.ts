@@ -34,6 +34,7 @@ const BANNED: { pattern: RegExp; label: string }[] = [
 
 const USER_VISIBLE_FILES = [
   "src/app/page.tsx",
+  "src/components/home/LandingPage.tsx",
   "src/app/layout.tsx",
   "src/components/home/FaqSection.tsx",
   "src/components/home/DemoShowcase.tsx",
@@ -67,7 +68,7 @@ describe("owner directive 2026-11-10 — A1: no self-hosted / open-source / GitH
   }
 
   it("the landing page has no GitHub link left (header or footer)", () => {
-    const page = read("src/app/page.tsx");
+    const page = read("src/components/home/LandingPage.tsx");
     expect(page).not.toContain("github.com");
     expect(page).not.toContain(">GitHub<");
   });
@@ -93,7 +94,7 @@ describe("owner directive 2026-11-10 — A2: automations unlimited", () => {
   });
 
   it("all three display surfaces render the words 'Unlimited automations'", () => {
-    expect(read("src/app/page.tsx")).toContain("Unlimited automations");
+    expect(read("src/components/home/LandingPage.tsx")).toContain("Unlimited automations");
     expect(read("src/components/pricing/PricingClient.tsx")).toContain("Unlimited automations");
     expect(read("src/components/billing/BillingPanel.tsx")).toContain("Unlimited automations");
   });
@@ -101,7 +102,7 @@ describe("owner directive 2026-11-10 — A2: automations unlimited", () => {
   it("no display surface renders the raw limit unbranched (would print 'null active automations')", () => {
     // The pre-2026-11-10 lines interpolated the numeric limit
     // directly; with the limit now null they must branch on it.
-    expect(read("src/app/page.tsx")).not.toContain(
+    expect(read("src/components/home/LandingPage.tsx")).not.toContain(
       "<span>{plan.limits.activeAutomations} active automations</span>",
     );
     expect(read("src/components/billing/BillingPanel.tsx")).not.toContain(

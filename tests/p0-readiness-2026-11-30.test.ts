@@ -5,7 +5,11 @@
  * the branch's copy, flags and routes match the owner's five
  * decisions. They exist so the P0 state survives future edits:
  *  - P0-1 signup OPEN (PUBLIC_SIGNUP_ENABLED defaults ON)
- *  - P0-2 checkout still being switched on (homepage says so)
+ *  - P0-2 checkout gate follows the live flags (billing-copy
+ *    audit, 2026-12-02 — supersedes the 2026-11-30 "still being
+ *    switched on" pin: checkout IS live now, so the homepage
+ *    must say so in SSR and keep the switched-on copy only for
+ *    the closed gate)
  *  - P0-3 Meta app is OpenDM's own (FAQ + onboarding + login)
  *  - P0-4 /refund exists, linked from footers; /privacy redirects
  *  - P0-5 BLOCKED: support@opendm.in must NOT appear anywhere in
@@ -43,7 +47,7 @@ describe('P0-1 signup is open', () => {
     expect(readSaasFlags({ PUBLIC_SIGNUP_ENABLED: 'false' }).publicSignupEnabled).toBe(false);
   });
   it('homepage has no waitlist and points Get started at /get-started', () => {
-    const page = read('src/app/page.tsx');
+    const page = read('src/components/home/LandingPage.tsx');
     expect(page).not.toMatch(/waitlist/i);
     expect(page).not.toMatch(/invite-only/i);
     expect(page).toContain('Create your free account');
@@ -54,11 +58,43 @@ describe('P0-1 signup is open', () => {
   });
 });
 
-describe('P0-2 checkout is still being switched on', () => {
-  it('homepage pricing intro does not claim checkout is live', () => {
-    const page = read('src/app/page.tsx');
+describe('P0-2 checkout gate follows the live flags (billing-copy audit, 2026-12-02)', () => {
+  it('homepage server wrapper reads the billing flags and passes them to the landing component', () => {
+    // The wrapper is the pricing page's pattern: it reads the
+    // SAME state the checkout route enforces and passes
+    // checkoutLive / trialAvailable down, so the SSR HTML
+    // already carries the live wording. force-dynamic keeps the
+    // flags a request-time read on the worker — a static
+    // prerender would bake the closed gate in, because the
+    // build box has no BILLING_ENABLED set.
+    const wrapper = read('src/app/page.tsx');
+    expect(wrapper).toContain('readBillingFlags');
+    expect(wrapper).toContain('resolveActiveBillingProvider');
+    expect(wrapper).toContain('checkoutLive');
+    expect(wrapper).toContain('trialAvailable');
+    expect(wrapper).toContain('force-dynamic');
+    expect(wrapper).toContain('LandingPage');
+  });
+  it('landing pricing intro carries both variants, gated on checkoutLive', () => {
+    // The live variant renders while checkout is live; the
+    // switched-on variants render ONLY while the gate is closed
+    // (checkoutLive false, or trialAvailable-only). The old
+    // null-until-fetch fallback is gone: the initial state comes
+    // from the server-passed props, never null.
+    const page = read('src/components/home/LandingPage.tsx');
+    expect(page).toContain('Checkout is live');
     expect(page).toContain('Checkout is being switched on');
+    expect(page).toContain('checkoutLive');
     expect(page).not.toContain('Checkout is live, and you can pay securely');
+  });
+  it('homepage FAQ answer is gated the same way, and its JSON-LD is built from the gated list', () => {
+    const faq = read('src/components/home/FaqSection.tsx');
+    expect(faq).toContain('getFaqs');
+    expect(faq).toContain('FREE_FAQ_ANSWER_LIVE');
+    expect(faq).toContain('FREE_FAQ_ANSWER_GATED');
+    const page = read('src/components/home/LandingPage.tsx');
+    expect(page).toContain('faqPageJsonLd(getFaqs(');
+    expect(page).toContain('FaqSection checkoutLive=');
   });
   it('pricing page keeps the switched-on banner while checkout is closed', () => {
     expect(read('src/components/pricing/PricingClient.tsx')).toContain('Checkout is being switched on');
@@ -89,7 +125,7 @@ describe('P0-4 refund page', () => {
     // verified, the refund page must use the existing contact
     // address (work.techhacksai@gmail.com).
     expect(refund).toContain('work.techhacksai@gmail.com');
-    expect(read('src/app/page.tsx')).toContain('href="/refund"');
+    expect(read('src/components/home/LandingPage.tsx')).toContain('href="/refund"');
     expect(read('src/components/legal/LegalLayout.tsx')).toContain("href: '/refund'");
   });
   it('/privacy redirects to /privacy-policy', () => {
@@ -163,7 +199,7 @@ describe('P0 review fixes (2026-11-30)', () => {
     const route = read('src/app/api/public/site-state/route.ts');
     expect(route).toContain('trialAvailable');
     expect(route).toContain('checkoutLive');
-    expect(read('src/app/page.tsx')).toContain('/api/public/site-state');
+    expect(read('src/components/home/LandingPage.tsx')).toContain('/api/public/site-state');
   });
   it('C3: retired-host redirect runs before getUser and covers /auth/callback', () => {
     const mw = read('src/middleware.ts');

@@ -15,7 +15,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * /for-creators — landing page for creators (SEO pass, 2026-12-01).
  * Only shipped product facts: Free ₹0, 1 account, unlimited DMs and
  * unlimited automations; Starter ₹299 / Growth ₹500 / Pro ₹799;
- * 30-day no-card trial on paid plans, once billing is switched on;
+ * 30-day no-card trial on paid plans;
  * official Meta API, exactly three permissions, approved by Meta for
  * Instagram. Templates named here are the three real ones (Giveaway,
  * Free guide, Waitlist); PRICE is an example keyword only, never a
@@ -405,8 +405,7 @@ export default function ForCreatorsPage() {
                   {growth ? inr(growth.prices.INR.monthlyMinor) : "₹500"} a
                   month, with 90-day data retention on Starter and 365 days
                   on Growth, more AI drafting and more follow-ups. Every paid
-                  plan starts with a 30-day free trial, no card upfront, once
-                  billing is switched on, and a trial that ends simply moves
+                  plan starts with a 30-day free trial, no card upfront, and a trial that ends simply moves
                   you back to Free: settings are kept, paid-only features
                   pause, and you are never silently charged.
                 </p>

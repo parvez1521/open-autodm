@@ -21,8 +21,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * works on Reels and regular posts; only the DM-share trigger is
  * Reel-specific; caps are 180 DMs/hour, 24-hour window, 1 DM per
  * person per automation per day. No testimonials, no ratings, no
- * invented numbers. Every trial mention carries
- * "once billing is switched on".
+ * invented numbers. Checkout is live, so trial mentions state
+ * the live 30-day trial, no card needed.
  */
 const TITLE = "Instagram Auto DM: Send a DM Automatically When Someone Comments";
 const DESCRIPTION =
@@ -66,7 +66,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "How much does Instagram Auto DM cost?",
-    a: "The Free plan is ₹0 and includes unlimited DMs and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed, once billing is switched on.",
+    a: "The Free plan is ₹0 and includes unlimited DMs and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
   },
 ];
 
@@ -462,8 +462,7 @@ export default function InstagramAutoDmPage() {
                 today. Move up when you add accounts or teammates. DMs and
                 automations stay unlimited on every tier, so a Reel that goes
                 viral is a good day, not a bigger bill. Every paid plan
-                starts with a 30-day free trial, no card needed, once billing
-                is switched on.
+                starts with a 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

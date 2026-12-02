@@ -22,8 +22,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * fires on a share of your Reel only and never filters on keywords
  * (processWebhook.ts). Works on Reels and regular posts; only the
  * DM-share trigger is Reel-specific. No testimonials, no ratings,
- * no invented numbers. Checkout is still being switched on, so the
- * trial mention carries "once billing is switched on".
+ * no invented numbers. Checkout is live, so the trial mention
+ * states the live 30-day trial, no card needed.
  */
 const TITLE = "Auto Insta DM: Automatic DMs from Instagram Comments";
 const DESCRIPTION =
@@ -461,8 +461,7 @@ export default function AutoInstagramDmPage() {
                 today. Move up when you add accounts or teammates. DMs and
                 automations stay unlimited on every tier, so a Reel that goes
                 viral is a good day, not a bigger bill. Every paid plan
-                starts with a 30-day free trial, no card needed, once billing
-                is switched on.
+                starts with a 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

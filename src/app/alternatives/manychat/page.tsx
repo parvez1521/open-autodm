@@ -20,8 +20,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * ones from the build brief (checked 1 Dec 2026); the new
  * ManyChat model is primary, legacy terms are a footnote.
  * No ratings, no testimonials, no invented numbers, and no
- * "cheapest" claim. Checkout is still being switched on, so
- * every trial mention carries "once billing is switched on".
+ * "cheapest" claim. Checkout is live, so trial mentions state
+ * the live 30-day trial, no card needed.
  */
 
 const PAGE_TITLE = "Manychat Alternative: OpenDM vs Manychat (2026)";
@@ -50,7 +50,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Does OpenDM have a free plan?",
-    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs and unlimited automations, with AI drafting 20 per month, Script Writer 10 per month and follow-ups 100 per month. Every paid plan also starts with a 30-day free trial, no card upfront, once billing is switched on.",
+    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs and unlimited automations, with AI drafting 20 per month, Script Writer 10 per month and follow-ups 100 per month. Every paid plan also starts with a 30-day free trial, no card upfront.",
   },
   {
     q: "Can I migrate my ManyChat flows?",
@@ -70,7 +70,7 @@ const KEY_FACTS: [string, string][] = [
   ["Billing", "Per contact (ManyChat) vs per account (OpenDM)"],
   ["Comment trigger", "Pro-only on ManyChat Free; included on OpenDM Free"],
   ["WhatsApp", "ManyChat yes; OpenDM Instagram only"],
-  ["Trial", "30 days free on OpenDM paid plans, no card, once billing is switched on"],
+  ["Trial", "30 days free on OpenDM paid plans, no card"],
 ];
 
 const MANYCHAT_ONLY: { title: string; body: string }[] = [
@@ -95,7 +95,7 @@ const OPENDM_DIFFERS: { title: string; body: string }[] = [
   },
   {
     title: "Rupee pricing for India",
-    body: "OpenDM plans are priced in rupees — ₹299, ₹500 and ₹799 a month — with a 30-day free trial and no card asked upfront, once billing is switched on. ManyChat prices in dollars, which is a real difference on an Indian creator's card statement.",
+    body: "OpenDM plans are priced in rupees — ₹299, ₹500 and ₹799 a month — with a 30-day free trial and no card asked upfront. ManyChat prices in dollars, which is a real difference on an Indian creator's card statement.",
   },
   {
     title: "Creator Studio in the same console",
@@ -412,7 +412,7 @@ export default function ManychatAlternativePage() {
               </p>
               <p>
                 Every open-autoDM paid plan starts with a 30-day free trial,
-                no card asked upfront, once billing is switched on — and when
+                no card asked upfront — and when
                 the trial ends the account auto-downgrades to Free instead of
                 charging you. OpenDM&rsquo;s paid tiers also raise the metered
                 extras: Starter gives 100 AI drafts, 50 scripts and 500

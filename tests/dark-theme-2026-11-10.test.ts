@@ -84,7 +84,7 @@ describe("dark theme — pinning and surfaces (2026-11-10)", () => {
 
   it("the theme toggle is gone from every surface that carried it", () => {
     for (const f of [
-      "app/page.tsx",
+      "components/home/LandingPage.tsx",
       "components/dashboard/Topbar.tsx",
       "components/legal/LegalLayout.tsx",
     ]) {

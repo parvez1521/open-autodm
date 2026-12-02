@@ -25,11 +25,24 @@ import { EASE_OUT, SPRING_SNAPPY } from "@/lib/motion/presets";
  * Exported (SEO pass, 2026-11-10): the landing page builds its
  * FAQPage JSON-LD from this exact list, so the schema always
  * mirrors the visible answers word for word.
+ *
+ * Billing-copy audit (2026-12-02, P2): the "Is open-autoDM
+ * really free?" answer is gated on checkoutLive — checkout is
+ * LIVE, so the list below carries the live wording (30-day free
+ * trial, no card upfront, no qualifier). getFaqs(false) restores
+ * the billing-closed variant for the only state where it is
+ * true (billing off); the visible section and the JSON-LD both
+ * render from getFaqs, so they can never drift apart.
  */
+const FREE_FAQ_ANSWER_LIVE =
+  "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront.";
+const FREE_FAQ_ANSWER_GATED =
+  "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront, once billing is switched on.";
+
 export const FAQS = [
   {
     q: "Is open-autoDM really free?",
-    a: "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront, once billing is switched on.",
+    a: FREE_FAQ_ANSWER_LIVE,
   },
   {
     q: "Do I need my own Meta app?",
@@ -49,12 +62,30 @@ export const FAQS = [
   },
 ] as const;
 
-export function FaqSection() {
+/**
+ * The FAQ list for a given billing state. The landing page
+ * renders its visible accordion AND its FAQPage JSON-LD from
+ * this one function, so the schema always mirrors the visible
+ * answer word for word (the safe pattern). Only the free-plan
+ * answer varies: the live trial wording when checkout is live,
+ * the "once billing is switched on" qualifier while billing is
+ * off — never the qualifier while the trial is live.
+ */
+export function getFaqs(checkoutLive: boolean) {
+  return FAQS.map((item) =>
+    item.q === "Is open-autoDM really free?"
+      ? { ...item, a: checkoutLive ? FREE_FAQ_ANSWER_LIVE : FREE_FAQ_ANSWER_GATED }
+      : item,
+  );
+}
+
+export function FaqSection({ checkoutLive }: { checkoutLive: boolean }) {
   const [open, setOpen] = useState<number | null>(0);
+  const faqs = getFaqs(checkoutLive);
 
   return (
     <div className="border-t border-border">
-      {FAQS.map((item, i) => {
+      {faqs.map((item, i) => {
         const isOpen = open === i;
         return (
           <div key={item.q} className="border-b border-border">

@@ -237,7 +237,7 @@ describe('M — no user-visible prototype wording on live surfaces', () => {
     expect(readSrc('app/(saas)/onboarding/page.tsx')).not.toContain('Get set up (prototype)');
   });
   it('the landing AI line is provider-neutral (no model-name claim)', () => {
-    const src = readSrc('app/page.tsx');
+    const src = readSrc('components/home/LandingPage.tsx');
     expect(src).not.toContain('Llama 3.3 70B on Cloudflare Workers');
     expect(src).toContain('free AI (Groq + Cloudflare Workers AI)');
   });
@@ -274,7 +274,7 @@ describe('P — motion entrances fail visible', () => {
     // reduced-motion disables them outright, and coarse pointers
     // paint the sub/CTA copy immediately. The pins below stand in
     // for the old near-visible-variant pin.
-    const page = readSrc('app/page.tsx');
+    const page = readSrc('components/home/LandingPage.tsx');
     const css = readSrc('app/globals.css');
     expect(page).toContain('data-hero="word"');
     expect(page).toContain('data-hero="sub"');

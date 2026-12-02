@@ -21,8 +21,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * (180 DMs/hour, 24-hour window, 1 DM per person per automation
  * per day), Private Replies within 7 days. The DM carries a link
  * and text, never a file attachment. No testimonials, no ratings,
- * no invented numbers. Checkout is still being switched on, so
- * every trial mention carries "once billing is switched on".
+ * no invented numbers. Checkout is live, so trial mentions state
+ * the live 30-day trial, no card needed.
  */
 const TITLE = "How to Deliver a Lead Magnet Through Instagram DMs";
 const DESCRIPTION =
@@ -451,8 +451,7 @@ export default function LeadMagnetDeliveryPage() {
                 at ₹0: one Instagram account, unlimited DMs and unlimited
                 automations, with follow-ups metered at 100 per month. Paid
                 plans add accounts and more follow-ups. Every paid plan
-                begins with a 30-day free trial, no card upfront, once
-                billing is switched on. When the trial ends, the account
+                begins with a 30-day free trial, no card upfront. When the trial ends, the account
                 returns to Free automatically and is never charged silently.
               </p>
             </Reveal>

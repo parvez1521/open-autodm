@@ -16,8 +16,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * Only shipped product facts: Free ₹0 / Starter ₹299 / Growth ₹500 /
  * Pro ₹799, Enterprise custom; accounts 1/1/3/5, Enterprise custom
  * (25 in the catalogue); unlimited DMs and unlimited automations on
- * every plan; 30-day no-card trial on paid plans, once billing is
- * switched on; official Meta API, exactly three permissions, approved
+ * every plan; 30-day no-card trial on paid plans; official Meta API,
+ * exactly three permissions, approved
  * by Meta for Instagram. Workspace isolation is verified in
  * src/lib/tenancy (reads filtered by workspace_id, cross-workspace
  * access rejected). No testimonials, no ratings, no invented numbers,
@@ -84,7 +84,7 @@ const ONBOARDING_STEPS: { n: string; title: string; body: string }[] = [
   {
     n: "04",
     title: "Move up when the second client arrives",
-    body: "Growth connects 3 accounts at ₹500 a month and Pro connects 5 at ₹799 a month. Move up when the account count demands it, not before. Every paid plan starts with a 30-day free trial, no card upfront, once billing is switched on.",
+    body: "Growth connects 3 accounts at ₹500 a month and Pro connects 5 at ₹799 a month. Move up when the account count demands it, not before. Every paid plan starts with a 30-day free trial, no card upfront.",
   },
 ];
 
@@ -242,7 +242,7 @@ export default function ForAgenciesPage() {
                 plan, so a client whose Reel goes viral does not raise the
                 bill, and there is no per-seat pricing to negotiate as the
                 team grows. Every paid plan starts with a 30-day free trial,
-                no card upfront, once billing is switched on.
+                no card upfront.
               </p>
             </Reveal>
             <Reveal className="mt-10 overflow-hidden rounded-xl border border-border">
