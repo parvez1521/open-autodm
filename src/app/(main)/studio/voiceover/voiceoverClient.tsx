@@ -82,6 +82,9 @@ interface FishGenerationResult {
 
 type FishStatus = "checking" | "configured" | "not-configured" | "error";
 
+/** Fish voice list: how many voices show before "View more voices". */
+const FISH_VOICES_VISIBLE_DEFAULT = 5;
+
 /** Human wording for the clone route's typed codes. */
 function cloneErrorMessage(code?: string): string {
   switch (code) {
@@ -160,6 +163,11 @@ export default function VoiceoverStudioPage() {
   const fishAudioRef = useRef<HTMLAudioElement | null>(null);
   const fishPreviewUrlRef = useRef<string | null>(null);
   const fishResultUrlRef = useRef<string | null>(null);
+  // ── Fish voice list: first 5 shown, the rest behind "View more voices" ──
+  // Per language tab, so switching tabs keeps each tab's expand choice.
+  const [fishListExpanded, setFishListExpanded] = useState<
+    Record<"en" | "hi", boolean>
+  >({ en: false, hi: false });
   // ── Fish Audio voice clones ────────────────────────────────────
   interface ClonedVoice {
     id: string;
@@ -182,6 +190,12 @@ export default function VoiceoverStudioPage() {
   const fishVoices = fishVoicesForSampleLanguage(
     language === "hi" ? "hi" : "en"
   );
+  const fishSampleLanguage = language === "hi" ? "hi" : "en";
+  const fishListExpandedForLanguage = fishListExpanded[fishSampleLanguage];
+  const fishVisibleVoices = fishListExpandedForLanguage
+    ? fishVoices
+    : fishVoices.slice(0, FISH_VOICES_VISIBLE_DEFAULT);
+  const fishHiddenCount = fishVoices.length - FISH_VOICES_VISIBLE_DEFAULT;
   const fishVoice = fishVoices.find((v) => v.id === fishVoiceId) ?? fishVoices[0];
 
   useEffect(() => {
@@ -687,7 +701,7 @@ export default function VoiceoverStudioPage() {
         {fishStatus === "configured" && (
           <>
             <div className="mt-3 space-y-2">
-              {fishVoices.map((v) => {
+              {fishVisibleVoices.map((v) => {
                 const selected = fishVoiceId === v.id;
                 const previewing = fishPreviewVoiceId === v.id;
                 return (
@@ -746,6 +760,34 @@ export default function VoiceoverStudioPage() {
                 );
               })}
             </div>
+            {fishHiddenCount > 0 && !fishListExpandedForLanguage && (
+              <button
+                type="button"
+                onClick={() =>
+                  setFishListExpanded((prev) => ({
+                    ...prev,
+                    [fishSampleLanguage]: true,
+                  }))
+                }
+                className="mt-3 w-full rounded-lg bg-[linear-gradient(120deg,#F97316,#EC4899)] px-4 py-2.5 text-sm font-semibold text-obsidian hover:opacity-90 transition-opacity"
+              >
+                View more voices ({fishHiddenCount} more)
+              </button>
+            )}
+            {fishHiddenCount > 0 && fishListExpandedForLanguage && (
+              <button
+                type="button"
+                onClick={() =>
+                  setFishListExpanded((prev) => ({
+                    ...prev,
+                    [fishSampleLanguage]: false,
+                  }))
+                }
+                className="mt-3 text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
+              >
+                Show less
+              </button>
+            )}
             {fishPreviewError && (
               <p role="alert" className="mt-2 text-xs text-red-500">
                 {fishPreviewError}

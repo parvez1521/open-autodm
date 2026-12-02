@@ -12,6 +12,8 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   FISH_GENERATE_MAX_CHARS,
   FISH_PREVIEW_TEXT_EN,
@@ -279,5 +281,57 @@ describe('Fish preview cache', () => {
       getFishPreview({ apiKey: 'k', voiceId: 'not-a-voice', fetchFn })
     ).rejects.toBeInstanceOf(FishError);
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * "View more voices" (owner order 2026-12-02): the Fish list shows the
+ * first 5 voices per language tab, then a highlighted brand-gradient
+ * button expands the rest inline; "Show less" collapses again. The
+ * selected voice is never touched by expand/collapse.
+ */
+describe('Fish voice list: View more voices (source pins)', () => {
+  const CLIENT = readFileSync(
+    path.resolve(
+      process.cwd(),
+      'src/app/(main)/studio/voiceover/voiceoverClient.tsx'
+    ),
+    'utf8'
+  );
+
+  it('shows the first 5 voices by default', () => {
+    expect(CLIENT).toContain('FISH_VOICES_VISIBLE_DEFAULT = 5');
+    expect(CLIENT).toContain(
+      'fishVoices.slice(0, FISH_VOICES_VISIBLE_DEFAULT)'
+    );
+  });
+
+  it('renders the visible slice, not the full list', () => {
+    expect(CLIENT).toContain('{fishVisibleVoices.map((v) => {');
+    expect(CLIENT).not.toContain('{fishVoices.map((v) => {');
+  });
+
+  it('has a highlighted View more voices button with the remaining count', () => {
+    expect(CLIENT).toContain('View more voices ({fishHiddenCount} more)');
+    expect(CLIENT).toContain(
+      'bg-[linear-gradient(120deg,#F97316,#EC4899)]'
+    );
+  });
+
+  it('has a Show less collapse control', () => {
+    expect(CLIENT).toContain('Show less');
+  });
+
+  it('keeps expand state per language tab', () => {
+    expect(CLIENT).toContain('Record<"en" | "hi", boolean>');
+    expect(CLIENT).toContain('fishListExpanded[fishSampleLanguage]');
+  });
+
+  it('expand/collapse never touches the selected voice', () => {
+    const expandCalls = CLIENT.match(/setFishListExpanded\(\(prev\) => \(\{/g);
+    expect(expandCalls).toHaveLength(2);
+    expect(CLIENT).not.toMatch(
+      /setFishListExpanded[\s\S]{0,200}setFishVoiceId/
+    );
   });
 });
