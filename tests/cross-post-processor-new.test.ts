@@ -1,5 +1,5 @@
 /**
- * Cross-posting module processor tests: the 9 new platform branches.
+ * Cross-posting module processor tests: the kept platform branches.
  * The Supabase client, token crypto, env and every publisher are
  * mocked — this file pins the processor's decisions: which account
  * fields each branch reads, idempotency, terminal vs transient
@@ -22,11 +22,6 @@ const mocks = vi.hoisted(() => ({
   refreshYouTubeAccessToken: vi.fn(),
   publishLinkedInVideo: vi.fn(),
   linkedinPersonUrn: vi.fn(),
-  publishTelegramPost: vi.fn(),
-  publishBlueskyPost: vi.fn(),
-  publishMastodonPost: vi.fn(),
-  publishDiscordPost: vi.fn(),
-  publishWordPressPost: vi.fn(),
   refreshTikTokAccessToken: vi.fn(),
   initTikTokVideoPublish: vi.fn(),
   getTikTokPublishStatus: vi.fn(),
@@ -36,8 +31,6 @@ const mocks = vi.hoisted(() => ({
   publishThreadsContainer: vi.fn(),
   refreshPinterestAccessToken: vi.fn(),
   publishPinterestPin: vi.fn(),
-  refreshRedditAccessToken: vi.fn(),
-  publishRedditPost: vi.fn(),
   fakeDb: null as unknown as FakeDb,
 }));
 
@@ -60,8 +53,6 @@ vi.mock('../src/lib/env', () => ({
     THREADS_CLIENT_SECRET: 'th-secret',
     PINTEREST_CLIENT_ID: 'pin-id',
     PINTEREST_CLIENT_SECRET: 'pin-secret',
-    REDDIT_CLIENT_ID: 'rd-id',
-    REDDIT_CLIENT_SECRET: 'rd-secret',
   }),
 }));
 vi.mock('../src/lib/facebook/publish', () => ({
@@ -102,21 +93,6 @@ vi.mock('../src/lib/linkedin/publish', () => ({
 vi.mock('../src/lib/linkedin/oauth', () => ({
   linkedinPersonUrn: mocks.linkedinPersonUrn,
 }));
-vi.mock('../src/lib/telegram/publish', () => ({
-  publishTelegramPost: mocks.publishTelegramPost,
-}));
-vi.mock('../src/lib/bluesky/publish', () => ({
-  publishBlueskyPost: mocks.publishBlueskyPost,
-}));
-vi.mock('../src/lib/mastodon/publish', () => ({
-  publishMastodonPost: mocks.publishMastodonPost,
-}));
-vi.mock('../src/lib/discord/publish', () => ({
-  publishDiscordPost: mocks.publishDiscordPost,
-}));
-vi.mock('../src/lib/wordpress/publish', () => ({
-  publishWordPressPost: mocks.publishWordPressPost,
-}));
 vi.mock('../src/lib/tiktok/oauth', () => ({
   refreshTikTokAccessToken: mocks.refreshTikTokAccessToken,
 }));
@@ -137,12 +113,6 @@ vi.mock('../src/lib/pinterest/oauth', () => ({
 }));
 vi.mock('../src/lib/pinterest/publish', () => ({
   publishPinterestPin: mocks.publishPinterestPin,
-}));
-vi.mock('../src/lib/reddit/oauth', () => ({
-  refreshRedditAccessToken: mocks.refreshRedditAccessToken,
-}));
-vi.mock('../src/lib/reddit/publish', () => ({
-  publishRedditPost: mocks.publishRedditPost,
 }));
 
 import { processCrossPostJob } from '../src/lib/publish/processCrossPostJob';
@@ -210,7 +180,7 @@ function baseTarget(overrides: Row = {}): Row {
   return {
     id: TARGET_ID,
     draft_id: DRAFT_ID,
-    platform: 'telegram',
+    platform: 'tiktok',
     social_account_id: ACCOUNT_ID,
     status: 'pending',
     attempts: 0,
@@ -246,15 +216,15 @@ function baseAccount(overrides: Row = {}): Row {
   return {
     id: ACCOUNT_ID,
     user_id: 'user-1',
-    platform: 'telegram',
-    platform_user_id: 'mybot',
-    display_name: '@mybot',
+    platform: 'tiktok',
+    platform_user_id: 'open-1',
+    display_name: '@open-1',
     is_active: true,
-    access_token_encrypted: 'enc-tg-token',
+    access_token_encrypted: 'enc-tt-token',
     refresh_token_encrypted: null,
     token_expires_at: new Date(Date.now() + 3600_000).toISOString(),
     workspace_id: null,
-    metadata: { chatId: '@mychannel' },
+    metadata: {},
     ...overrides,
   };
 }
@@ -284,136 +254,18 @@ beforeEach(() => {
       (value as { mockReset: () => void }).mockReset();
     }
   }
-  mocks.publishTelegramPost.mockResolvedValue({ messageId: 42, postUrl: 'https://t.me/mychannel/42' });
-  mocks.publishBlueskyPost.mockResolvedValue({ uri: 'at://did:plc:abc/app.bsky.feed.post/1', postUrl: 'https://bsky.app/profile/alice/post/1' });
-  mocks.publishMastodonPost.mockResolvedValue({ statusId: '109', postUrl: 'https://mastodon.social/@alice/109' });
-  mocks.publishDiscordPost.mockResolvedValue({ messageId: 'msg-1', postUrl: 'https://discord.com/channels/@me/chan-1/msg-1' });
-  mocks.publishWordPressPost.mockResolvedValue({ postId: 7, postUrl: 'https://example.com/?p=7' });
   mocks.initTikTokVideoPublish.mockResolvedValue({ publishId: 'pub-1' });
   mocks.getTikTokPublishStatus.mockResolvedValue({ status: 'PUBLISH_COMPLETE' });
   mocks.createThreadsContainer.mockResolvedValue({ containerId: 'cont-1' });
   mocks.getThreadsContainerStatus.mockResolvedValue({ status: 'FINISHED' });
   mocks.publishThreadsContainer.mockResolvedValue({ mediaId: 'media-1' });
   mocks.publishPinterestPin.mockResolvedValue({ pinId: 'pin-1', postUrl: 'https://www.pinterest.com/pin/pin-1/' });
-  mocks.publishRedditPost.mockResolvedValue({ postId: 't3_abc', postUrl: 'https://www.reddit.com/r/test/comments/abc/' });
 });
 
-describe('processCrossPostJob — Telegram', () => {
-  it('posts text to the account chatId from metadata', async () => {
-    const db = setupDb(baseTarget(), baseDraft(), baseAccount());
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishTelegramPost).toHaveBeenCalledWith({
-      botToken: 'tg-token',
-      chatId: '@mychannel',
-      text: 'Hello world',
-      mediaUrl: null,
-      mediaKind: null,
-    });
-    const targetUpdates = updatesFor(db, 'cross_post_targets');
-    expect(targetUpdates).toContainEqual(
-      expect.objectContaining({ status: 'published', platform_post_id: '42', platform_post_url: 'https://t.me/mychannel/42' })
-    );
-    expect(insertsFor(db, 'cross_post_attempts')).toHaveLength(1);
-    expect(insertsFor(db, 'cross_post_attempts')[0]).toMatchObject({ outcome: 'published' });
-  });
 
-  it('a 401 fails terminally with the reconnect message', async () => {
-    mocks.publishTelegramPost.mockRejectedValueOnce(new Error('Telegram send failed: 401 Unauthorized'));
-    const db = setupDb(baseTarget(), baseDraft(), baseAccount());
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    const targetUpdates = updatesFor(db, 'cross_post_targets');
-    expect(targetUpdates).toContainEqual(
-      expect.objectContaining({ status: 'failed' })
-    );
-    const failed = targetUpdates.find((u) => u.status === 'failed');
-    expect(String(failed?.error_message)).toMatch(/Reconnect it on the Cross Posting page/);
-  });
 
-  it('a transient 500 throws so the job retries', async () => {
-    mocks.publishTelegramPost.mockRejectedValueOnce(new Error('Telegram send failed: 500 Internal Server Error'));
-    setupDb(baseTarget(), baseDraft(), baseAccount());
-    await expect(
-      processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID })
-    ).rejects.toThrow(/500/);
-  });
-});
 
-describe('processCrossPostJob — Bluesky', () => {
-  it('posts an image with the app password from the account', async () => {
-    const db = setupDb(
-      baseTarget({ platform: 'bluesky', fields: { text: 'Look at this' } }),
-      baseDraft({ post_kind: 'image', storage_path: 'user-1/draft-1/pic.jpg', video_url: IMAGE_URL, file_size_bytes: 5000 }),
-      baseAccount({ platform: 'bluesky', platform_user_id: 'did:plc:abc', metadata: { handle: 'alice.bsky.social' }, access_token_encrypted: 'enc-bs-pass' })
-    );
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishBlueskyPost).toHaveBeenCalledWith(
-      expect.objectContaining({ handle: 'alice.bsky.social', appPassword: 'bs-pass', text: 'Look at this', imageUrls: [IMAGE_URL] })
-    );
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({ status: 'published' })
-    );
-  });
-
-  it('fails a video post terminally — Bluesky has no video support yet', async () => {
-    const db = setupDb(
-      baseTarget({ platform: 'bluesky' }),
-      baseDraft({ post_kind: 'video', storage_path: 'user-1/draft-1/clip.mp4', video_url: MEDIA_URL, file_size_bytes: 12345 }),
-      baseAccount({ platform: 'bluesky', metadata: { handle: 'alice.bsky.social' } })
-    );
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishBlueskyPost).not.toHaveBeenCalled();
-    const failed = updatesFor(db, 'cross_post_targets').find((u) => u.status === 'failed');
-    expect(String(failed?.error_message)).toMatch(/video upload is not supported yet/);
-  });
-});
-
-describe('processCrossPostJob — Mastodon / Discord / WordPress', () => {
-  it('posts a toot with the instance from metadata and the chosen visibility', async () => {
-    const db = setupDb(
-      baseTarget({ platform: 'mastodon', fields: { text: 'Hello fediverse', visibility: 'unlisted', spoilerText: '' } }),
-      baseDraft(),
-      baseAccount({ platform: 'mastodon', platform_user_id: 'https://mastodon.social::1', metadata: { instanceUrl: 'https://mastodon.social', username: 'alice' }, access_token_encrypted: 'enc-md-token' })
-    );
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishMastodonPost).toHaveBeenCalledWith(
-      expect.objectContaining({ instanceUrl: 'https://mastodon.social', accessToken: 'md-token', text: 'Hello fediverse', visibility: 'unlisted' })
-    );
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(expect.objectContaining({ status: 'published' }));
-  });
-
-  it('posts to Discord through the stored webhook URL', async () => {
-    const db = setupDb(
-      baseTarget({ platform: 'discord', fields: { text: 'Update!' } }),
-      baseDraft(),
-      baseAccount({ platform: 'discord', platform_user_id: '123456', metadata: { channelId: 'chan-1' }, access_token_encrypted: 'enc-https://discord.com/api/webhooks/123456/secret' })
-    );
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishDiscordPost).toHaveBeenCalledWith(
-      expect.objectContaining({ webhookUrl: 'https://discord.com/api/webhooks/123456/secret', text: 'Update!' })
-    );
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(expect.objectContaining({ status: 'published' }));
-  });
-
-  it('publishes a WordPress post reading the site URL from metadata', async () => {
-    const db = setupDb(
-      baseTarget({ platform: 'wordpress', fields: { title: 'My post', content: 'Body', status: 'publish' } }),
-      baseDraft(),
-      baseAccount({
-        platform: 'wordpress',
-        platform_user_id: 'https://example.com::3',
-        metadata: { siteUrl: 'https://example.com', username: 'admin' },
-        access_token_encrypted: 'enc-wp-pass',
-      })
-    );
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishWordPressPost).toHaveBeenCalledWith(
-      expect.objectContaining({ siteUrl: 'https://example.com', username: 'admin', appPassword: 'wp-pass', title: 'My post', content: 'Body' })
-    );
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(expect.objectContaining({ status: 'published' }));
-  });
-});
-
-describe('processCrossPostJob — TikTok / Threads / Pinterest / Reddit', () => {
+describe('processCrossPostJob — TikTok / Threads / Pinterest', () => {
   function videoDraft(): Row {
     return baseDraft({ post_kind: 'video', storage_path: 'user-1/draft-1/clip.mp4', video_url: MEDIA_URL, file_size_bytes: 12345 });
   }
@@ -459,29 +311,17 @@ describe('processCrossPostJob — TikTok / Threads / Pinterest / Reddit', () => 
     expect(updatesFor(db, 'cross_post_targets')).toContainEqual(expect.objectContaining({ status: 'published' }));
   });
 
-  it('submits a Reddit self post', async () => {
-    const db = setupDb(
-      baseTarget({ platform: 'reddit', fields: { title: 'My post', subreddit: 'test', kind: 'self', text: 'Body' } }),
-      baseDraft(),
-      baseAccount({ platform: 'reddit', platform_user_id: 'alice', access_token_encrypted: 'enc-rd-token' })
-    );
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishRedditPost).toHaveBeenCalledWith(
-      expect.objectContaining({ accessToken: 'rd-token', subreddit: 'test', kind: 'self', title: 'My post', text: 'Body' })
-    );
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(expect.objectContaining({ status: 'published' }));
-  });
 });
 
 describe('processCrossPostJob — idempotency and unknown platforms', () => {
   it('does not re-post when platform_post_id is already set', async () => {
     const db = setupDb(
-      baseTarget({ platform_post_id: '42', platform_post_url: 'https://t.me/mychannel/42' }),
+    baseTarget({ platform_post_id: '42', platform_post_url: 'https://www.tiktok.com/@open-1/video/42' }),
       baseDraft(),
       baseAccount()
     );
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishTelegramPost).not.toHaveBeenCalled();
+    expect(mocks.initTikTokVideoPublish).not.toHaveBeenCalled();
     expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
       expect.objectContaining({ status: 'published', platform_post_id: '42' })
     );
@@ -490,7 +330,7 @@ describe('processCrossPostJob — idempotency and unknown platforms', () => {
   it('fails an X target terminally with the paid-only reason', async () => {
     const db = setupDb(baseTarget({ platform: 'x' }), baseDraft(), baseAccount());
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishTelegramPost).not.toHaveBeenCalled();
+    expect(mocks.initTikTokVideoPublish).not.toHaveBeenCalled();
     const failed = updatesFor(db, 'cross_post_targets').find((u) => u.status === 'failed');
     expect(String(failed?.error_message)).toMatch(/paid/i);
   });
@@ -502,7 +342,7 @@ describe('processCrossPostJob — idempotency and unknown platforms', () => {
       baseAccount({ is_active: false })
     );
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishTelegramPost).not.toHaveBeenCalled();
+    expect(mocks.initTikTokVideoPublish).not.toHaveBeenCalled();
     const failed = updatesFor(db, 'cross_post_targets').find((u) => u.status === 'failed');
     expect(String(failed?.error_message)).toMatch(/no longer connected/);
   });

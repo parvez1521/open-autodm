@@ -1,24 +1,18 @@
 /**
  * Cross-posting module accounts-route tests: POST /api/publish/accounts
- * (token-based connect) and GET (list, tokens never returned).
+ * (pointer-only since the token platforms were removed 2026-12-02)
+ * and GET (list, tokens never returned).
  *
- * Auth, the Supabase client, the platform verify calls, crypto and
- * env are mocked — this file pins the route's decisions: bad tokens
- * fail at connect time (never stored), OAuth platforms are rejected
- * with a pointer, X is rejected as paid-only, and a reconnect
- * re-activates instead of duplicating.
+ * Auth, the Supabase client and the workspace gate are mocked — this
+ * file pins the route's decisions: no platform connects by pasted
+ * token any more; OAuth platforms are rejected with a pointer to
+ * their connect button, Facebook/Instagram with a dashboard pointer,
+ * X as paid-only, and removed/unknown platforms as unknown.
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  verifyTelegramBot: vi.fn(),
-  verifyBlueskyCredentials: vi.fn(),
-  verifyMastodonCredentials: vi.fn(),
-  verifyDiscordWebhook: vi.fn(),
-  verifyWordPressCredentials: vi.fn(),
-  normalizeMastodonInstance: (url: string) => url.replace(/\/+$/, ''),
-  normalizeWordPressSite: (url: string) => url.replace(/\/+$/, ''),
   fakeDb: null as unknown as FakeDb,
 }));
 
@@ -29,35 +23,10 @@ vi.mock('../src/lib/auth', () => ({
 vi.mock('../src/lib/supabase/service', () => ({
   createServiceClient: () => mocks.fakeDb,
 }));
-vi.mock('../src/lib/crypto', () => ({
-  encrypt: (plain: string) => `enc-${plain}`,
-  decrypt: (enc: string) => String(enc).replace(/^enc-/, ''),
-}));
-vi.mock('../src/lib/env', () => ({
-  getEnv: () => ({ TOKEN_ENCRYPTION_KEY: 'test-key' }),
-}));
 vi.mock('../src/lib/tenancy/context', () => ({
   listMembershipsForUser: () => Promise.resolve([]),
-}));
-vi.mock('../src/lib/tenancy/routeContext', () => ({
-  resolveRouteWorkspaceContext: () => Promise.resolve({ ok: false }),
-}));
-vi.mock('../src/lib/telegram/publish', () => ({
-  verifyTelegramBot: mocks.verifyTelegramBot,
-}));
-vi.mock('../src/lib/bluesky/publish', () => ({
-  verifyBlueskyCredentials: mocks.verifyBlueskyCredentials,
-}));
-vi.mock('../src/lib/mastodon/publish', () => ({
-  normalizeMastodonInstance: mocks.normalizeMastodonInstance,
-  verifyMastodonCredentials: mocks.verifyMastodonCredentials,
-}));
-vi.mock('../src/lib/discord/publish', () => ({
-  verifyDiscordWebhook: mocks.verifyDiscordWebhook,
-}));
-vi.mock('../src/lib/wordpress/publish', () => ({
-  normalizeWordPressSite: mocks.normalizeWordPressSite,
-  verifyWordPressCredentials: mocks.verifyWordPressCredentials,
+  resolveWorkspaceContext: () => Promise.resolve({}),
+  requireWorkspaceRole: () => undefined,
 }));
 
 import { GET, POST } from '../src/app/api/publish/accounts/route';
@@ -126,82 +95,27 @@ function setupDb(existing: Row | null, list: Row[] = []): FakeDb {
 }
 
 beforeEach(() => {
-  mocks.verifyTelegramBot.mockReset();
-  mocks.verifyBlueskyCredentials.mockReset();
-  mocks.verifyMastodonCredentials.mockReset();
-  mocks.verifyDiscordWebhook.mockReset();
-  mocks.verifyWordPressCredentials.mockReset();
-  mocks.verifyTelegramBot.mockResolvedValue({ username: 'mybot' });
-  mocks.verifyBlueskyCredentials.mockResolvedValue({ did: 'did:plc:abc', handle: 'alice.bsky.social' });
-  mocks.verifyMastodonCredentials.mockResolvedValue({ id: '1', username: 'alice' });
-  mocks.verifyDiscordWebhook.mockResolvedValue({ id: '123456', name: 'general', channelId: 'chan-1' });
-  mocks.verifyWordPressCredentials.mockResolvedValue({ id: 3, name: 'Admin' });
+  // Nothing to reset — the route makes no publisher calls any more.
 });
 
 describe('POST /api/publish/accounts', () => {
-  it('connects a Telegram bot after verifying the token, storing the chatId', async () => {
-    const db = setupDb(null);
-    // The insert returns the created row.
-    db.singles['social_accounts'] = { data: null, error: null };
-    const created = {
-      id: 'acc-1',
-      user_id: 'user-1',
-      platform: 'telegram',
-      platform_user_id: 'mybot',
-      display_name: '@mybot',
-      access_token_encrypted: 'enc-tok',
-      refresh_token_encrypted: null,
-      is_active: true,
-      metadata: { chatId: '@mychannel' },
-    };
-    // First maybeSingle (existing lookup) returns null; the insert's
-    // maybeSingle returns the created row. The FakeDb returns the same
-    // single for both, so seed it with the created row and assert the
-    // insert payload instead of the lookup result.
-    db.singles['social_accounts'] = { data: created, error: null };
-
-    const res = await POST(
-      jsonRequest({ platform: 'telegram', credentials: { botToken: 'tok', chatId: '@mychannel' } })
-    );
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { account: Row; reconnected: boolean };
-    expect(body.reconnected).toBe(true); // existing row found → update path
-    const inserts = db.calls.filter((c) => c.table === 'social_accounts' && c.op === 'update');
-    expect(inserts).toHaveLength(1);
-    expect(inserts[0]!.payload).toMatchObject({
-      access_token_encrypted: 'enc-tok',
-      metadata: { chatId: '@mychannel' },
-      is_active: true,
-    });
-    expect(mocks.verifyTelegramBot).toHaveBeenCalledWith('tok');
-  });
-
-  it('requires a chatId for Telegram — a bot has nowhere to post without one', async () => {
+  it('rejects OAuth platforms with a pointer to their connect button', async () => {
     setupDb(null);
-    const res = await POST(jsonRequest({ platform: 'telegram', credentials: { botToken: 'tok' } }));
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toMatch(/Chat ID is required/);
-    expect(mocks.verifyTelegramBot).not.toHaveBeenCalled();
-  });
-
-  it('does not store a token that fails verification', async () => {
-    mocks.verifyTelegramBot.mockRejectedValueOnce(new Error('Telegram verify failed: 401 Unauthorized'));
-    const db = setupDb(null);
-    const res = await POST(
-      jsonRequest({ platform: 'telegram', credentials: { botToken: 'bad', chatId: '@mychannel' } })
-    );
-    expect(res.status).toBe(400);
-    expect(db.calls.filter((c) => c.op === 'insert' || c.op === 'update')).toHaveLength(0);
-  });
-
-  it('rejects OAuth platforms with a pointer to their connect route', async () => {
-    setupDb(null);
-    for (const platform of ['tiktok', 'threads', 'pinterest', 'reddit', 'youtube', 'linkedin']) {
+    for (const platform of ['tiktok', 'threads', 'pinterest', 'youtube', 'linkedin']) {
       const res = await POST(jsonRequest({ platform, credentials: {} }));
       expect(res.status).toBe(400);
       const body = (await res.json()) as { error: string };
       expect(body.error).toMatch(/OAuth/);
+    }
+  });
+
+  it('rejects Facebook and Instagram with a dashboard pointer', async () => {
+    setupDb(null);
+    for (const platform of ['facebook', 'instagram']) {
+      const res = await POST(jsonRequest({ platform, credentials: {} }));
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toMatch(/dashboard/);
     }
   });
 
@@ -213,29 +127,37 @@ describe('POST /api/publish/accounts', () => {
     expect(body.error).toMatch(/paid-only/);
   });
 
-  it('connects a WordPress site with the site URL in metadata', async () => {
+  it('rejects the removed platforms as unknown, never half-connecting', async () => {
     const db = setupDb(null);
-    db.singles['social_accounts'] = {
-      data: {
-        id: 'acc-2',
-        platform: 'wordpress',
-        platform_user_id: 'https://example.com::3',
-        display_name: 'Admin',
-        access_token_encrypted: 'enc-pass',
-        metadata: { siteUrl: 'https://example.com', username: 'admin' },
-      },
-      error: null,
-    };
+    for (const platform of ['reddit', 'telegram', 'bluesky', 'mastodon', 'discord', 'wordpress']) {
+      const res = await POST(jsonRequest({ platform, credentials: {} }));
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toBe('Unknown platform.');
+    }
+    expect(db.calls.filter((c) => c.op === 'insert' || c.op === 'update')).toHaveLength(0);
+  });
+
+  it('rejects an unknown platform as unknown', async () => {
+    setupDb(null);
+    const res = await POST(jsonRequest({ platform: 'myspace', credentials: {} }));
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('Unknown platform.');
+  });
+
+  it('rejects an invalid JSON body', async () => {
+    setupDb(null);
     const res = await POST(
-      jsonRequest({
-        platform: 'wordpress',
-        credentials: { siteUrl: 'https://example.com', username: 'admin', appPassword: 'pass' },
+      new Request('https://opendm.test/api/publish/accounts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{bad',
       })
     );
-    expect(res.status).toBe(200);
-    expect(mocks.verifyWordPressCredentials).toHaveBeenCalledWith('https://example.com', 'admin', 'pass');
-    const updates = db.calls.filter((c) => c.table === 'social_accounts' && c.op === 'update');
-    expect(updates[0]!.payload).toMatchObject({ metadata: { siteUrl: 'https://example.com', username: 'admin' } });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('Invalid request body.');
   });
 });
 
@@ -245,15 +167,15 @@ describe('GET /api/publish/accounts', () => {
       {
         id: 'acc-1',
         user_id: 'user-1',
-        platform: 'telegram',
-        platform_user_id: 'mybot',
-        display_name: '@mybot',
+        platform: 'tiktok',
+        platform_user_id: 'open-1',
+        display_name: '@open-1',
         avatar_url: null,
         access_token_encrypted: 'enc-secret',
         refresh_token_encrypted: 'enc-refresh-secret',
         token_expires_at: null,
         scopes: null,
-        metadata: { chatId: '@mychannel' },
+        metadata: {},
         is_active: true,
         last_error: null,
         connected_at: '2026-11-30T00:00:00.000Z',
@@ -268,6 +190,6 @@ describe('GET /api/publish/accounts', () => {
     expect(body.accounts[0]).not.toHaveProperty('access_token_encrypted');
     expect(body.accounts[0]).not.toHaveProperty('refresh_token_encrypted');
     expect(body.accounts[0]).not.toHaveProperty('user_id');
-    expect(body.accounts[0]).toMatchObject({ platform: 'telegram', display_name: '@mybot' });
+    expect(body.accounts[0]).toMatchObject({ platform: 'tiktok', display_name: '@open-1' });
   });
 });

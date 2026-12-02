@@ -34,13 +34,13 @@ beforeEach(() => {
 
 function seedAffected() {
   fake.seed('social_accounts', [
-    { id: 'acct-1', user_id: 'user-1', platform: 'telegram', display_name: 'Bot', is_active: true },
+    { id: 'acct-1', user_id: 'user-1', platform: 'tiktok', display_name: 'Bot', is_active: true },
   ]);
   fake.seed('cross_post_drafts', [
     { id: 'draft-1', user_id: 'user-1', title: 'Scheduled post', status: 'scheduled', scheduled_at: new Date(Date.now() + 3600_000).toISOString() },
   ]);
   fake.seed('cross_post_targets', [
-    { id: 'target-1', draft_id: 'draft-1', platform: 'telegram', social_account_id: 'acct-1', status: 'pending', attempts: 0 },
+    { id: 'target-1', draft_id: 'draft-1', platform: 'tiktok', social_account_id: 'acct-1', status: 'pending', attempts: 0 },
   ]);
   fake.seed('job_queue', [
     { id: 'job-1', job_type: 'cross_post', status: 'pending', payload: { kind: 'cross_post', targetId: 'target-1', draftId: 'draft-1' }, attempts: 0, max_attempts: 3 },
@@ -94,7 +94,7 @@ describe('DELETE /api/publish/accounts/[id] — P1-8 disconnect warning', () => 
 
   it('disconnects directly when nothing is scheduled on the account', async () => {
     fake.seed('social_accounts', [
-      { id: 'acct-1', user_id: 'user-1', platform: 'telegram', display_name: 'Bot', is_active: true },
+      { id: 'acct-1', user_id: 'user-1', platform: 'tiktok', display_name: 'Bot', is_active: true },
     ]);
     const res = await DELETE(new Request('https://app.opendm.in/api/publish/accounts/acct-1', { method: 'DELETE' }), params);
     expect(res.status).toBe(200);
@@ -104,7 +104,7 @@ describe('DELETE /api/publish/accounts/[id] — P1-8 disconnect warning', () => 
   it('cancelScheduled on a mixed draft removes only this account target and keeps the draft', async () => {
     seedAffected();
     fake.seed('cross_post_targets', [
-      { id: 'target-2', draft_id: 'draft-1', platform: 'bluesky', social_account_id: 'acct-2', status: 'pending', attempts: 0 },
+      { id: 'target-2', draft_id: 'draft-1', platform: 'threads', social_account_id: 'acct-2', status: 'pending', attempts: 0 },
     ]);
     const res = await DELETE(
       new Request('https://app.opendm.in/api/publish/accounts/acct-1?confirm=true&cancelScheduled=true', {
@@ -117,7 +117,7 @@ describe('DELETE /api/publish/accounts/[id] — P1-8 disconnect warning', () => 
     expect(body.cancelledDrafts).toEqual([]);
     expect(fake.rows('cross_post_drafts')).toHaveLength(1);
     expect(fake.rows('cross_post_targets')).toHaveLength(1);
-    expect(fake.rows('cross_post_targets')[0]!['platform']).toBe('bluesky');
+    expect(fake.rows('cross_post_targets')[0]!['platform']).toBe('threads');
     expect(fake.rows('job_queue')).toHaveLength(0);
   });
 });

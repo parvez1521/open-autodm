@@ -3,8 +3,7 @@
  * UI agent's review): the activity route filters on `outcome`
  * (there is no `status` column on cross_post_attempts), publish-now
  * selects `pending` targets (there is no `queued` target status),
- * POST /api/publish/media registers catalogue rows, and the Reddit
- * flair lister parses templates.
+ * POST /api/publish/media registers catalogue rows.
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -31,8 +30,6 @@ vi.mock('../src/lib/env', () => ({
 import { GET as activityGET } from '../src/app/api/publish/activity/route';
 import { POST as publishNowPOST } from '../src/app/api/publish/[draftId]/publish-now/route';
 import { POST as mediaPOST } from '../src/app/api/publish/media/route';
-import { listRedditFlairTemplates } from '../src/lib/reddit/publish';
-import { REDDIT_USER_AGENT } from '../src/lib/reddit/oauth';
 
 type Row = Record<string, unknown>;
 
@@ -97,7 +94,7 @@ describe('GET /api/publish/activity — outcome filter', () => {
     const db = setupDb();
     db.lists['cross_post_drafts'] = { data: [{ id: 'draft-1', title: 'Hello' }], error: null };
     db.lists['cross_post_targets'] = {
-      data: [{ id: 'target-1', draft_id: 'draft-1', platform: 'telegram' }],
+      data: [{ id: 'target-1', draft_id: 'draft-1', platform: 'tiktok' }],
       error: null,
     };
     db.lists['cross_post_attempts'] = {
@@ -110,7 +107,7 @@ describe('GET /api/publish/activity — outcome filter', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { activity: Row[] };
     expect(body.activity).toHaveLength(1);
-    expect(body.activity[0]).toMatchObject({ platform: 'telegram', draftTitle: 'Hello' });
+    expect(body.activity[0]).toMatchObject({ platform: 'tiktok', draftTitle: 'Hello' });
     const attemptCall = db.calls.find((c) => c.table === 'cross_post_attempts');
     expect(attemptCall?.filters).toContainEqual(['outcome', 'published']);
   });
@@ -119,7 +116,7 @@ describe('GET /api/publish/activity — outcome filter', () => {
     const db = setupDb();
     db.lists['cross_post_drafts'] = { data: [{ id: 'draft-1', title: 'Hello' }], error: null };
     db.lists['cross_post_targets'] = {
-      data: [{ id: 'target-1', draft_id: 'draft-1', platform: 'telegram' }],
+      data: [{ id: 'target-1', draft_id: 'draft-1', platform: 'tiktok' }],
       error: null,
     };
     const res = await activityGET(
@@ -141,7 +138,7 @@ describe('POST /api/publish/[draftId]/publish-now — pending targets', () => {
       error: null,
     };
     db.lists['cross_post_targets'] = {
-      data: [{ id: 'target-1', draft_id: 'draft-1', platform: 'telegram', status: 'pending' }],
+      data: [{ id: 'target-1', draft_id: 'draft-1', platform: 'tiktok', status: 'pending' }],
       error: null,
     };
     db.lists['job_queue'] = { data: [{ id: 'job-1' }], error: null };
@@ -212,38 +209,5 @@ describe('POST /api/publish/media — catalogue register', () => {
       mediaRequest({ bucket: 'cross-post-videos', path: 'other-user/draft-1/clip.mp4', mimeType: 'video/mp4', fileSizeBytes: 12345 })
     );
     expect(res.status).toBe(400);
-  });
-});
-
-describe('listRedditFlairTemplates', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn());
-  });
-
-  it('parses templates and drops malformed entries', async () => {
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      json: async () => [
-        { id: 't1', text: 'News', text_editable: false },
-        { id: 't2', text: 'Discussion', text_editable: true },
-        { id: null, text: 'Broken' },
-        'not-an-object',
-      ],
-    } as never);
-    const templates = await listRedditFlairTemplates('tok', 'test');
-    expect(templates).toEqual([
-      { id: 't1', text: 'News', textEditable: false },
-      { id: 't2', text: 'Discussion', textEditable: true },
-    ]);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(String(url)).toBe('https://oauth.reddit.com/r/test/api/link_flair_v2');
-    expect((init?.headers as Record<string, string>)['User-Agent']).toBe(REDDIT_USER_AGENT);
-  });
-
-  it('returns [] when the subreddit has no templates', async () => {
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => [] } as never);
-    await expect(listRedditFlairTemplates('tok', 'empty')).resolves.toEqual([]);
   });
 });

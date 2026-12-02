@@ -34,7 +34,7 @@ function platformDisabled(def: PlatformDef, postKind: 'video' | 'image' | 'text'
 }
 
 /**
- * Platform selector for the composer. Renders all 15 registry
+ * Platform selector for the composer. Renders all 8 registry
  * platforms with their availability badge only — name + badge, never
  * the registry's internal reason text. Unavailable platforms (and
  * platforms that cannot take this post kind) are disabled — never

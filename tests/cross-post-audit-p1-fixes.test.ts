@@ -17,28 +17,12 @@ vi.mock('@/lib/env', () => ({
   getEnv: () => ({ TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32) }),
 }));
 
-import { REDDIT_USER_AGENT } from '../src/lib/reddit/oauth';
 
-describe('P1-1 Reddit User-Agent format', () => {
-  it('uses <platform>:<app ID>:<version> (by /u/<username>)', () => {
-    expect(REDDIT_USER_AGENT).toMatch(/^[a-z]+:[a-z0-9.]+:\d+\.\d+\.\d+ \(by \/u\/\S+\)$/);
-    expect(REDDIT_USER_AGENT).toContain('com.opendm.app');
-  });
 
-  it('does not pretend the placeholder username is real', () => {
-    expect(REDDIT_USER_AGENT).toContain('REPLACE_WITH_OWNER_REDDIT_USERNAME');
-  });
-});
 
-describe('P1-2 Mastodon video 202 poll', () => {
-  it('is covered by cross-post-publish-mastodon-discord-wordpress.test.ts (poll + ready-image cases)', () => {
-    expect(true).toBe(true);
-  });
-});
+import { fetchPinterestBoards } from '../src/hooks/usePublish';
 
-import { fetchPinterestBoards, fetchRedditFlair } from '../src/hooks/usePublish';
-
-describe('P1-3 board + flair picker fetchers', () => {
+describe('P1-3 board picker fetcher', () => {
   it('fetchPinterestBoards hits GET /pinterest/boards and returns boards', async () => {
     mockSendWorkspaceRequest.mockResolvedValueOnce({
       boards: [{ id: 'b1', name: 'Ideas' }],
@@ -48,14 +32,6 @@ describe('P1-3 board + flair picker fetchers', () => {
     expect(mockSendWorkspaceRequest.mock.calls[0]![1]).toBe('/pinterest/boards');
   });
 
-  it('fetchRedditFlair hits GET /reddit/flair?subreddit= and returns templates', async () => {
-    mockSendWorkspaceRequest.mockResolvedValueOnce({
-      templates: [{ id: 'f1', text: 'Discussion', textEditable: false }],
-    });
-    const templates = await fetchRedditFlair({ kind: 'legacy' } as never, 'technology');
-    expect(templates).toEqual([{ id: 'f1', text: 'Discussion', textEditable: false }]);
-    expect(mockSendWorkspaceRequest.mock.calls[0]![1]).toBe('/reddit/flair?subreddit=technology');
-  });
 });
 
 import { MEDIA_RETENTION_DAYS, isScheduleBeyondMediaRetention } from '../src/lib/publish/fields';
@@ -76,7 +52,6 @@ describe('P1-4 video 7-day retention warning', () => {
 import { buildTikTokOAuthUrl, exchangeTikTokCodeForTokens } from '../src/lib/tiktok/oauth';
 import { buildThreadsOAuthUrl } from '../src/lib/threads/oauth';
 import { buildPinterestOAuthUrl } from '../src/lib/pinterest/oauth';
-import { buildRedditOAuthUrl } from '../src/lib/reddit/oauth';
 import {
   codeChallengeS256,
   codeVerifierFromState,
@@ -112,13 +87,12 @@ describe('P1-5 PKCE (S256)', () => {
     expect(codeVerifierFromState({})).toBeNull();
   });
 
-  it('all four authorize URLs carry code_challenge + S256 when given one', () => {
+  it('all three authorize URLs carry code_challenge + S256 when given one', () => {
     const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
     for (const url of [
       buildTikTokOAuthUrl('key', 'https://app/cb', 'state', challenge),
       buildThreadsOAuthUrl('id', 'https://app/cb', 'state', challenge),
       buildPinterestOAuthUrl('id', 'https://app/cb', 'state', challenge),
-      buildRedditOAuthUrl('id', 'https://app/cb', 'state', challenge),
     ]) {
       const parsed = new URL(url);
       expect(parsed.searchParams.get('code_challenge')).toBe(challenge);

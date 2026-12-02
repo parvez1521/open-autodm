@@ -1,6 +1,6 @@
 /**
  * Gated cross-post tests: OAuth URL builders + token exchange for
- * TikTok, Threads, Pinterest, Reddit. fetch is mocked — no platform
+ * TikTok, Threads, Pinterest. fetch is mocked — no platform
  * call leaves this file.
  */
 
@@ -25,13 +25,6 @@ import {
   getPinterestUser,
   listPinterestBoards,
 } from '../src/lib/pinterest/oauth';
-import {
-  REDDIT_SCOPES,
-  REDDIT_USER_AGENT,
-  buildRedditOAuthUrl,
-  exchangeRedditCodeForTokens,
-  getRedditUser,
-} from '../src/lib/reddit/oauth';
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn());
@@ -323,75 +316,3 @@ describe('Pinterest OAuth', () => {
   });
 });
 
-describe('Reddit OAuth', () => {
-  it('builds a consent URL on reddit.com with permanent duration', () => {
-    const url = new URL(buildRedditOAuthUrl('rd-id', 'https://opendm.in/api/reddit/callback', 'state-4'));
-    expect(url.hostname).toBe('www.reddit.com');
-    expect(url.pathname).toBe('/api/v1/authorize');
-    expect(url.searchParams.get('response_type')).toBe('code');
-    expect(url.searchParams.get('client_id')).toBe('rd-id');
-    expect(url.searchParams.get('scope')).toBe(REDDIT_SCOPES);
-    expect(url.searchParams.get('scope')).toBe('identity submit read');
-    expect(url.searchParams.get('redirect_uri')).toBe('https://opendm.in/api/reddit/callback');
-    expect(url.searchParams.get('state')).toBe('state-4');
-    expect(url.searchParams.get('duration')).toBe('permanent');
-  });
-
-  it('exchanges a code for tokens with Basic auth + User-Agent', async () => {
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        access_token: 'rd-at',
-        refresh_token: 'rd-rt',
-        expires_in: 3600,
-        token_type: 'bearer',
-      }),
-    } as never);
-    const tokens = await exchangeRedditCodeForTokens(
-      'code-1',
-      'rd-id',
-      'rd-secret',
-      'https://opendm.in/api/reddit/callback'
-    );
-    expect(tokens.access_token).toBe('rd-at');
-    expect(tokens.refresh_token).toBe('rd-rt');
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(String(url)).toBe('https://www.reddit.com/api/v1/access_token');
-    const headers = new Headers(init?.headers as HeadersInit);
-    expect(headers.get('Authorization')).toBe(`Basic ${btoa('rd-id:rd-secret')}`);
-    expect(headers.get('User-Agent')).toBe(REDDIT_USER_AGENT);
-    const body = new URLSearchParams(String(init?.body));
-    expect(body.get('grant_type')).toBe('authorization_code');
-    expect(body.get('code')).toBe('code-1');
-  });
-
-  it('throws the exact error format on a 4xx exchange failure', async () => {
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 400, text: async () => 'invalid_grant' } as never);
-    await expect(
-      exchangeRedditCodeForTokens('bad', 'rd-id', 'rd-secret', 'https://x/cb')
-    ).rejects.toThrow('Reddit token exchange failed: 400 invalid_grant');
-  });
-
-  it('throws on a 5xx failure and on a network error', async () => {
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, text: async () => 'oops' } as never);
-    await expect(
-      exchangeRedditCodeForTokens('code-1', 'rd-id', 'rd-secret', 'https://x/cb')
-    ).rejects.toThrow('500');
-    fetchMock.mockRejectedValueOnce(new Error('network down'));
-    await expect(
-      exchangeRedditCodeForTokens('code-1', 'rd-id', 'rd-secret', 'https://x/cb')
-    ).rejects.toThrow('network down');
-  });
-
-  it('fetches the Reddit username with the User-Agent header', async () => {
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ name: 'parvez_dev' }) } as never);
-    await expect(getRedditUser('rd-at')).resolves.toEqual({ username: 'parvez_dev' });
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(String(url)).toBe('https://oauth.reddit.com/api/v1/me');
-    expect(new Headers(init?.headers as HeadersInit).get('User-Agent')).toBe(REDDIT_USER_AGENT);
-  });
-});

@@ -11,39 +11,15 @@ import {
 import { usePublishAccounts } from '@/hooks/usePublish';
 import { PLATFORMS, platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
-import { inputClass, secondaryButtonClass, statusPillClass } from './publishStyles';
+import { secondaryButtonClass, statusPillClass } from './publishStyles';
 import { AvailabilityBadge } from './PlatformSelector';
 import { ApiError } from '@/lib/api/client';
 
 /** Platforms that connect by pasting credentials (POST /api/publish/accounts). */
-const TOKEN_PLATFORMS = ['telegram', 'bluesky', 'mastodon', 'discord', 'wordpress'] as const;
 /** Platforms that connect through their own OAuth connect route. */
-const OAUTH_PLATFORMS = ['tiktok', 'threads', 'pinterest', 'reddit', 'youtube', 'linkedin'] as const;
+const OAUTH_PLATFORMS = ['tiktok', 'threads', 'pinterest', 'youtube', 'linkedin'] as const;
 
-type TokenFormState = Record<string, string>;
 
-const TOKEN_FORM_FIELDS: Record<(typeof TOKEN_PLATFORMS)[number], { key: string; label: string; placeholder: string; secret?: boolean }[]> = {
-  telegram: [
-    { key: 'botToken', label: 'Bot token', placeholder: 'Token from @BotFather', secret: true },
-    { key: 'chatId', label: 'Channel or chat', placeholder: '@channelname or numeric chat id' },
-  ],
-  bluesky: [
-    { key: 'identifier', label: 'Handle', placeholder: 'you.bsky.social' },
-    { key: 'appPassword', label: 'App password', placeholder: 'Create one in Bluesky Settings → App Passwords', secret: true },
-  ],
-  mastodon: [
-    { key: 'instanceUrl', label: 'Instance URL', placeholder: 'https://mastodon.social' },
-    { key: 'accessToken', label: 'Access token', placeholder: 'Token from your instance → Development', secret: true },
-  ],
-  discord: [
-    { key: 'webhookUrl', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…', secret: true },
-  ],
-  wordpress: [
-    { key: 'siteUrl', label: 'Site URL', placeholder: 'https://example.com' },
-    { key: 'username', label: 'Username', placeholder: 'WordPress username' },
-    { key: 'appPassword', label: 'Application password', placeholder: 'Users → Profile → Application Passwords', secret: true },
-  ],
-};
 
 export function AccountsTab() {
   const queryClient = useQueryClient();
@@ -55,8 +31,6 @@ export function AccountsTab() {
   const accountsQuery = usePublishAccounts();
   const accounts = accountsQuery.data ?? [];
 
-  const [openForm, setOpenForm] = useState<string | null>(null);
-  const [formValues, setFormValues] = useState<TokenFormState>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const [oauthError, setOauthError] = useState<string | null>(null);
@@ -90,37 +64,6 @@ export function AccountsTab() {
     }
   }, [callbackNotice, queryClient]);
 
-  const onConnectToken = useCallback(
-    async (platform: string) => {
-      setFormError(null);
-      setFormSuccess(null);
-      setBusyPlatform(platform);
-      try {
-        const credentials: Record<string, string> = {};
-        for (const field of TOKEN_FORM_FIELDS[platform as (typeof TOKEN_PLATFORMS)[number]] ?? []) {
-          credentials[field.key] = (formValues[`${platform}:${field.key}`] ?? '').trim();
-        }
-        const res = await sendWorkspaceRequest<{ account?: { display_name?: string | null }; error?: string }>(
-          requestScope,
-          '/publish/accounts',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ platform, credentials }),
-          }
-        );
-        setFormSuccess(`${platformDef(platform)?.name ?? platform} connected${res.account?.display_name ? ` as ${res.account.display_name}` : ''}.`);
-        setOpenForm(null);
-        setFormValues({});
-        await queryClient.invalidateQueries({ queryKey: ['publish-accounts'] });
-      } catch (err) {
-        setFormError(err instanceof Error ? err.message : 'Connect failed. Try again.');
-      } finally {
-        setBusyPlatform(null);
-      }
-    },
-    [formValues, requestScope, queryClient]
-  );
 
   const onConnectOAuth = useCallback(
     async (platform: string) => {
@@ -189,14 +132,9 @@ export function AccountsTab() {
   const onReconnect = useCallback(
     (platform: string) => {
       // Reconnect re-activates the soft-disconnected row (same OAuth
-      // flow, or the token form) instead of creating a duplicate.
-      if ((OAUTH_PLATFORMS as readonly string[]).includes(platform)) {
-        void onConnectOAuth(platform);
-      } else {
-        setOpenForm(platform);
-        setFormError(null);
-        setFormSuccess(null);
-      }
+      // flow) instead of creating a duplicate. Every remaining
+      // account is OAuth — Facebook/Instagram reconnect in Settings.
+      void onConnectOAuth(platform);
     },
     [onConnectOAuth]
   );
@@ -342,70 +280,6 @@ export function AccountsTab() {
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {def.name} <AvailabilityBadge availability={def.availability} />
                 </p>
-              </div>
-            );
-          }
-          if ((TOKEN_PLATFORMS as readonly string[]).includes(def.id)) {
-            const isOpen = openForm === def.id;
-            return (
-              <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-3">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  {def.name} <AvailabilityBadge availability={def.availability} />
-                </p>
-                {isOpen ? (
-                  <div className="space-y-3">
-                    {(TOKEN_FORM_FIELDS[def.id as (typeof TOKEN_PLATFORMS)[number]] ?? []).map((field) => (
-                      <div key={field.key}>
-                        <label className="mb-1.5 block text-[13px] font-medium">{field.label}</label>
-                        <input
-                          type={field.secret ? 'password' : 'text'}
-                          autoComplete="off"
-                          value={formValues[`${def.id}:${field.key}`] ?? ''}
-                          onChange={(e) =>
-                            setFormValues((prev) => ({ ...prev, [`${def.id}:${field.key}`]: e.target.value }))
-                          }
-                          placeholder={field.placeholder}
-                          className={inputClass}
-                        />
-                      </div>
-                    ))}
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onConnectToken(def.id)}
-                        disabled={busyPlatform === def.id}
-                        className={secondaryButtonClass}
-                      >
-                        {busyPlatform === def.id ? 'Verifying…' : `Connect ${def.name}`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenForm(null);
-                          setFormError(null);
-                        }}
-                        className={secondaryButtonClass}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                    <p className="text-[12px] text-muted-foreground">
-                      The credentials are verified live against {def.name} before anything is stored, and stored encrypted.
-                    </p>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenForm(def.id);
-                      setFormError(null);
-                      setFormSuccess(null);
-                    }}
-                    className={secondaryButtonClass}
-                  >
-                    Connect {def.name}
-                  </button>
-                )}
               </div>
             );
           }

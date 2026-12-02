@@ -32,18 +32,12 @@ import {
   crossPostImagePublicUrl,
   crossPostPublicUrl,
   normalizeHashtags,
-  validateBlueskyFields,
-  validateDiscordFields,
   validateFacebookFields,
   validateInstagramFields,
   validateLinkedInFields,
-  validateMastodonFields,
   validatePinterestFields,
-  validateRedditFields,
-  validateTelegramFields,
   validateThreadsFields,
   validateTikTokFields,
-  validateWordPressFields,
   validateYouTubeFields,
 } from '@/lib/publish/fields';
 import { isPublishablePlatform, platformAcceptsMedia, platformDef } from '@/lib/publish/platforms';
@@ -617,9 +611,8 @@ async function createMultiTargetPost(
     seenPlatforms.add(entry.platform);
 
     // Cross-posting module: unavailable platforms fail with the
-    // registry's honest reason (X is paid-only, Google Business
-    // Profile has no publisher yet), and a platform that cannot take
-    // this post kind fails plainly (e.g. Bluesky video, Pinterest text).
+    // registry's honest reason (X is paid-only), and a platform that
+    // cannot take this post kind fails plainly (e.g. Pinterest text).
     if (!isPublishablePlatform(entry.platform)) {
       const def = platformDef(entry.platform);
       return Response.json(
@@ -778,111 +771,6 @@ async function createMultiTargetPost(
       continue;
     }
 
-    // ── Cross-posting module: new platforms ──────────────────────────
-    if (entry.platform === 'telegram') {
-      const tgText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
-      const tgChatId = typeof entry.fields['chatId'] === 'string' ? entry.fields['chatId'] : undefined;
-      const tgErrors = validateTelegramFields({ text: tgText, hasMedia: input.postKind !== 'text' });
-      if (tgErrors.text) return Response.json({ error: tgErrors.text }, { status: 400 });
-      const tgLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'telegram');
-      if (!tgLookup.ok) return tgLookup.response;
-      resolved.push({
-        platform: 'telegram',
-        socialAccountId: tgLookup.account.id,
-        fields: tgChatId ? { text: tgText, chatId: tgChatId } : { text: tgText },
-        workspaceId: tgLookup.workspaceId,
-      });
-      continue;
-    }
-
-    if (entry.platform === 'bluesky') {
-      const bsText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
-      const bsErrors = validateBlueskyFields({ text: bsText });
-      if (bsErrors.text) return Response.json({ error: bsErrors.text }, { status: 400 });
-      const bsLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'bluesky');
-      if (!bsLookup.ok) return bsLookup.response;
-      resolved.push({
-        platform: 'bluesky',
-        socialAccountId: bsLookup.account.id,
-        fields: { text: bsText },
-        workspaceId: bsLookup.workspaceId,
-      });
-      continue;
-    }
-
-    if (entry.platform === 'mastodon') {
-      const mdText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
-      const mdVisibility = typeof entry.fields['visibility'] === 'string' ? entry.fields['visibility'] : 'public';
-      const mdSpoiler = typeof entry.fields['spoilerText'] === 'string' ? entry.fields['spoilerText'] : '';
-      const mdErrors = validateMastodonFields({ text: mdText, visibility: mdVisibility, spoilerText: mdSpoiler });
-      if (mdErrors.text) return Response.json({ error: mdErrors.text }, { status: 400 });
-      if (mdErrors.visibility) return Response.json({ error: mdErrors.visibility }, { status: 400 });
-      if (mdErrors.spoilerText) return Response.json({ error: mdErrors.spoilerText }, { status: 400 });
-      const mdLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'mastodon');
-      if (!mdLookup.ok) return mdLookup.response;
-      resolved.push({
-        platform: 'mastodon',
-        socialAccountId: mdLookup.account.id,
-        fields: {
-          text: mdText,
-          visibility: mdVisibility as 'public' | 'unlisted' | 'private' | 'direct',
-          spoilerText: mdSpoiler,
-        },
-        workspaceId: mdLookup.workspaceId,
-      });
-      continue;
-    }
-
-    if (entry.platform === 'discord') {
-      const dcText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
-      const dcErrors = validateDiscordFields({ text: dcText });
-      if (dcErrors.text) return Response.json({ error: dcErrors.text }, { status: 400 });
-      const dcLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'discord');
-      if (!dcLookup.ok) return dcLookup.response;
-      resolved.push({
-        platform: 'discord',
-        socialAccountId: dcLookup.account.id,
-        fields: { text: dcText },
-        workspaceId: dcLookup.workspaceId,
-      });
-      continue;
-    }
-
-    if (entry.platform === 'wordpress') {
-      const wpTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
-      const wpContent = typeof entry.fields['content'] === 'string' ? entry.fields['content'] : input.globalCaption;
-      const wpStatus = typeof entry.fields['status'] === 'string' ? entry.fields['status'] : 'publish';
-      const wpCategories = Array.isArray(entry.fields['categories'])
-        ? (entry.fields['categories'] as unknown[]).filter((c): c is number => typeof c === 'number')
-        : [];
-      const wpTags = normalizeHashtags(
-        Array.isArray(entry.fields['tags'])
-          ? (entry.fields['tags'] as unknown[]).join(' ')
-          : typeof entry.fields['tags'] === 'string'
-            ? entry.fields['tags']
-            : ''
-      );
-      const wpErrors = validateWordPressFields({ title: wpTitle, content: wpContent, status: wpStatus });
-      if (wpErrors.title) return Response.json({ error: wpErrors.title }, { status: 400 });
-      if (wpErrors.content) return Response.json({ error: wpErrors.content }, { status: 400 });
-      if (wpErrors.status) return Response.json({ error: wpErrors.status }, { status: 400 });
-      const wpLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'wordpress');
-      if (!wpLookup.ok) return wpLookup.response;
-      resolved.push({
-        platform: 'wordpress',
-        socialAccountId: wpLookup.account.id,
-        fields: {
-          title: wpTitle,
-          content: wpContent,
-          status: wpStatus as 'publish' | 'draft',
-          categories: wpCategories,
-          tags: wpTags,
-        },
-        workspaceId: wpLookup.workspaceId,
-      });
-      continue;
-    }
-
     if (entry.platform === 'tiktok') {
       const ttTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
       const ttPrivacy = typeof entry.fields['privacyLevel'] === 'string' ? entry.fields['privacyLevel'] : 'PUBLIC_TO_EVERYONE';
@@ -950,54 +838,6 @@ async function createMultiTargetPost(
           altText: pinAltText,
         },
         workspaceId: pinLookup.workspaceId,
-      });
-      continue;
-    }
-
-    if (entry.platform === 'reddit') {
-      const rdTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
-      const rdSubreddit = typeof entry.fields['subreddit'] === 'string' ? entry.fields['subreddit'].replace(/^r\//i, '') : '';
-      const rdKind =
-        typeof entry.fields['kind'] === 'string'
-          ? entry.fields['kind']
-          : input.postKind === 'text'
-            ? 'self'
-            : input.postKind === 'image'
-              ? 'image'
-              : 'video';
-      const rdText = typeof entry.fields['text'] === 'string' ? entry.fields['text'] : input.globalCaption;
-      const rdUrl = typeof entry.fields['url'] === 'string' ? entry.fields['url'] : '';
-      const rdFlairId = typeof entry.fields['flairId'] === 'string' ? entry.fields['flairId'] : '';
-      const rdFlairText = typeof entry.fields['flairText'] === 'string' ? entry.fields['flairText'] : '';
-      const rdErrors = validateRedditFields({
-        title: rdTitle,
-        subreddit: rdSubreddit,
-        kind: rdKind,
-        text: rdText,
-        url: rdUrl,
-      });
-      if (rdErrors.title) return Response.json({ error: rdErrors.title }, { status: 400 });
-      if (rdErrors.subreddit) return Response.json({ error: rdErrors.subreddit }, { status: 400 });
-      if (rdErrors.kind) return Response.json({ error: rdErrors.kind }, { status: 400 });
-      if (rdErrors.text) return Response.json({ error: rdErrors.text }, { status: 400 });
-      if (rdErrors.url) return Response.json({ error: rdErrors.url }, { status: 400 });
-      const rdLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'reddit');
-      if (!rdLookup.ok) return rdLookup.response;
-      resolved.push({
-        platform: 'reddit',
-        socialAccountId: rdLookup.account.id,
-        fields: {
-          title: rdTitle,
-          subreddit: rdSubreddit,
-          kind: rdKind as 'self' | 'link' | 'image' | 'video',
-          text: rdText,
-          url: rdUrl,
-          flairId: rdFlairId,
-          flairText: rdFlairText,
-          nsfw: entry.fields['nsfw'] === true,
-          spoiler: entry.fields['spoiler'] === true,
-        },
-        workspaceId: rdLookup.workspaceId,
       });
       continue;
     }

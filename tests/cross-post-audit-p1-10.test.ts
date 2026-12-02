@@ -23,14 +23,6 @@ describe('previewTextFor (P1-10)', () => {
     expect(p.title).toBe('Title');
   });
 
-  it('truncates Bluesky text at 300 graphemes', () => {
-    const long = 'x'.repeat(400);
-    const p = previewTextFor('bluesky', { text: long }, '', false);
-    expect(p.truncated).toBe(true);
-    expect(p.text).toContain('…');
-    expect(p.count).toBe(400);
-    expect(p.limit).toBe(300);
-  });
 
   it('truncates a TikTok title at 2200 chars', () => {
     const p = previewTextFor('tiktok', { title: 'y'.repeat(2500) }, '', true);
@@ -38,11 +30,6 @@ describe('previewTextFor (P1-10)', () => {
     expect(p.truncated).toBe(true);
   });
 
-  it('shows Reddit self text and keeps the limit at 300', () => {
-    const p = previewTextFor('reddit', { title: 'T', kind: 'self', text: 'body text' }, 'T', false);
-    expect(p.text).toBe('body text');
-    expect(p.limit).toBe(300);
-  });
 
   it('keeps YouTube tags on their own line', () => {
     const p = previewTextFor('youtube', { title: 'T', description: 'desc', tags: ['a', 'b'] }, 'T', true);
@@ -63,7 +50,7 @@ describe('previewAspectFor (P1-10)', () => {
   });
 
   it('uses 16:9 by default', () => {
-    expect(previewAspectFor('bluesky', 'video')).toBe('aspect-video');
+    expect(previewAspectFor('youtube', 'video')).toBe('aspect-video');
     expect(previewAspectFor('facebook', 'video')).toBe('aspect-video');
   });
 });
@@ -72,6 +59,6 @@ describe('previewKindLabel (P1-10)', () => {
   it('labels an Instagram video a Reel', () => {
     expect(previewKindLabel('instagram', 'video')).toBe('Reel');
     expect(previewKindLabel('pinterest', 'image')).toBe('Pin');
-    expect(previewKindLabel('telegram', 'text')).toBe('Text post');
+    expect(previewKindLabel('threads', 'text')).toBe('Text post');
   });
 });

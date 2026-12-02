@@ -8,17 +8,11 @@
  */
 
 import {
-  MAX_BLUESKY_TEXT_GRAPHEMES,
-  MAX_DISCORD_TEXT_CHARS,
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_INSTAGRAM_CAPTION_CHARS,
   MAX_LINKEDIN_COMMENTARY_CHARS,
-  MAX_MASTODON_TEXT_CHARS,
   MAX_PINTEREST_DESCRIPTION_CHARS,
   MAX_PINTEREST_TITLE_CHARS,
-  MAX_REDDIT_TITLE_CHARS,
-  MAX_TELEGRAM_CAPTION_CHARS,
-  MAX_TELEGRAM_TEXT_CHARS,
   MAX_THREADS_TEXT_CHARS,
   MAX_TIKTOK_TITLE_CHARS,
   MAX_YOUTUBE_DESCRIPTION_CHARS,
@@ -26,7 +20,6 @@ import {
   buildFacebookDescription,
   buildInstagramCaption,
   buildLinkedInCommentary,
-  graphemeLength,
 } from '@/lib/publish/fields';
 
 export interface PlatformPreviewData {
@@ -34,7 +27,7 @@ export interface PlatformPreviewData {
   title: string;
   /** Full body text as the platform will receive it, hashtags included. */
   text: string;
-  /** Tags shown on their own line (YouTube / WordPress), if any. */
+  /** Tags shown on their own line (YouTube), if any. */
   tags: string[];
   /** Whether the text was cut at the platform's limit. */
   truncated: boolean;
@@ -52,16 +45,8 @@ function asTags(value: unknown): string[] {
 }
 
 /** The platform's real text limit (mirrors the composer validators). */
-export function previewTextLimit(platform: string, hasMedia: boolean): number | null {
+export function previewTextLimit(platform: string): number | null {
   switch (platform) {
-    case 'telegram':
-      return hasMedia ? MAX_TELEGRAM_CAPTION_CHARS : MAX_TELEGRAM_TEXT_CHARS;
-    case 'bluesky':
-      return MAX_BLUESKY_TEXT_GRAPHEMES;
-    case 'mastodon':
-      return MAX_MASTODON_TEXT_CHARS;
-    case 'discord':
-      return MAX_DISCORD_TEXT_CHARS;
     case 'threads':
       return MAX_THREADS_TEXT_CHARS;
     case 'facebook':
@@ -76,8 +61,6 @@ export function previewTextLimit(platform: string, hasMedia: boolean): number | 
       return MAX_TIKTOK_TITLE_CHARS;
     case 'pinterest':
       return MAX_PINTEREST_DESCRIPTION_CHARS;
-    case 'reddit':
-      return MAX_REDDIT_TITLE_CHARS;
     default:
       return null;
   }
@@ -92,18 +75,16 @@ export function previewTitleLimit(platform: string): number | null {
       return MAX_TIKTOK_TITLE_CHARS;
     case 'pinterest':
       return MAX_PINTEREST_TITLE_CHARS;
-    case 'reddit':
-      return MAX_REDDIT_TITLE_CHARS;
     default:
       return null;
   }
 }
 
-function truncateAt(text: string, limit: number | null, platform: string): { text: string; truncated: boolean } {
+function truncateAt(text: string, limit: number | null): { text: string; truncated: boolean } {
   if (limit === null) return { text, truncated: false };
-  const length = platform === 'bluesky' ? graphemeLength(text) : [...text].length;
+  const length = [...text].length;
   if (length <= limit) return { text, truncated: false };
-  const cut = platform === 'bluesky' ? [...text].slice(0, limit).join('') : [...text].slice(0, limit).join('');
+  const cut = [...text].slice(0, limit).join('');
   return { text: `${cut}…`, truncated: true };
 }
 
@@ -134,18 +115,11 @@ export function previewTextFor(
     case 'linkedin':
       text = buildLinkedInCommentary(asString(fields['commentary']), asTags(fields['hashtags']));
       break;
-    case 'wordpress':
-      text = asString(fields['content']);
-      tags = asTags(fields['tags']);
-      break;
     case 'tiktok':
       text = '';
       break;
     case 'pinterest':
       text = asString(fields['description']);
-      break;
-    case 'reddit':
-      text = asString(fields['kind']) === 'self' ? asString(fields['text']) : asString(fields['url']);
       break;
     default:
       text = asString(fields['text']) || asString(fields['caption']) || asString(fields['content']);
@@ -155,9 +129,9 @@ export function previewTextFor(
   const titleCut = titleLimit !== null && [...title].length > titleLimit
     ? { text: `${[...title].slice(0, titleLimit).join('')}…`, truncated: true }
     : { text: title, truncated: false };
-  const textLimit = previewTextLimit(platform, hasMedia);
-  const textCut = truncateAt(text, textLimit, platform);
-  const count = platform === 'bluesky' ? graphemeLength(text) : [...text].length;
+  const textLimit = previewTextLimit(platform);
+  const textCut = truncateAt(text, textLimit);
+  const count = [...text].length;
   return {
     title: titleCut.text,
     text: textCut.text,
@@ -192,8 +166,6 @@ export function previewKindLabel(platform: string, postKind: 'video' | 'image' |
   if (platform === 'youtube' && postKind === 'video') return 'Video';
   if (platform === 'tiktok') return 'Video';
   if (platform === 'pinterest') return 'Pin';
-  if (platform === 'reddit') return 'Post';
-  if (platform === 'wordpress') return 'Post';
   if (postKind === 'image') return 'Image post';
   if (postKind === 'text') return 'Text post';
   return 'Video post';

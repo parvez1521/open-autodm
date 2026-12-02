@@ -14,47 +14,32 @@ import {
   usePinterestBoards,
   usePublishAccounts,
   usePublishMedia,
-  useRedditFlair,
   type PublishMediaItem,
 } from '@/hooks/usePublish';
 import {
   CROSS_POST_BUCKET,
   CROSS_POST_IMAGE_BUCKET,
   DEFAULT_YOUTUBE_CATEGORY_ID,
-  MAX_BLUESKY_TEXT_GRAPHEMES,
-  MAX_DISCORD_TEXT_CHARS,
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_FACEBOOK_TITLE_CHARS,
   MAX_INSTAGRAM_CAPTION_CHARS,
   MAX_LINKEDIN_COMMENTARY_CHARS,
-  MAX_MASTODON_TEXT_CHARS,
   MAX_PINTEREST_DESCRIPTION_CHARS,
   MAX_PINTEREST_TITLE_CHARS,
-  MAX_REDDIT_TITLE_CHARS,
-  MAX_TELEGRAM_CAPTION_CHARS,
-  MAX_TELEGRAM_TEXT_CHARS,
   MAX_THREADS_TEXT_CHARS,
   MAX_TIKTOK_TITLE_CHARS,
-  MAX_WORDPRESS_TITLE_CHARS,
   MAX_YOUTUBE_DESCRIPTION_CHARS,
   MAX_YOUTUBE_TITLE_CHARS,
   YOUTUBE_CATEGORIES,
   buildInstagramCaption,
   crossPostStoragePath,
-  graphemeLength,
   isScheduleBeyondMediaRetention,
   normalizeHashtags,
-  validateBlueskyFields,
-  validateDiscordFields,
   validateImageFile,
-  validateMastodonFields,
   validatePinterestFields,
-  validateRedditFields,
-  validateTelegramFields,
   validateThreadsFields,
   validateTikTokFields,
   validateVideoFile,
-  validateWordPressFields,
   mediaLimitHint,
   validateMediaForPlatforms,
   type MediaMeta,
@@ -118,14 +103,6 @@ function readImageMetadata(file: File): Promise<{ width: number | null; height: 
 
 function textLimitFor(platform: string, hasMedia: boolean): number | null {
   switch (platform) {
-    case 'telegram':
-      return hasMedia ? MAX_TELEGRAM_CAPTION_CHARS : MAX_TELEGRAM_TEXT_CHARS;
-    case 'bluesky':
-      return MAX_BLUESKY_TEXT_GRAPHEMES;
-    case 'mastodon':
-      return MAX_MASTODON_TEXT_CHARS;
-    case 'discord':
-      return MAX_DISCORD_TEXT_CHARS;
     case 'threads':
       return MAX_THREADS_TEXT_CHARS;
     case 'facebook':
@@ -140,15 +117,13 @@ function textLimitFor(platform: string, hasMedia: boolean): number | null {
       return MAX_TIKTOK_TITLE_CHARS;
     case 'pinterest':
       return MAX_PINTEREST_DESCRIPTION_CHARS;
-    case 'reddit':
-      return MAX_REDDIT_TITLE_CHARS;
     default:
       return null;
   }
 }
 
-function countChars(platform: string, text: string): number {
-  return platform === 'bluesky' ? graphemeLength(text) : text.length;
+function countChars(text: string): number {
+  return text.length;
 }
 
 export function ComposeTab() {
@@ -349,38 +324,6 @@ export function ComposeTab() {
             hashtags: tags,
             visibility: eff(platform, 'visibility', 'PUBLIC'),
           };
-        case 'telegram': {
-          const fields: Record<string, unknown> = { text };
-          const chatId = eff(platform, 'chatId', '');
-          if (chatId.trim()) fields.chatId = chatId.trim();
-          return fields;
-        }
-        case 'bluesky':
-          return { text };
-        case 'mastodon':
-          return {
-            text,
-            visibility: eff(platform, 'visibility', 'public'),
-            spoilerText: eff(platform, 'spoilerText', ''),
-          };
-        case 'discord':
-          return { text };
-        case 'wordpress': {
-          const categories = eff(platform, 'categories', '')
-            .split(/[\s,]+/)
-            .map((c) => Number(c))
-            .filter((n) => Number.isFinite(n) && n > 0);
-          return {
-            title: pTitle,
-            content: eff(platform, 'content', globalCaption),
-            status: eff(platform, 'status', 'publish'),
-            categories,
-            tags: eff(platform, 'tags', '')
-              .split(/[\s,]+/)
-              .map((t) => t.trim())
-              .filter(Boolean),
-          };
-        }
         case 'tiktok':
           return {
             title: pTitle,
@@ -398,18 +341,6 @@ export function ComposeTab() {
             boardId: eff(platform, 'boardId', ''),
             link: eff(platform, 'link', ''),
             altText: eff(platform, 'altText', ''),
-          };
-        case 'reddit':
-          return {
-            title: pTitle,
-            subreddit: eff(platform, 'subreddit', ''),
-            kind: eff(platform, 'kind', 'self'),
-            text,
-            url: eff(platform, 'url', ''),
-            flairId: eff(platform, 'flairId', ''),
-            flairText: eff(platform, 'flairText', ''),
-            nsfw: effBool(platform, 'nsfw', false),
-            spoiler: effBool(platform, 'spoiler', false),
           };
         default:
           return { text };
@@ -561,41 +492,6 @@ export function ComposeTab() {
       const text = typeof fields.text === 'string' ? fields.text : '';
       const pTitle = typeof fields.title === 'string' ? fields.title : title.trim();
       switch (platform) {
-        case 'telegram': {
-          const e = validateTelegramFields({ text, hasMedia });
-          if (e.text) errors[platform] = e.text;
-          break;
-        }
-        case 'bluesky': {
-          const e = validateBlueskyFields({ text });
-          if (e.text) errors[platform] = e.text;
-          break;
-        }
-        case 'mastodon': {
-          const e = validateMastodonFields({
-            text,
-            visibility: String(fields.visibility ?? 'public'),
-            spoilerText: String(fields.spoilerText ?? ''),
-          });
-          if (e.text) errors[platform] = e.text;
-          else if (e.spoilerText) errors[platform] = e.spoilerText;
-          break;
-        }
-        case 'discord': {
-          const e = validateDiscordFields({ text });
-          if (e.text) errors[platform] = e.text;
-          break;
-        }
-        case 'wordpress': {
-          const e = validateWordPressFields({
-            title: pTitle,
-            content: String(fields.content ?? ''),
-            status: String(fields.status ?? 'publish'),
-          });
-          if (e.title) errors[platform] = e.title;
-          else if (e.content) errors[platform] = e.content;
-          break;
-        }
         case 'tiktok': {
           const e = validateTikTokFields({ title: pTitle, privacyLevel: String(fields.privacyLevel ?? '') });
           if (e.title) errors[platform] = e.title;
@@ -620,27 +516,13 @@ export function ComposeTab() {
           else if (e.link) errors[platform] = e.link;
           break;
         }
-        case 'reddit': {
-          const e = validateRedditFields({
-            title: pTitle,
-            subreddit: String(fields.subreddit ?? ''),
-            kind: String(fields.kind ?? 'self'),
-            text,
-            url: String(fields.url ?? ''),
-          });
-          if (e.title) errors[platform] = e.title;
-          else if (e.subreddit) errors[platform] = e.subreddit;
-          else if (e.text) errors[platform] = e.text;
-          else if (e.url) errors[platform] = e.url;
-          break;
-        }
         default:
           break;
       }
       if (errors[platform]) continue;
       const limit = textLimitFor(platform, hasMedia);
-      if (limit !== null && countChars(platform, text) > limit) {
-        errors[platform] = `Text is ${countChars(platform, text)} characters — the limit for ${platformDef(platform)?.name ?? platform} is ${limit}.`;
+      if (limit !== null && countChars(text) > limit) {
+        errors[platform] = `Text is ${countChars(text)} characters — the limit for ${platformDef(platform)?.name ?? platform} is ${limit}.`;
       }
       if ((platform === 'facebook' || platform === 'youtube' || platform === 'linkedin') && !pTitle) {
         errors[platform] = 'Title is required.';
@@ -904,7 +786,7 @@ export function ComposeTab() {
             value={title}
             maxLength={MAX_FACEBOOK_TITLE_CHARS}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Post title (used by Facebook, YouTube, TikTok, Pinterest, Reddit and WordPress)"
+            placeholder="Post title (used by Facebook, YouTube, TikTok, Pinterest)"
             className={inputClass}
           />
           <p className="mt-1 text-[12px] text-muted-foreground">{title.length}/{MAX_FACEBOOK_TITLE_CHARS} (YouTube and TikTok titles are capped at 100 — the form flags it below if yours is longer)</p>
@@ -1059,11 +941,9 @@ function PlatformEditor({
   const name = def?.name ?? platform;
   // P1-3: board + flair pickers — fetched only when their platform is open.
   const boardsQuery = usePinterestBoards(platform === 'pinterest');
-  const subreddit = eff(platform, 'subreddit', '');
-  const flairQuery = useRedditFlair(subreddit, platform === 'reddit');
   const text = eff(platform, 'text', globalCaption);
   const limit = textLimitFor(platform, hasMedia);
-  const count = countChars(platform, text);
+  const count = countChars(text);
   const overLimit = limit !== null && count > limit;
 
   const textField = (label: string, rows = 4) => (
@@ -1192,102 +1072,6 @@ function PlatformEditor({
           </p>
         </>
       )}
-      {platform === 'telegram' && (
-        <>
-          {textField('Message text')}
-          <div>
-            <label className="mb-1.5 block text-[13px] font-medium">Chat override (optional)</label>
-            <input
-              type="text"
-              value={eff(platform, 'chatId', '')}
-              onChange={(e) => setOverride(platform, 'chatId', e.target.value)}
-              placeholder="Channel @name or numeric chat id — otherwise the chat set when the bot was connected is used."
-              className={inputClass}
-            />
-          </div>
-        </>
-      )}
-      {platform === 'bluesky' && textField('Post text', 3)}
-      {platform === 'mastodon' && (
-        <>
-          {textField('Post text', 3)}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Visibility</label>
-              <select
-                value={eff(platform, 'visibility', 'public')}
-                onChange={(e) => setOverride(platform, 'visibility', e.target.value)}
-                className={inputClass}
-              >
-                <option value="public">Public</option>
-                <option value="unlisted">Unlisted</option>
-                <option value="private">Private</option>
-                <option value="direct">Direct</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Content warning (optional)</label>
-              <input
-                type="text"
-                value={eff(platform, 'spoilerText', '')}
-                maxLength={100}
-                onChange={(e) => setOverride(platform, 'spoilerText', e.target.value)}
-                placeholder="Spoiler text"
-                className={inputClass}
-              />
-            </div>
-          </div>
-        </>
-      )}
-      {platform === 'discord' && textField('Message text')}
-      {platform === 'wordpress' && (
-        <>
-          {titleField('Post title')}
-          <div>
-            <label className="mb-1.5 block text-[13px] font-medium">Content</label>
-            <textarea
-              value={eff(platform, 'content', globalCaption)}
-              onChange={(e) => setOverride(platform, 'content', e.target.value)}
-              placeholder="Post content — uses the global caption until you type here."
-              rows={5}
-              className={cn(inputClass, 'resize-y')}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Status</label>
-              <select
-                value={eff(platform, 'status', 'publish')}
-                onChange={(e) => setOverride(platform, 'status', e.target.value)}
-                className={inputClass}
-              >
-                <option value="publish">Publish</option>
-                <option value="draft">Draft</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Categories (optional)</label>
-              <input
-                type="text"
-                value={eff(platform, 'categories', '')}
-                onChange={(e) => setOverride(platform, 'categories', e.target.value)}
-                placeholder="Category IDs, e.g. 3, 7"
-                className={inputClass}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-[13px] font-medium">Tags (optional)</label>
-            <input
-              type="text"
-              value={eff(platform, 'tags', '')}
-              onChange={(e) => setOverride(platform, 'tags', e.target.value)}
-              placeholder="travel, food, tech"
-              className={inputClass}
-            />
-          </div>
-        </>
-      )}
       {platform === 'tiktok' && (
         <>
           {titleField('Caption')}
@@ -1378,120 +1162,6 @@ function PlatformEditor({
                 className={inputClass}
               />
             </div>
-          </div>
-        </>
-      )}
-      {platform === 'reddit' && (
-        <>
-          {titleField('Post title')}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Subreddit</label>
-              <input
-                type="text"
-                value={eff(platform, 'subreddit', '')}
-                onChange={(e) => setOverride(platform, 'subreddit', e.target.value)}
-                placeholder="e.g. technology (without r/)"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Post type</label>
-              <select
-                value={eff(platform, 'kind', 'self')}
-                onChange={(e) => setOverride(platform, 'kind', e.target.value)}
-                className={inputClass}
-              >
-                <option value="self">Text post</option>
-                <option value="link">Link post</option>
-                <option value="image">Image post</option>
-                <option value="video">Video post</option>
-              </select>
-            </div>
-          </div>
-          {eff(platform, 'kind', 'self') === 'self' ? (
-            textField('Post text')
-          ) : (
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">URL</label>
-              <input
-                type="text"
-                value={eff(platform, 'url', '')}
-                onChange={(e) => setOverride(platform, 'url', e.target.value)}
-                placeholder="https://… (for link, image and video posts)"
-                className={inputClass}
-              />
-            </div>
-          )}
-          <div>
-            <label htmlFor="reddit-flair" className="mb-1.5 block text-[13px] font-medium">Flair (optional)</label>
-            {flairQuery.data && flairQuery.data.length > 0 ? (
-              <>
-                <select
-                  id="reddit-flair"
-                  value={eff(platform, 'flairId', '')}
-                  onChange={(e) => {
-                    const template = flairQuery.data?.find((t) => t.id === e.target.value);
-                    setOverride(platform, 'flairId', e.target.value);
-                    setOverride(platform, 'flairText', template ? template.text : '');
-                  }}
-                  className={inputClass}
-                >
-                  <option value="">No flair</option>
-                  {flairQuery.data.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.text}
-                    </option>
-                  ))}
-                </select>
-                {flairQuery.data.find((t) => t.id === eff(platform, 'flairId', ''))?.textEditable && (
-                  <input
-                    type="text"
-                    value={eff(platform, 'flairText', '')}
-                    onChange={(e) => setOverride(platform, 'flairText', e.target.value)}
-                    placeholder="Flair text for the post"
-                    className={cn(inputClass, 'mt-2')}
-                  />
-                )}
-              </>
-            ) : (
-              <>
-                <input
-                  type="text"
-                  value={eff(platform, 'flairText', '')}
-                  onChange={(e) => setOverride(platform, 'flairText', e.target.value)}
-                  placeholder="Flair text for the post"
-                  className={inputClass}
-                />
-                <p className="mt-1 text-[12px] text-muted-foreground">
-                  {flairQuery.isPending
-                    ? 'Loading flair templates…'
-                    : subreddit.trim() !== ''
-                      ? 'This subreddit has no flair templates — free text is sent instead.'
-                      : 'Enter a subreddit above to load its flair templates.'}
-                </p>
-              </>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2 text-[13px]">
-              <input
-                type="checkbox"
-                checked={effBool(platform, 'nsfw', false)}
-                onChange={(e) => setOverride(platform, 'nsfw', e.target.checked)}
-                className="h-4 w-4 accent-orange-500"
-              />
-              NSFW
-            </label>
-            <label className="flex items-center gap-2 text-[13px]">
-              <input
-                type="checkbox"
-                checked={effBool(platform, 'spoiler', false)}
-                onChange={(e) => setOverride(platform, 'spoiler', e.target.checked)}
-                className="h-4 w-4 accent-orange-500"
-              />
-              Spoiler
-            </label>
           </div>
         </>
       )}

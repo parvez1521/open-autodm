@@ -149,87 +149,6 @@ export const PLATFORMS: readonly PlatformDef[] = [
     gateNote:
       'Pinterest is on Trial access until the app is upgraded to Standard — Trial pins are visible only to their creator.',
   },
-  {
-    id: 'reddit',
-    name: 'Reddit',
-    availability: 'gated',
-    reason:
-      'Reddit commercial use needs a negotiated contract with Reddit — the free tier is non-commercial only. Posting identical content across subreddits is also treated as spam by Reddit policy.',
-    mediaKinds: ['video', 'image', 'text'],
-    maxTextChars: 40000,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'oauth',
-    gateNote:
-      'Reddit commercial use needs a negotiated contract with Reddit — the free tier is non-commercial only.',
-  },
-  {
-    id: 'telegram',
-    name: 'Telegram',
-    availability: 'operational',
-    reason: null,
-    mediaKinds: ['video', 'image', 'text'],
-    maxTextChars: 4096,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'credentials',
-  },
-  {
-    id: 'bluesky',
-    name: 'Bluesky',
-    availability: 'operational',
-    reason: null,
-    mediaKinds: ['image', 'text'],
-    maxTextChars: 300,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'credentials',
-  },
-  {
-    id: 'mastodon',
-    name: 'Mastodon',
-    availability: 'operational',
-    reason: null,
-    mediaKinds: ['video', 'image', 'text'],
-    maxTextChars: 500,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'credentials',
-  },
-  {
-    id: 'discord',
-    name: 'Discord',
-    availability: 'operational',
-    reason: null,
-    mediaKinds: ['image', 'text'],
-    maxTextChars: 2000,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'credentials',
-  },
-  {
-    id: 'wordpress',
-    name: 'WordPress',
-    availability: 'operational',
-    reason: null,
-    mediaKinds: ['image', 'text'],
-    maxTextChars: 100000,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'credentials',
-  },
-  {
-    id: 'google_business',
-    name: 'Google Business Profile',
-    availability: 'unavailable',
-    reason:
-      'Google Business Profile needs per-project Google approval (APIs start at 0 QPM until approved) and a Business Profile verified for 60+ days. The publisher is not built in this phase.',
-    mediaKinds: ['image', 'text'],
-    maxTextChars: 1500,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'oauth',
-  },
 ];
 
 export function platformDef(id: string): PlatformDef | null {
@@ -237,7 +156,9 @@ export function platformDef(id: string): PlatformDef | null {
 }
 
 /** True when the platform has a publisher in this codebase (operational
- * or gated). 'x' and 'google_business' have no publisher. */
+ * or gated). 'x' has no publisher (paid-only API). Removed platforms
+ * (Reddit, Telegram, Bluesky, Mastodon, Discord, WordPress, Google
+ * Business Profile — 2026-12-02) are not in the registry at all. */
 export function isPublishablePlatform(id: string): boolean {
   const def = platformDef(id);
   return def !== null && def.availability !== 'unavailable';

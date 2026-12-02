@@ -2,8 +2,10 @@
  * Cross-posting module registry tests: the platform registry is the
  * single source of truth for what each platform can actually do.
  * These tests pin the honest availability table — no platform may
- * silently flip to operational, and X / Google Business Profile
- * must stay unavailable with a reason.
+ * silently flip to operational, and X must stay unavailable with a
+ * reason. Reddit, Telegram, Bluesky, Mastodon, Discord, WordPress
+ * and Google Business Profile were removed 2026-12-02 (owner order)
+ * and must stay out of the registry entirely.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -15,8 +17,8 @@ import {
 } from '../src/lib/publish/platforms';
 
 describe('platform registry', () => {
-  it('lists all 15 platforms', () => {
-    expect(PLATFORMS).toHaveLength(15);
+  it('lists all 8 platforms', () => {
+    expect(PLATFORMS).toHaveLength(8);
     const ids = PLATFORMS.map((p) => p.id);
     for (const id of [
       'facebook',
@@ -27,31 +29,22 @@ describe('platform registry', () => {
       'x',
       'threads',
       'pinterest',
-      'reddit',
-      'telegram',
-      'bluesky',
-      'mastodon',
-      'discord',
-      'google_business',
-      'wordpress',
     ]) {
       expect(ids).toContain(id);
     }
   });
 
-  it('marks the free, no-review platforms operational', () => {
-    // Facebook is operational too: the P0 Page publish path is live
+  it('marks the free, no-review platform operational', () => {
+    // Facebook is operational: the P0 Page publish path is live
     // (the pending FB App Review covers extra permissions, not the
     // publish path itself).
-    for (const id of ['facebook', 'telegram', 'bluesky', 'mastodon', 'discord', 'wordpress']) {
-      const def = platformDef(id);
-      expect(def?.availability).toBe('operational');
-      expect(def?.reason).toBeNull();
-    }
+    const def = platformDef('facebook');
+    expect(def?.availability).toBe('operational');
+    expect(def?.reason).toBeNull();
   });
 
   it('marks the approval-gated platforms gated with a reason', () => {
-    for (const id of ['instagram', 'youtube', 'linkedin', 'tiktok', 'threads', 'pinterest', 'reddit']) {
+    for (const id of ['instagram', 'youtube', 'linkedin', 'tiktok', 'threads', 'pinterest']) {
       const def = platformDef(id);
       expect(def?.availability).toBe('gated');
       expect(def?.reason).toBeTruthy();
@@ -65,11 +58,20 @@ describe('platform registry', () => {
     expect(isPublishablePlatform('x')).toBe(false);
   });
 
-  it('marks Google Business Profile unavailable with a reason', () => {
-    const def = platformDef('google_business');
-    expect(def?.availability).toBe('unavailable');
-    expect(def?.reason).toBeTruthy();
-    expect(isPublishablePlatform('google_business')).toBe(false);
+  it('has no entry for the removed platforms', () => {
+    for (const id of [
+      'reddit',
+      'telegram',
+      'bluesky',
+      'mastodon',
+      'discord',
+      'wordpress',
+      'google_business',
+    ]) {
+      expect(platformDef(id)).toBeNull();
+      expect(isPublishablePlatform(id)).toBe(false);
+      expect(platformAcceptsMedia(id, 'video')).toBe(false);
+    }
   });
 
   it('returns null for an unknown platform', () => {
@@ -80,22 +82,10 @@ describe('platform registry', () => {
 });
 
 describe('platform media kinds', () => {
-  it('Bluesky takes text and images but not video', () => {
-    expect(platformAcceptsMedia('bluesky', 'text')).toBe(true);
-    expect(platformAcceptsMedia('bluesky', 'image')).toBe(true);
-    expect(platformAcceptsMedia('bluesky', 'video')).toBe(false);
-  });
-
   it('Pinterest takes images and video but not text', () => {
     expect(platformAcceptsMedia('pinterest', 'image')).toBe(true);
     expect(platformAcceptsMedia('pinterest', 'video')).toBe(true);
     expect(platformAcceptsMedia('pinterest', 'text')).toBe(false);
-  });
-
-  it('Telegram takes all three kinds', () => {
-    for (const kind of ['video', 'image', 'text'] as const) {
-      expect(platformAcceptsMedia('telegram', kind)).toBe(true);
-    }
   });
 
   it('the video-only platforms reject image and text posts', () => {

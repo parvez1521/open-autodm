@@ -40,8 +40,6 @@ const serverEnvSchema = z.object({
   THREADS_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
   PINTEREST_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
   PINTEREST_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
-  REDDIT_CLIENT_ID: z.string().optional().or(z.literal('').transform(() => undefined)),
-  REDDIT_CLIENT_SECRET: z.string().optional().or(z.literal('').transform(() => undefined)),
 });
 
 const publicEnvSchema = z.object({
@@ -73,8 +71,6 @@ export function getEnv(): ServerEnv {
     THREADS_CLIENT_SECRET: process.env['THREADS_CLIENT_SECRET'],
     PINTEREST_CLIENT_ID: process.env['PINTEREST_CLIENT_ID'],
     PINTEREST_CLIENT_SECRET: process.env['PINTEREST_CLIENT_SECRET'],
-    REDDIT_CLIENT_ID: process.env['REDDIT_CLIENT_ID'],
-    REDDIT_CLIENT_SECRET: process.env['REDDIT_CLIENT_SECRET'],
   });
 
   const publicResult = publicEnvSchema.safeParse({

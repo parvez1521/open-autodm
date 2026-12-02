@@ -316,129 +316,22 @@ export function validateLinkedInFields(input: {
 // Pure validators, same pattern as the P0–P3 validators above. Limits come
 // from the platform research (research-postiz-platforms.md §2).
 
-export const MAX_TELEGRAM_TEXT_CHARS = 4096;
-export const MAX_TELEGRAM_CAPTION_CHARS = 1024;
-export const MAX_BLUESKY_TEXT_GRAPHEMES = 300;
-export const MAX_MASTODON_TEXT_CHARS = 500;
-export const MAX_MASTODON_SPOILER_CHARS = 100;
-export const MAX_DISCORD_TEXT_CHARS = 2000;
-export const MAX_WORDPRESS_TITLE_CHARS = 200;
 export const MAX_TIKTOK_TITLE_CHARS = 2200;
 export const MAX_THREADS_TEXT_CHARS = 500;
 export const MAX_PINTEREST_TITLE_CHARS = 100;
 export const MAX_PINTEREST_DESCRIPTION_CHARS = 500;
-export const MAX_REDDIT_TITLE_CHARS = 300;
 export const MAX_X_TEXT_CHARS = 280;
-export const MAX_GOOGLE_BUSINESS_TEXT_CHARS = 1500;
 
-export const MASTODON_VISIBILITY_VALUES = ['public', 'unlisted', 'private', 'direct'] as const;
-export const WORDPRESS_STATUS_VALUES = ['publish', 'draft'] as const;
 export const TIKTOK_PRIVACY_VALUES = [
   'PUBLIC_TO_EVERYONE',
   'MUTUAL_FOLLOW_FRIENDS',
   'FOLLOWER_OF_CREATOR',
   'SELF_ONLY',
 ] as const;
-export const REDDIT_KIND_VALUES = ['self', 'link', 'image', 'video'] as const;
 
-/** Grapheme count (Bluesky counts 300 graphemes, not code units). */
+/** Grapheme count (code points, not UTF-16 units). */
 export function graphemeLength(text: string): number {
   return [...text].length;
-}
-
-export interface TelegramFieldErrors {
-  text?: string;
-}
-
-/** Telegram message text (≤ 4,096) or media caption (≤ 1,024). */
-export function validateTelegramFields(input: { text: string; hasMedia: boolean }): TelegramFieldErrors {
-  const errors: TelegramFieldErrors = {};
-  const limit = input.hasMedia ? MAX_TELEGRAM_CAPTION_CHARS : MAX_TELEGRAM_TEXT_CHARS;
-  if (!input.text.trim()) errors.text = 'Message text is required.';
-  else if (input.text.length > limit) {
-    errors.text = input.hasMedia
-      ? `Caption must be ${MAX_TELEGRAM_CAPTION_CHARS} characters or fewer.`
-      : `Message must be ${MAX_TELEGRAM_TEXT_CHARS} characters or fewer.`;
-  }
-  return errors;
-}
-
-export interface BlueskyFieldErrors {
-  text?: string;
-}
-
-/** Bluesky post text (≤ 300 graphemes). */
-export function validateBlueskyFields(input: { text: string }): BlueskyFieldErrors {
-  const errors: BlueskyFieldErrors = {};
-  if (!input.text.trim()) errors.text = 'Post text is required.';
-  else if (graphemeLength(input.text) > MAX_BLUESKY_TEXT_GRAPHEMES) {
-    errors.text = `Post must be ${MAX_BLUESKY_TEXT_GRAPHEMES} characters or fewer.`;
-  }
-  return errors;
-}
-
-export interface MastodonFieldErrors {
-  text?: string;
-  visibility?: string;
-  spoilerText?: string;
-}
-
-/** Mastodon status (≤ 500 chars on most instances). */
-export function validateMastodonFields(input: {
-  text: string;
-  visibility: string;
-  spoilerText: string;
-}): MastodonFieldErrors {
-  const errors: MastodonFieldErrors = {};
-  if (!input.text.trim()) errors.text = 'Post text is required.';
-  else if (input.text.length > MAX_MASTODON_TEXT_CHARS) {
-    errors.text = `Post must be ${MAX_MASTODON_TEXT_CHARS} characters or fewer.`;
-  }
-  if (!(MASTODON_VISIBILITY_VALUES as readonly string[]).includes(input.visibility)) {
-    errors.visibility = 'Choose Public, Unlisted, Private or Direct.';
-  }
-  if (input.spoilerText.length > MAX_MASTODON_SPOILER_CHARS) {
-    errors.spoilerText = `Content warning must be ${MAX_MASTODON_SPOILER_CHARS} characters or fewer.`;
-  }
-  return errors;
-}
-
-export interface DiscordFieldErrors {
-  text?: string;
-}
-
-/** Discord message (≤ 2,000 chars). */
-export function validateDiscordFields(input: { text: string }): DiscordFieldErrors {
-  const errors: DiscordFieldErrors = {};
-  if (!input.text.trim() && !input.text) errors.text = 'Message text is required.';
-  if (input.text.length > MAX_DISCORD_TEXT_CHARS) {
-    errors.text = `Message must be ${MAX_DISCORD_TEXT_CHARS} characters or fewer.`;
-  }
-  return errors;
-}
-
-export interface WordPressFieldErrors {
-  title?: string;
-  content?: string;
-  status?: string;
-}
-
-/** WordPress post (title required, content required). */
-export function validateWordPressFields(input: {
-  title: string;
-  content: string;
-  status: string;
-}): WordPressFieldErrors {
-  const errors: WordPressFieldErrors = {};
-  if (!input.title.trim()) errors.title = 'Title is required.';
-  else if (input.title.trim().length > MAX_WORDPRESS_TITLE_CHARS) {
-    errors.title = `Title must be ${MAX_WORDPRESS_TITLE_CHARS} characters or fewer.`;
-  }
-  if (!input.content.trim()) errors.content = 'Content is required.';
-  if (!(WORDPRESS_STATUS_VALUES as readonly string[]).includes(input.status)) {
-    errors.status = 'Choose Publish or Draft.';
-  }
-  return errors;
 }
 
 export interface TikTokFieldErrors {
@@ -507,40 +400,6 @@ export function validatePinterestFields(input: {
   return errors;
 }
 
-export interface RedditFieldErrors {
-  title?: string;
-  subreddit?: string;
-  kind?: string;
-  text?: string;
-  url?: string;
-}
-
-/** Reddit post (title ≤ 300, subreddit required, kind-specific body). */
-export function validateRedditFields(input: {
-  title: string;
-  subreddit: string;
-  kind: string;
-  text: string;
-  url: string;
-}): RedditFieldErrors {
-  const errors: RedditFieldErrors = {};
-  if (!input.title.trim()) errors.title = 'Title is required.';
-  else if (input.title.trim().length > MAX_REDDIT_TITLE_CHARS) {
-    errors.title = `Title must be ${MAX_REDDIT_TITLE_CHARS} characters or fewer.`;
-  }
-  const subreddit = input.subreddit.trim().replace(/^r\//i, '');
-  if (!subreddit) errors.subreddit = 'Subreddit is required.';
-  else if (!/^[A-Za-z0-9_]+$/.test(subreddit)) errors.subreddit = 'Subreddit can only contain letters, numbers and underscores.';
-  if (!(REDDIT_KIND_VALUES as readonly string[]).includes(input.kind)) {
-    errors.kind = 'Choose Text, Link, Image or Video.';
-  } else if (input.kind === 'self' && !input.text.trim()) {
-    errors.text = 'Text is required for a text post.';
-  } else if (input.kind !== 'self' && !input.url.trim()) {
-    errors.url = 'A URL is required for this post type.';
-  }
-  return errors;
-}
-
 export interface XFieldErrors {
   text?: string;
 }
@@ -552,21 +411,6 @@ export function validateXFields(input: { text: string }): XFieldErrors {
   if (!input.text.trim()) errors.text = 'Post text is required.';
   else if (input.text.length > MAX_X_TEXT_CHARS) {
     errors.text = `Post must be ${MAX_X_TEXT_CHARS} characters or fewer.`;
-  }
-  return errors;
-}
-
-export interface GoogleBusinessFieldErrors {
-  text?: string;
-}
-
-/** Google Business Profile post text (≤ 1,500 chars). Validation only —
- * the publisher is not built in this phase. */
-export function validateGoogleBusinessFields(input: { text: string }): GoogleBusinessFieldErrors {
-  const errors: GoogleBusinessFieldErrors = {};
-  if (!input.text.trim()) errors.text = 'Post text is required.';
-  else if (input.text.length > MAX_GOOGLE_BUSINESS_TEXT_CHARS) {
-    errors.text = `Post must be ${MAX_GOOGLE_BUSINESS_TEXT_CHARS} characters or fewer.`;
   }
   return errors;
 }
@@ -617,9 +461,7 @@ export const MEDIA_RETENTION_MS = MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 /** Per-platform media limits (P1-11, 2026-12-01). Only limits the
  * platforms document publicly are encoded; a null means "no
  * platform limit beyond the 50 MB bucket cap". Durations are seconds,
- * sizes bytes. Bluesky's 1 MB image cap and Discord's 25 MB file cap
- * are the ones that bite most often — the upload would otherwise
- * succeed here and fail at publish time. */
+ * sizes bytes. */
 export interface PlatformMediaLimits {
   videoMinDurationSec?: number;
   videoMaxDurationSec?: number;
@@ -635,11 +477,7 @@ export const PLATFORM_MEDIA_LIMITS: Record<string, PlatformMediaLimits> = {
   tiktok: { videoMinDurationSec: 3, videoMaxDurationSec: 600, videoVerticalOnly: true },
   pinterest: { videoMinDurationSec: 4, videoMaxDurationSec: 900, imageMinWidth: 600 },
   threads: { videoMaxDurationSec: 300 },
-  bluesky: { videoMaxDurationSec: 60, imageMaxBytes: 1_000_000 },
   linkedin: { videoMinDurationSec: 3, videoMaxDurationSec: 600 },
-  reddit: { videoMaxDurationSec: 900 },
-  discord: { videoMaxBytes: 26_214_400, imageMaxBytes: 26_214_400 },
-  mastodon: { videoMaxBytes: 41_943_040, imageMaxBytes: 10_485_760 },
 };
 
 export interface MediaMeta {

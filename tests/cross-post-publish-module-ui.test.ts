@@ -3,11 +3,11 @@
  * (2026-11-30).
  *
  * The selector must render availability from the registry
- * (src/lib/publish/platforms.ts), never hard-coded labels: X and
- * Google Business Profile are unavailable, Telegram/Bluesky/Mastodon/
- * Discord/WordPress are operational, and the gated platforms show
- * "Coming Soon" with the registry reason.
- *
+ * (src/lib/publish/platforms.ts), never hard-coded labels: X is
+ * unavailable, Facebook is operational, and the gated platforms
+ * show "Coming Soon" with the registry reason. The seven platforms
+ * removed 2026-12-02 (Reddit, Telegram, Bluesky, Mastodon, Discord,
+ * WordPress, Google Business Profile) are not rendered at all.
  * The repo's vitest config has tsconfig jsx: preserve, so a .tsx
  * component cannot be imported directly — same pattern as
  * tests/admin-panel.test.ts: esbuild-transform the component source
@@ -65,7 +65,7 @@ describe('PlatformSelector availability comes from the registry', () => {
     }
   });
 
-  it('renders all 15 platforms', () => {
+  it('renders all 8 platforms', () => {
     const html = renderSelector('text');
     for (const name of [
       'Facebook',
@@ -76,6 +76,10 @@ describe('PlatformSelector availability comes from the registry', () => {
       'X',
       'Threads',
       'Pinterest',
+    ]) {
+      expect(html).toContain(name);
+    }
+    for (const name of [
       'Reddit',
       'Telegram',
       'Bluesky',
@@ -84,7 +88,7 @@ describe('PlatformSelector availability comes from the registry', () => {
       'WordPress',
       'Google Business Profile',
     ]) {
-      expect(html).toContain(name);
+      expect(html).not.toContain(name);
     }
   });
 
@@ -97,22 +101,12 @@ describe('PlatformSelector availability comes from the registry', () => {
     expect(html.slice(Math.max(0, xIndex - 200), xIndex + 60)).toContain('disabled');
   });
 
-  it('Google Business Profile shows Not available and is disabled', () => {
-    const html = renderSelector('text');
-    expect(html).toContain('Google Business Profile');
-    expect(html).not.toContain('per-project Google approval');
-    const gbpIndex = html.indexOf('aria-label="Post to Google Business Profile"');
-    expect(gbpIndex).toBeGreaterThan(-1);
-    expect(html.slice(Math.max(0, gbpIndex - 200), gbpIndex + 60)).toContain('disabled');
-  });
 
-  it('Telegram, Bluesky, Mastodon, Discord and WordPress show Operational', () => {
+  it('Facebook shows Operational', () => {
     const html = renderSelector('text');
-    for (const platform of ['Telegram', 'Bluesky', 'Mastodon', 'Discord', 'WordPress']) {
-      const idx = html.indexOf(`>${platform}<`);
-      expect(idx).toBeGreaterThan(-1);
-      expect(html.slice(idx, idx + 200)).toContain('Operational');
-    }
+    const idx = html.indexOf('>Facebook<');
+    expect(idx).toBeGreaterThan(-1);
+    expect(html.slice(idx, idx + 200)).toContain('Operational');
   });
 
   it('gated platforms show Coming Soon with name + badge only (no internal reason)', () => {
@@ -124,9 +118,9 @@ describe('PlatformSelector availability comes from the registry', () => {
     expect(html).not.toContain('App Review');
   });
 
-  it('X and Google Business Profile never show Coming Soon', () => {
+  it('X never shows Coming Soon', () => {
     const html = renderSelector('text');
-    for (const platform of ['X', 'Google Business Profile']) {
+    for (const platform of ['X']) {
       const idx = html.indexOf(`>${platform}<`);
       expect(idx).toBeGreaterThan(-1);
       const slice = html.slice(idx, idx + 200);
@@ -155,25 +149,25 @@ describe('PlatformSelector availability comes from the registry', () => {
   });
 
   it('a platform that cannot take the post kind is disabled with the reason', () => {
-    const html = renderSelector('video');
-    expect(html).toContain('Does not support video posts.');
-    const blueskyIndex = html.indexOf('aria-label="Post to Bluesky"');
-    expect(blueskyIndex).toBeGreaterThan(-1);
-    expect(html.slice(Math.max(0, blueskyIndex - 200), blueskyIndex + 60)).toContain('disabled');
+    const html = renderSelector('image');
+    expect(html).toContain('Does not support image posts.');
+    const youtubeIndex = html.indexOf('aria-label="Post to YouTube"');
+    expect(youtubeIndex).toBeGreaterThan(-1);
+    expect(html.slice(Math.max(0, youtubeIndex - 200), youtubeIndex + 60)).toContain('disabled');
   });
 
   it('the same platform is enabled for a kind it supports', () => {
-    const html = renderSelector('text');
-    const blueskyIndex = html.indexOf('aria-label="Post to Bluesky"');
-    expect(blueskyIndex).toBeGreaterThan(-1);
-    expect(html.slice(Math.max(0, blueskyIndex - 200), blueskyIndex + 60)).not.toContain('disabled');
+    const html = renderSelector('video');
+    const youtubeIndex = html.indexOf('aria-label="Post to YouTube"');
+    expect(youtubeIndex).toBeGreaterThan(-1);
+    expect(html.slice(Math.max(0, youtubeIndex - 200), youtubeIndex + 60)).not.toContain('disabled');
   });
 
   it('selected platforms render checked', () => {
-    const html = renderSelector('text', ['telegram']);
-    const tgIndex = html.indexOf('aria-label="Post to Telegram"');
-    expect(tgIndex).toBeGreaterThan(-1);
-    expect(html.slice(Math.max(0, tgIndex - 200), tgIndex + 60)).toContain('checked');
+    const html = renderSelector('text', ['threads']);
+    const threadsIndex = html.indexOf('aria-label="Post to Threads"');
+    expect(threadsIndex).toBeGreaterThan(-1);
+    expect(html.slice(Math.max(0, threadsIndex - 200), threadsIndex + 60)).toContain('checked');
   });
 });
 

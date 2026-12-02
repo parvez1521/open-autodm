@@ -197,8 +197,8 @@ describe('P0-3 exhausted job fails the stranded target', () => {
       { id: 'draft-1', user_id: CALLER_ID, status: 'publishing', title: 'T' },
     ]);
     fake.seed('cross_post_targets', [
-      { id: 'target-1', draft_id: 'draft-1', platform: 'telegram', status: 'processing', attempts: 2 },
-      { id: 'target-2', draft_id: 'draft-1', platform: 'bluesky', status: 'published', attempts: 0 },
+      { id: 'target-1', draft_id: 'draft-1', platform: 'tiktok', status: 'processing', attempts: 2 },
+      { id: 'target-2', draft_id: 'draft-1', platform: 'threads', status: 'published', attempts: 0 },
     ]);
     await failCrossPostTargetOnExhaustion(fake as unknown as SupabaseClient, {
       kind: 'cross_post',
@@ -217,7 +217,7 @@ describe('P0-3 exhausted job fails the stranded target', () => {
   it('leaves an already-terminal target alone', async () => {
     fake.seed('cross_post_drafts', [{ id: 'draft-1', user_id: CALLER_ID, status: 'failed', title: 'T' }]);
     fake.seed('cross_post_targets', [
-      { id: 'target-1', draft_id: 'draft-1', platform: 'telegram', status: 'failed', attempts: 2, error_message: 'old' },
+      { id: 'target-1', draft_id: 'draft-1', platform: 'tiktok', status: 'failed', attempts: 2, error_message: 'old' },
     ]);
     await failCrossPostTargetOnExhaustion(fake as unknown as SupabaseClient, {
       kind: 'cross_post',
@@ -375,7 +375,7 @@ describe('P0-7 scheduled-post edit / reschedule / cancel', () => {
       },
     ]);
     fake.seed('cross_post_targets', [
-      { id: 'target-1', draft_id: 'draft-1', platform: 'telegram', status: 'pending', attempts: 0 },
+      { id: 'target-1', draft_id: 'draft-1', platform: 'tiktok', status: 'pending', attempts: 0 },
     ]);
     fake.seed('job_queue', [
       {

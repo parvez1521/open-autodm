@@ -40,19 +40,12 @@ import { refreshYouTubeAccessToken } from '@/lib/youtube/oauth';
 import { uploadYouTubeVideo, assertYouTubeDailyCap } from '@/lib/youtube/publish';
 import { publishLinkedInVideo } from '@/lib/linkedin/publish';
 import { linkedinPersonUrn } from '@/lib/linkedin/oauth';
-import { publishTelegramPost } from '@/lib/telegram/publish';
-import { publishBlueskyPost } from '@/lib/bluesky/publish';
-import { publishMastodonPost } from '@/lib/mastodon/publish';
-import { publishDiscordPost } from '@/lib/discord/publish';
-import { publishWordPressPost } from '@/lib/wordpress/publish';
 import { refreshTikTokAccessToken } from '@/lib/tiktok/oauth';
 import { initTikTokVideoPublish, getTikTokPublishStatus } from '@/lib/tiktok/publish';
 import { refreshThreadsAccessToken } from '@/lib/threads/oauth';
 import { createThreadsContainer, getThreadsContainerStatus, publishThreadsContainer } from '@/lib/threads/publish';
 import { refreshPinterestAccessToken } from '@/lib/pinterest/oauth';
 import { publishPinterestPin } from '@/lib/pinterest/publish';
-import { refreshRedditAccessToken } from '@/lib/reddit/oauth';
-import { publishRedditPost } from '@/lib/reddit/publish';
 import {
   buildFacebookDescription,
   buildInstagramCaption,
@@ -65,22 +58,16 @@ import {
 } from '@/lib/publish/fields';
 import { platformDef } from '@/lib/publish/platforms';
 import type {
-  CrossPostBlueskyFields,
-  CrossPostDiscordFields,
   CrossPostDraftRow,
   CrossPostFacebookFields,
   CrossPostInstagramFields,
   CrossPostJobPayload,
   CrossPostLinkedInFields,
-  CrossPostMastodonFields,
   CrossPostPinterestFields,
   CrossPostPlatform,
-  CrossPostRedditFields,
   CrossPostTargetRow,
-  CrossPostTelegramFields,
   CrossPostThreadsFields,
   CrossPostTikTokFields,
-  CrossPostWordPressFields,
   CrossPostYouTubeFields,
   FacebookPageRow,
   InstagramAccountRow,
@@ -224,10 +211,10 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
   }
 
   // P1 adds Instagram; P2/P3 add YouTube/LinkedIn the same way.
-  // Cross-posting module adds Telegram, Bluesky, Mastodon, Discord,
-  // WordPress, TikTok, Threads, Pinterest, Reddit. 'x' and
-  // 'google_business' have no publisher — they fail closed with the
-  // registry's honest reason.
+  // Cross-posting module adds TikTok, Threads, Pinterest. 'x' has
+  // no publisher — it fails closed with the registry's honest reason.
+  // (Reddit, Telegram, Bluesky, Mastodon, Discord, WordPress and
+  // Google Business Profile were removed 2026-12-02.)
   if (targetRow.platform === 'instagram') {
     await processInstagramTarget(db, targetRow, draftRow, payload);
     return;
@@ -240,26 +227,6 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
     await processLinkedInTarget(db, targetRow, draftRow, payload);
     return;
   }
-  if (targetRow.platform === 'telegram') {
-    await processTelegramTarget(db, targetRow, draftRow);
-    return;
-  }
-  if (targetRow.platform === 'bluesky') {
-    await processBlueskyTarget(db, targetRow, draftRow);
-    return;
-  }
-  if (targetRow.platform === 'mastodon') {
-    await processMastodonTarget(db, targetRow, draftRow);
-    return;
-  }
-  if (targetRow.platform === 'discord') {
-    await processDiscordTarget(db, targetRow, draftRow);
-    return;
-  }
-  if (targetRow.platform === 'wordpress') {
-    await processWordPressTarget(db, targetRow, draftRow);
-    return;
-  }
   if (targetRow.platform === 'tiktok') {
     await processTikTokTarget(db, targetRow, draftRow);
     return;
@@ -270,10 +237,6 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
   }
   if (targetRow.platform === 'pinterest') {
     await processPinterestTarget(db, targetRow, draftRow);
-    return;
-  }
-  if (targetRow.platform === 'reddit') {
-    await processRedditTarget(db, targetRow, draftRow);
     return;
   }
   if (targetRow.platform !== 'facebook') {
@@ -977,8 +940,8 @@ function isTerminalPlatformError(message: string): boolean {
 }
 
 /**
- * Refreshes an OAuth access token when expired (TikTok / Pinterest /
- * Reddit — the providers that issue a refresh token). Returns the
+ * Refreshes an OAuth access token when expired (TikTok / Pinterest —
+ * the providers that issue a refresh token). Returns the
  * access token, or null after marking the target failed. A revoked
  * refresh token fails terminally with a reconnect prompt; a transient
  * refresh failure throws so the engine retries.
@@ -1036,279 +999,6 @@ async function refreshAccessTokenIfExpired(
   }
 }
 
-/** Reads a string from a social_accounts metadata object. */
-function metadataString(metadata: Record<string, unknown>, key: string): string | null {
-  const value = metadata[key];
-  return typeof value === 'string' && value.trim() !== '' ? value : null;
-}
-
-/**
- * Telegram target (cross-posting module): Bot API. No OAuth — the bot
- * token is the credential, the chat id is the target. Text, photo or
- * video. Idempotency: a stored message id means the message was sent.
- */
-async function processTelegramTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow
-): Promise<void> {
-  const env = getEnv();
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-  if (targetRow.platform_post_id) {
-    await markTargetPublished(db, targetRow, draftRow, targetRow.platform_post_id, targetRow.platform_post_url);
-    return;
-  }
-  const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'telegram', 'Telegram');
-  if (!accountRow) return;
-  const botToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  // Destination chat: per-post override first, then the chat set at
-  // connect time (metadata.chatId — a channel @name or numeric chat
-  // id), then the legacy fallback (platform_user_id). A bot cannot
-  // post to its own username, so the account default must be a real
-  // chat — the accounts route requires it at connect time.
-  const fields = targetRow.fields as CrossPostTelegramFields;
-  const chatId =
-    fields.chatId ?? metadataString(accountRow.metadata ?? {}, 'chatId') ?? accountRow.platform_user_id;
-  const text = fields.text ?? draftRow.global_caption ?? draftRow.title;
-  const mediaUrl = draftRow.post_kind === 'text' ? null : draftMediaUrl(draftRow);
-  const mediaKind = draftRow.post_kind === 'text' ? null : draftRow.post_kind === 'image' ? 'image' : 'video';
-  try {
-    const result = await publishTelegramPost({ botToken, chatId, text, mediaUrl, mediaKind });
-    await markTargetPublished(db, targetRow, draftRow, String(result.messageId), result.postUrl, {
-      platform_post_id: String(result.messageId),
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Telegram send failed';
-    if (/failed: 401|failed: 403/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Telegram bot access was revoked or the bot was removed from the chat. Reconnect it on the Cross Posting page and try again.');
-      return;
-    }
-    if (isTerminalPlatformError(message) || /Telegram (caption|text) exceeds/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-}
-
-/**
- * Bluesky target (cross-posting module): AT Protocol with an app
- * password. Text + up to 4 images. Video is NOT supported in v1 (it
- * needs the separate video.bsky.app processing service) — a video
- * target fails terminally with a plain message.
- */
-async function processBlueskyTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow
-): Promise<void> {
-  const env = getEnv();
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-  if (targetRow.platform_post_id) {
-    await markTargetPublished(db, targetRow, draftRow, targetRow.platform_post_id, targetRow.platform_post_url);
-    return;
-  }
-  const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'bluesky', 'Bluesky');
-  if (!accountRow) return;
-  if (draftRow.post_kind === 'video') {
-    await markTargetFailed(db, targetRow, draftRow, 'Bluesky video upload is not supported yet — post text or images.');
-    return;
-  }
-  const appPassword = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  const handle = metadataString(accountRow.metadata ?? {}, 'handle');
-  const serviceUrl = metadataString(accountRow.metadata ?? {}, 'serviceUrl') ?? undefined;
-  if (!handle) {
-    await markTargetFailed(db, targetRow, draftRow, 'Bluesky handle is missing. Reconnect the account on the Cross Posting page and try again.');
-    return;
-  }
-  const fields = targetRow.fields as CrossPostBlueskyFields;
-  const text = fields.text ?? draftRow.global_caption ?? draftRow.title;
-  const imageUrls = draftRow.post_kind === 'image' && draftMediaUrl(draftRow) ? [draftMediaUrl(draftRow)!] : [];
-  try {
-    const result = await publishBlueskyPost({ handle, appPassword, text, imageUrls, serviceUrl });
-    await markTargetPublished(db, targetRow, draftRow, result.uri, result.postUrl, { platform_post_id: result.uri });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Bluesky post failed';
-    if (/failed: 401|failed: 403/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Bluesky access was revoked (bad app password). Reconnect the account on the Cross Posting page and try again.');
-      return;
-    }
-    if (isTerminalPlatformError(message) || /Bluesky text exceeds/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-}
-
-/**
- * Mastodon target (cross-posting module): per-instance REST API.
- * Text + media (up to 4 attachments). The instance URL lives in the
- * account metadata — it is a variable, not a constant.
- */
-async function processMastodonTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow
-): Promise<void> {
-  const env = getEnv();
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-  if (targetRow.platform_post_id) {
-    await markTargetPublished(db, targetRow, draftRow, targetRow.platform_post_id, targetRow.platform_post_url);
-    return;
-  }
-  const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'mastodon', 'Mastodon');
-  if (!accountRow) return;
-  const accessToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  const instanceUrl = metadataString(accountRow.metadata ?? {}, 'instanceUrl');
-  if (!instanceUrl) {
-    await markTargetFailed(db, targetRow, draftRow, 'Mastodon instance URL is missing. Reconnect the account on the Cross Posting page and try again.');
-    return;
-  }
-  const fields = targetRow.fields as CrossPostMastodonFields;
-  const text = fields.text ?? draftRow.global_caption ?? draftRow.title;
-  const mediaUrls = draftRow.post_kind === 'text' || !draftMediaUrl(draftRow) ? [] : [draftMediaUrl(draftRow)!];
-  try {
-    const result = await publishMastodonPost({
-      instanceUrl,
-      accessToken,
-      text,
-      mediaUrls,
-      visibility: fields.visibility ?? 'public',
-      spoilerText: fields.spoilerText,
-    });
-    await markTargetPublished(db, targetRow, draftRow, result.statusId, result.postUrl, { platform_post_id: result.statusId });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Mastodon post failed';
-    if (/failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Mastodon access was revoked. Reconnect the account on the Cross Posting page and try again.');
-      return;
-    }
-    if (isTerminalPlatformError(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-}
-
-/**
- * Discord target (cross-posting module): incoming webhook. Text +
- * media to one channel. The webhook URL is the credential (stored
- * encrypted, like a password).
- */
-async function processDiscordTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow
-): Promise<void> {
-  const env = getEnv();
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-  if (targetRow.platform_post_id) {
-    await markTargetPublished(db, targetRow, draftRow, targetRow.platform_post_id, targetRow.platform_post_url);
-    return;
-  }
-  const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'discord', 'Discord');
-  if (!accountRow) return;
-  const webhookUrl = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  const fields = targetRow.fields as CrossPostDiscordFields;
-  const text = fields.text ?? draftRow.global_caption ?? draftRow.title;
-  const mediaUrl = draftRow.post_kind === 'text' ? null : draftMediaUrl(draftRow);
-  const mediaKind = draftRow.post_kind === 'text' ? null : draftRow.post_kind === 'image' ? 'image' : 'video';
-  try {
-    const result = await publishDiscordPost({ webhookUrl, text, mediaUrl, mediaKind });
-    await markTargetPublished(db, targetRow, draftRow, result.messageId, result.postUrl, {
-      platform_post_id: result.messageId,
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Discord post failed';
-    if (/failed: 401|failed: 404/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Discord webhook was deleted or revoked. Reconnect it on the Cross Posting page and try again.');
-      return;
-    }
-    if (isTerminalPlatformError(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-}
-
-/**
- * WordPress target (cross-posting module): REST API with an application
- * password. Text + image posts. Video is NOT supported in v1 (the
- * media upload is image-oriented) — a video target fails terminally.
- */
-async function processWordPressTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow
-): Promise<void> {
-  const env = getEnv();
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-  if (targetRow.platform_post_id) {
-    await markTargetPublished(db, targetRow, draftRow, targetRow.platform_post_id, targetRow.platform_post_url);
-    return;
-  }
-  const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'wordpress', 'WordPress');
-  if (!accountRow) return;
-  if (draftRow.post_kind === 'video') {
-    await markTargetFailed(db, targetRow, draftRow, 'WordPress video posts are not supported yet — post text or images.');
-    return;
-  }
-  const appPassword = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  // The site URL lives in metadata (platform_user_id is
-  // "<site>::<userId>" so one WordPress user per site is unique).
-  // Fall back to platform_user_id for rows created before metadata
-  // carried it.
-  const siteUrl = metadataString(accountRow.metadata ?? {}, 'siteUrl') ?? accountRow.platform_user_id;
-  const username = metadataString(accountRow.metadata ?? {}, 'username');
-  if (!username) {
-    await markTargetFailed(db, targetRow, draftRow, 'WordPress username is missing. Reconnect the site on the Cross Posting page and try again.');
-    return;
-  }
-  const fields = targetRow.fields as CrossPostWordPressFields;
-  const title = fields.title ?? draftRow.title;
-  const content = fields.content ?? draftRow.global_caption ?? '';
-  const mediaUrl = draftRow.post_kind === 'image' ? draftMediaUrl(draftRow) : null;
-  try {
-    const result = await publishWordPressPost({
-      siteUrl,
-      username,
-      appPassword,
-      title,
-      content,
-      status: fields.status ?? 'publish',
-      mediaUrl,
-      categories: fields.categories,
-      tags: fields.tags,
-    });
-    await markTargetPublished(db, targetRow, draftRow, String(result.postId), result.postUrl, {
-      platform_post_id: String(result.postId),
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'WordPress post failed';
-    if (/failed: 401|failed: 403/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'WordPress access was revoked (bad application password). Reconnect the site on the Cross Posting page and try again.');
-      return;
-    }
-    if (isTerminalPlatformError(message) || /WordPress post failed: (missing|title exceeds)/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-}
 
 /**
  * TikTok target (cross-posting module, gated): Content Posting API,
@@ -1618,84 +1308,6 @@ async function processPinterestTarget(
       return;
     }
     if (isTerminalPlatformError(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-}
-
-/**
- * Reddit target (cross-posting module, gated): one POST submits the
- * post. Text, link, image or video. The access token lasts 1 h and is
- * refreshed from the stored refresh token at publish time.
- *
- * Gate: commercial use of the Reddit Data API needs a negotiated
- * contract with Reddit — the free tier is non-commercial only. Reddit
- * also treats identical content across subreddits as spam, so each
- * target names one subreddit and carries its own title.
- */
-async function processRedditTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow
-): Promise<void> {
-  const env = getEnv();
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-  if (targetRow.platform_post_id) {
-    await markTargetPublished(db, targetRow, draftRow, targetRow.platform_post_id, targetRow.platform_post_url);
-    return;
-  }
-  const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'reddit', 'Reddit');
-  if (!accountRow) return;
-  if (!env.REDDIT_CLIENT_ID || !env.REDDIT_CLIENT_SECRET) {
-    await markTargetFailed(db, targetRow, draftRow, 'Reddit is not configured yet — REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET are missing.');
-    return;
-  }
-  const accessToken = await refreshAccessTokenIfExpired(
-    db,
-    targetRow,
-    draftRow,
-    accountRow,
-    env,
-    async () => {
-      const refreshToken = decrypt(accountRow.refresh_token_encrypted!, env.TOKEN_ENCRYPTION_KEY);
-      const refreshed = await refreshRedditAccessToken(refreshToken, env.REDDIT_CLIENT_ID!, env.REDDIT_CLIENT_SECRET!);
-      return { accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token ?? null, expiresIn: refreshed.expires_in };
-    },
-    'Reddit'
-  );
-  if (!accessToken) return;
-  const fields = targetRow.fields as CrossPostRedditFields;
-  const kind = fields.kind ?? (draftRow.post_kind === 'text' ? 'self' : draftRow.post_kind === 'image' ? 'image' : 'video');
-  const url = kind === 'self' ? undefined : fields.url ?? draftMediaUrl(draftRow) ?? undefined;
-  const text = kind === 'self' ? fields.text ?? draftRow.global_caption ?? '' : undefined;
-  try {
-    const result = await publishRedditPost({
-      accessToken,
-      subreddit: fields.subreddit,
-      title: fields.title ?? draftRow.title,
-      kind,
-      text,
-      url,
-      flairId: fields.flairId ?? null,
-      flairText: fields.flairText ?? null,
-      nsfw: fields.nsfw ?? false,
-      spoiler: fields.spoiler ?? false,
-    });
-    await markTargetPublished(db, targetRow, draftRow, result.postId, result.postUrl, { platform_post_id: result.postId });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Reddit submit failed';
-    if (/failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Reddit access was revoked. Reconnect the account on the Cross Posting page and try again.');
-      return;
-    }
-    // Reddit API rejections (json.errors) carry no HTTP status — any
-    // submit failure that is not a rate limit or a server error is
-    // terminal (bad subreddit, bad flair, spam filter, ...).
-    if (isTerminalPlatformError(message) || (/Reddit submit failed:/.test(message) && !/429|500|502|503|504/.test(message))) {
       await markTargetFailed(db, targetRow, draftRow, message);
       return;
     }

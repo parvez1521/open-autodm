@@ -25,10 +25,6 @@ describe('validateMediaForPlatform (P1-11)', () => {
     expect(errors.some((e) => e.includes('landscape'))).toBe(true);
   });
 
-  it('rejects a 120s video for Bluesky (60s cap)', () => {
-    const errors = validateMediaForPlatform('bluesky', 'video', landscape120s);
-    expect(errors.some((e) => e.includes('1 min'))).toBe(true);
-  });
 
   it('rejects a video shorter than the TikTok 3s minimum', () => {
     const errors = validateMediaForPlatform('tiktok', 'video', {
@@ -38,10 +34,6 @@ describe('validateMediaForPlatform (P1-11)', () => {
     expect(errors.some((e) => e.includes('at least 3s'))).toBe(true);
   });
 
-  it('rejects a 2 MB image for Bluesky (1 MB cap)', () => {
-    const errors = validateMediaForPlatform('bluesky', 'image', bigImage);
-    expect(errors.some((e) => e.includes('1.0 MB'))).toBe(true);
-  });
 
   it('rejects a narrow image for Pinterest (600px minimum width)', () => {
     const errors = validateMediaForPlatform('pinterest', 'image', smallImage);
@@ -61,16 +53,16 @@ describe('validateMediaForPlatform (P1-11)', () => {
 
 describe('validateMediaForPlatforms (P1-11)', () => {
   it('reports only the failing platforms', () => {
-    const out = validateMediaForPlatforms(['instagram', 'bluesky', 'youtube'], 'video', landscape120s);
-    expect(Object.keys(out).sort()).toEqual(['bluesky', 'instagram']);
+    const out = validateMediaForPlatforms(['instagram', 'tiktok', 'youtube'], 'video', { ...vertical90s, durationSec: 2 });
+    expect(Object.keys(out).sort()).toEqual(['instagram', 'tiktok']);
   });
 });
 
 describe('mediaLimitHint (P1-11)', () => {
   it('names the strictest limits of the selected platforms', () => {
-    const hint = mediaLimitHint(['instagram', 'bluesky'], 'video');
+    const hint = mediaLimitHint(['instagram', 'tiktok'], 'video');
     expect(hint).toContain('instagram: 3s–15 min, vertical');
-    expect(hint).toContain('bluesky: 0–1 min');
+    expect(hint).toContain('tiktok: 3s–10 min, vertical');
   });
 
   it('is empty for text posts or unlimited selections', () => {

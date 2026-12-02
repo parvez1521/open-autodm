@@ -1,6 +1,6 @@
 /**
- * PKCE (RFC 7636, S256) for the four new OAuth flows (TikTok, Threads,
- * Pinterest, Reddit) — P1-5 fix 2026-12-01. State was a signed JWT
+ * PKCE (RFC 7636, S256) for the new OAuth flows (TikTok, Threads,
+ * Pinterest) — P1-5 fix 2026-12-01. State was a signed JWT
  * only, so an intercepted authorization code could be exchanged by
  * anyone who saw the redirect. With PKCE, the token exchange also
  * needs the code_verifier, which only the server that started the

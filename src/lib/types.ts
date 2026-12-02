@@ -354,13 +354,14 @@ export interface JobQueueRow {
  * migration 20261130000001 already lists the same set).
  *
  * Cross-posting module (2026-11-30): the full set. 'tiktok' and 'x' were
- * already listed (no publisher); 'threads', 'pinterest', 'reddit',
- * 'telegram', 'bluesky', 'mastodon', 'discord', 'wordpress' and
- * 'google_business' are added by the module. 'x' stays unavailable
- * (paid-only API) and 'google_business' has no publisher yet — see
+ * already listed (no publisher); 'threads' and 'pinterest' are added
+ * by the module. 'x' stays unavailable (paid-only API) — see
  * src/lib/publish/platforms.ts for the per-platform verdict.
+ *
+ * Removed 2026-12-02 (owner order): 'reddit', 'telegram', 'bluesky',
+ * 'mastodon', 'discord', 'wordpress', 'google_business'.
  */
-export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest' | 'reddit' | 'telegram' | 'bluesky' | 'mastodon' | 'discord' | 'wordpress' | 'google_business';
+export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest';
 
 export type CrossPostDraftStatus = 'draft' | 'ready' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed';
 export type CrossPostTargetStatus = 'pending' | 'processing' | 'published' | 'failed';
@@ -416,58 +417,6 @@ export interface CrossPostLinkedInFields {
   visibility: 'PUBLIC' | 'CONNECTIONS';
 }
 
-/** Telegram target fields (cross-posting module). Text post, or a media
- * caption when the draft carries media. The chat id lives on the
- * social_accounts row (platform_user_id); the bot token is the row's
- * encrypted access token. */
-export interface CrossPostTelegramFields {
-  /** Message text (≤ 4,096 chars), or media caption (≤ 1,024 chars). */
-  text: string;
-  /** Optional per-post chat override (channel @name or numeric chat
-   * id). Defaults to the account's chatId from social_accounts
-   * metadata, set at connect time. */
-  chatId?: string;
-}
-
-/** Bluesky target fields (cross-posting module). Text + up to 4 images.
- * Video is NOT supported in v1 (it needs the separate video.bsky.app
- * processing service). */
-export interface CrossPostBlueskyFields {
-  /** Post text (≤ 300 graphemes). */
-  text: string;
-}
-
-/** Mastodon target fields (cross-posting module). */
-export interface CrossPostMastodonFields {
-  /** Status text (≤ 500 chars on most instances). */
-  text: string;
-  /** Post visibility. */
-  visibility?: 'public' | 'unlisted' | 'private' | 'direct';
-  /** Content warning / spoiler text. */
-  spoilerText?: string;
-}
-
-/** Discord target fields (cross-posting module). Posts to one channel
- * via an incoming webhook. */
-export interface CrossPostDiscordFields {
-  /** Message text (≤ 2,000 chars). */
-  text: string;
-}
-
-/** WordPress target fields (cross-posting module). */
-export interface CrossPostWordPressFields {
-  /** Post title. */
-  title: string;
-  /** Post content (plain text; wrapped in paragraphs at publish). */
-  content: string;
-  /** publish | draft. */
-  status?: 'publish' | 'draft';
-  /** Category ids. */
-  categories?: number[];
-  /** Tag names. */
-  tags?: string[];
-}
-
 /** TikTok target fields (cross-posting module, gated). Direct Post. */
 export interface CrossPostTikTokFields {
   /** Video caption (≤ 2,200 chars). */
@@ -512,28 +461,6 @@ export interface CrossPostPinterestFields {
   altText?: string;
 }
 
-/** Reddit target fields (cross-posting module, gated). */
-export interface CrossPostRedditFields {
-  /** Post title (≤ 300 chars). */
-  title: string;
-  /** Subreddit name without the leading r/. */
-  subreddit: string;
-  /** self = text post, link = URL post, image/video = media post. */
-  kind: 'self' | 'link' | 'image' | 'video';
-  /** Body for a self post. */
-  text?: string;
-  /** URL for a link/image/video post. */
-  url?: string;
-  /** Flair id for the subreddit. */
-  flairId?: string;
-  /** Flair text for the subreddit. */
-  flairText?: string;
-  /** Mark the post NSFW. */
-  nsfw?: boolean;
-  /** Mark the post as a spoiler. */
-  spoiler?: boolean;
-}
-
 /** A connected YouTube / LinkedIn account (social_accounts table,
  * migration 20261130000002). Tokens are AES-256-GCM encrypted and
  * never logged. YouTube refresh tokens do not expire unless revoked;
@@ -542,14 +469,12 @@ export interface CrossPostRedditFields {
  *
  * Cross-posting module (2026-11-30): the table also holds the new
  * platforms. `metadata` carries provider-specific config that does
- * not fit the shared columns (Telegram bot username, Discord channel
- * name, Bluesky handle/service URL, Mastodon instance URL, WordPress
- * username). It never holds a secret. */
+ * not fit the shared columns. It never holds a secret. */
 export interface SocialAccountRow {
   id: string;
   user_id: string;
   workspace_id: string | null;
-  platform: 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest' | 'reddit' | 'telegram' | 'bluesky' | 'mastodon' | 'discord' | 'wordpress' | 'google_business';
+  platform: 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest';
   platform_user_id: string;
   display_name: string | null;
   avatar_url: string | null;
@@ -616,7 +541,7 @@ export interface CrossPostTargetRow {
    * social_accounts row id for later platforms. No FK by design. */
   social_account_id: string;
   status: CrossPostTargetStatus;
-  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | CrossPostLinkedInFields | CrossPostTelegramFields | CrossPostBlueskyFields | CrossPostMastodonFields | CrossPostDiscordFields | CrossPostWordPressFields | CrossPostTikTokFields | CrossPostThreadsFields | CrossPostPinterestFields | CrossPostRedditFields | Record<string, unknown>;
+  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | CrossPostLinkedInFields | CrossPostTikTokFields | CrossPostThreadsFields | CrossPostPinterestFields | Record<string, unknown>;
   platform_post_id: string | null;
   platform_post_url: string | null;
   error_message: string | null;
