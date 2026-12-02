@@ -55,7 +55,7 @@ const STEPS = [
   {
     n: 4,
     name: "Add a voiceover",
-    blurb: "Turn the script into narration in the browser, no uploads, no paid voices.",
+    blurb: "Turn the script into narration with free voices — on your device, or Fish Audio with true previews.",
     href: "/studio/voiceover",
     icon: Waveform,
     status: "live" as const,
@@ -94,7 +94,7 @@ const DIRECTORY = [
       },
       {
         name: "Voiceover Studio",
-        blurb: "Turn the script into narration in the browser, no uploads, no paid voices.",
+        blurb: "Turn the script into narration with free voices — on your device, or Fish Audio with true previews.",
         href: "/studio/voiceover",
         icon: Waveform,
       },

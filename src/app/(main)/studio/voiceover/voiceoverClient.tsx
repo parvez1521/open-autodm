@@ -3,17 +3,26 @@
 /**
  * Creator Studio — Voiceover Studio (Programme S2).
  *
- * Two engines, honestly labelled:
+ * Three paths, honestly labelled:
  *  (a) PREVIEW — the browser's built-in speech (Web Speech API).
- *      Instant playback, but the browser cannot save it as a file.
+ *      Instant playback, but the browser cannot save it as a file,
+ *      and it is the device's voice, not the voice you picked.
  *  (b) EXPORT — Kokoro-82M running in the browser via kokoro-js.
  *      Produces a downloadable WAV; the model downloads once
- *      (~90 MB) and then runs on this device, even offline.
+ *      (~90 MB) and then runs on this device, even offline. Your
+ *      text never leaves the device for this engine.
+ *  (c) FISH AUDIO — server-side voices with TRUE previews: the
+ *      Preview button plays a short sample in that exact voice, and
+ *      Generate downloads an MP3. Your text is sent to Fish Audio's
+ *      servers for this engine (free s2.1-pro-free model, fair use).
+ *      It only appears when the worker has a Fish API key; without
+ *      it the section says so plainly and Kokoro keeps working.
  *
  * The export catalogue is the library's real one (28 English voices).
  * The Kokoro model family also has Hindi voices, but this library
  * build ships English voices only — the Hindi panel below says so
  * plainly instead of offering an export control that cannot work.
+ * Fish Audio voices DO work in Hindi (Bunty and others).
  */
 
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -43,6 +52,11 @@ import {
   voicesForLanguage,
   type VoiceoverEngineState,
 } from "@/lib/studio/voiceover";
+import {
+  FISH_GENERATE_MAX_CHARS,
+  fishVoicesForSampleLanguage,
+  type FishVoice,
+} from "@/lib/studio/fishAudio";
 import { KokoroEngineError, generateVoiceoverWav } from "@/lib/studio/kokoroEngine";
 import type { VoiceLanguage, VoiceoverProjectPayload } from "@/lib/studio/types";
 import {
@@ -60,6 +74,33 @@ interface GenerationResult {
   durationSec: number;
   chunks: number;
   voiceName: string;
+}
+
+interface FishGenerationResult {
+  url: string;
+  sizeBytes: number;
+  voiceName: string;
+}
+
+type FishStatus = "checking" | "configured" | "not-configured" | "error";
+
+/** Human wording for the route's typed Fish degradation codes. */
+function fishErrorMessage(status: number, code?: string): string {
+  if (status === 429) {
+    return "Fish Audio limit reached for now — try again in a bit.";
+  }
+  switch (code) {
+    case "not_configured":
+      return "Fish Audio voices are not set up on this workspace yet.";
+    case "unauthorized":
+      return "The Fish Audio key looks wrong — ask the workspace owner to check it.";
+    case "quota_reached":
+      return "Fish Audio's free model did not apply to this request.";
+    case "rate_limited":
+      return "Fish Audio is rate-limiting requests right now — try again shortly.";
+    default:
+      return "Fish Audio is unavailable right now — Kokoro below still works.";
+  }
 }
 
 const PREVIEW_LANG: Record<VoiceLanguage, string> = {
@@ -84,6 +125,50 @@ export default function VoiceoverStudioPage() {
   const [speaking, setSpeaking] = useState(false);
   const startedRef = useRef(false);
   const resultUrlRef = useRef<string | null>(null);
+  // ── Fish Audio ────────────────────────────────────────────────
+  const [fishStatus, setFishStatus] = useState<FishStatus>("checking");
+  const [fishVoiceId, setFishVoiceId] = useState(
+    "933563129e564b19a115bedd57b7406a"
+  ); // Sarah (English default)
+  const [fishPreviewVoiceId, setFishPreviewVoiceId] = useState<string | null>(
+    null
+  );
+  const [fishPreviewError, setFishPreviewError] = useState<string | null>(null);
+  const [fishGenerating, setFishGenerating] = useState(false);
+  const [fishResult, setFishResult] = useState<FishGenerationResult | null>(
+    null
+  );
+  const [fishError, setFishError] = useState<string | null>(null);
+  const fishAudioRef = useRef<HTMLAudioElement | null>(null);
+  const fishPreviewUrlRef = useRef<string | null>(null);
+  const fishResultUrlRef = useRef<string | null>(null);
+
+  const fishVoices = fishVoicesForSampleLanguage(
+    language === "hi" ? "hi" : "en"
+  );
+  const fishVoice = fishVoices.find((v) => v.id === fishVoiceId) ?? fishVoices[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/studio/voiceover/fish-tts");
+        if (!res.ok) {
+          if (!cancelled) setFishStatus("error");
+          return;
+        }
+        const data = (await res.json()) as { configured?: boolean };
+        if (!cancelled) {
+          setFishStatus(data.configured ? "configured" : "not-configured");
+        }
+      } catch {
+        if (!cancelled) setFishStatus("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setPreviewSupported(typeof window !== "undefined" && "speechSynthesis" in window);
@@ -97,6 +182,13 @@ export default function VoiceoverStudioPage() {
         window.speechSynthesis.cancel();
       }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
+      if (fishAudioRef.current) fishAudioRef.current.pause();
+      if (fishPreviewUrlRef.current) {
+        URL.revokeObjectURL(fishPreviewUrlRef.current);
+      }
+      if (fishResultUrlRef.current) {
+        URL.revokeObjectURL(fishResultUrlRef.current);
+      }
     };
   }, []);
 
@@ -109,8 +201,104 @@ export default function VoiceoverStudioPage() {
     setLanguage(lang);
     const first = voicesForLanguage(lang)[0];
     if (first) setVoiceId(first.id);
+    const firstFish = fishVoicesForSampleLanguage(lang === "hi" ? "hi" : "en")[0];
+    if (firstFish) setFishVoiceId(firstFish.id);
     setResult(null);
     setSaved(false);
+    setFishResult(null);
+    setFishError(null);
+    setFishPreviewError(null);
+    stopFishPreview();
+  };
+
+  // ── Fish Audio preview (true voice) ──────────────────────────
+  const stopFishPreview = () => {
+    if (fishAudioRef.current) fishAudioRef.current.pause();
+    fishAudioRef.current = null;
+    if (fishPreviewUrlRef.current) {
+      URL.revokeObjectURL(fishPreviewUrlRef.current);
+      fishPreviewUrlRef.current = null;
+    }
+    setFishPreviewVoiceId(null);
+  };
+
+  const playFishPreview = async (voice: FishVoice) => {
+    if (fishPreviewVoiceId) return;
+    setFishPreviewError(null);
+    setFishPreviewVoiceId(voice.id);
+    try {
+      const res = await fetch("/api/studio/voiceover/fish-tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "preview", voiceId: voice.id }),
+      });
+      const contentType = res.headers.get("Content-Type") ?? "";
+      if (!res.ok || !contentType.includes("audio/")) {
+        const data = (await res.json().catch(() => null)) as {
+          code?: string;
+        } | null;
+        throw new Error(fishErrorMessage(res.status, data?.code));
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      fishPreviewUrlRef.current = url;
+      const audio = new Audio(url);
+      fishAudioRef.current = audio;
+      audio.onended = () => {
+        stopFishPreview();
+      };
+      audio.onerror = () => {
+        stopFishPreview();
+        setFishPreviewError("Preview could not be played.");
+      };
+      await audio.play();
+    } catch (err) {
+      stopFishPreview();
+      setFishPreviewError(
+        err instanceof Error ? err.message : "Preview failed."
+      );
+    }
+  };
+
+  // ── Fish Audio generate (MP3) ────────────────────────────────
+  const generateFish = async () => {
+    if (!text.trim() || !fishVoice || fishGenerating) return;
+    setFishGenerating(true);
+    setFishError(null);
+    setFishResult(null);
+    try {
+      const res = await fetch("/api/studio/voiceover/fish-tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "generate",
+          voiceId: fishVoice.id,
+          text: text.trim(),
+        }),
+      });
+      const contentType = res.headers.get("Content-Type") ?? "";
+      if (!res.ok || !contentType.includes("audio/")) {
+        const data = (await res.json().catch(() => null)) as {
+          code?: string;
+        } | null;
+        throw new Error(fishErrorMessage(res.status, data?.code));
+      }
+      const blob = await res.blob();
+      if (fishResultUrlRef.current) {
+        URL.revokeObjectURL(fishResultUrlRef.current);
+      }
+      const url = URL.createObjectURL(blob);
+      fishResultUrlRef.current = url;
+      setFishResult({
+        url,
+        sizeBytes: blob.size,
+        voiceName: fishVoice.name,
+      });
+    } catch (err) {
+      setFishError(err instanceof Error ? err.message : "Generation failed.");
+    } finally {
+      setFishGenerating(false);
+    }
   };
 
   // ── Preview (Web Speech) ────────────────────────────────────────
@@ -233,19 +421,21 @@ export default function VoiceoverStudioPage() {
       <StudioToolHeader
         icon={Waveform}
         title="Voiceover Studio"
-        purpose="Turn the script into narration in the browser, no uploads, no paid voices."
+        purpose="Turn the script into narration — free Kokoro voices on your device, or Fish Audio voices with true previews."
         points={[
-          "Instant preview with your browser's built-in voice",
+          "Fish Audio voices with true voice previews (when set up)",
           "Export a real WAV with Kokoro-82M running on your device",
-          "Your text never leaves the device for either engine",
+          "Kokoro runs on your device — your text never leaves it",
         ]}
       />
       <div className={studioCardClass}>
         <p className="text-[13px] text-muted-foreground">
-          Turn a script into narration without uploading anything. Preview instantly with
-          your browser's built-in voice, or export a real audio file with the Kokoro-82M
-          voice model running on this device. Both are free; neither sends your text to a
-          server.
+          Turn a script into narration. Preview instantly with your
+          browser's built-in voice, export a real audio file with the
+          Kokoro-82M voice model running on this device, or use a Fish
+          Audio voice with a true preview and an MP3 export. Kokoro is
+          free and on-device; Fish Audio sends your text to Fish Audio's
+          servers and uses the free s2.1-pro-free model.
         </p>
         <div className="mt-4">
           <label className={studioLabelClass} htmlFor="voiceover-text">
@@ -329,9 +519,170 @@ export default function VoiceoverStudioPage() {
               library build used here ships English voices only, so Hindi export is not
               available in this build. We would rather say that plainly than offer a
               button that cannot work. If your device has a Hindi voice installed, the
-              Preview below can still read Hindi text aloud.
+              Preview below can still read Hindi text aloud. Fish Audio voices below
+              work in Hindi when set up.
             </p>
           </div>
+        )}
+      </div>
+
+      {/* ── Fish Audio voices (true previews, MP3 export) ──────── */}
+      <div className={studioCardClass}>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Waveform className="w-4 h-4" /> Fish Audio voices — true previews
+        </h3>
+        {fishStatus === "checking" && (
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+            Checking Fish Audio setup…
+          </p>
+        )}
+        {fishStatus === "not-configured" && (
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+            Fish Audio voices are not set up on this workspace yet. The
+            workspace owner needs to add the Fish Audio API key to the
+            worker — until then, the Kokoro voices below work without any
+            setup.
+          </p>
+        )}
+        {fishStatus === "error" && (
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+            Fish Audio setup could not be checked right now — the Kokoro
+            voices below still work.
+          </p>
+        )}
+        {fishStatus === "configured" && (
+          <>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              Preview plays a short sample in that exact voice — not your
+              browser's voice. Generate turns the text above into an MP3
+              in the selected voice. Your text is sent to Fish Audio's
+              servers for this, using the free s2.1-pro-free model (fair
+              use). Previews are cached, so the second listen is instant.
+              {language === "hi"
+                ? " Fish Audio voices work in Hindi — Kokoro export does not in this build."
+                : ""}
+            </p>
+            <div className="mt-3 space-y-2">
+              {fishVoices.map((v) => {
+                const selected = fishVoiceId === v.id;
+                const previewing = fishPreviewVoiceId === v.id;
+                return (
+                  <div
+                    key={v.id}
+                    className={cn(
+                      "flex flex-wrap items-center gap-2 rounded-lg border p-2.5",
+                      selected
+                        ? "border-primary/50 bg-primary/5"
+                        : "border-border"
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFishVoiceId(v.id);
+                        setFishResult(null);
+                        setFishError(null);
+                      }}
+                      aria-pressed={selected}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className="block text-sm font-medium">
+                        {v.name}
+                        {selected && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            Selected
+                          </span>
+                        )}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {v.gender === "female" ? "Female" : "Male"} ·{" "}
+                        {v.languages.join("/").toUpperCase()} · {v.author} ·{" "}
+                        {v.tags.join(", ")}
+                      </span>
+                    </button>
+                    {previewing ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/60 transition-colors"
+                        onClick={stopFishPreview}
+                      >
+                        <Square className="w-4 h-4" /> Stop
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/60 transition-colors disabled:opacity-60"
+                        onClick={() => playFishPreview(v)}
+                        disabled={fishPreviewVoiceId !== null}
+                      >
+                        <Play className="w-4 h-4" /> Preview
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {fishPreviewError && (
+              <p role="alert" className="mt-2 text-xs text-red-500">
+                {fishPreviewError}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className={studioPrimaryButtonClass}
+                onClick={generateFish}
+                disabled={
+                  !text.trim() ||
+                  fishGenerating ||
+                  text.length > FISH_GENERATE_MAX_CHARS
+                }
+              >
+                {fishGenerating ? (
+                  <CircleNotch className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileAudio className="w-4 h-4" />
+                )}
+                {fishGenerating
+                  ? "Generating…"
+                  : `Generate MP3 with ${fishVoice?.name ?? "Fish"}`}
+              </button>
+              <span className="text-xs text-muted-foreground">
+                Fish generation is limited to 5,000 characters per request
+                (3 per minute, 20 per day).
+              </span>
+            </div>
+            {text.length > FISH_GENERATE_MAX_CHARS && (
+              <p role="alert" className="mt-1.5 text-xs text-red-500">
+                This text is {text.length.toLocaleString()} characters —
+                Fish generation accepts up to 5,000. Shorten it, or use
+                Kokoro export above.
+              </p>
+            )}
+            {fishError && (
+              <p role="alert" className="mt-2 text-xs text-red-500">
+                {fishError}
+              </p>
+            )}
+            {fishResult && (
+              <div className="mt-3 space-y-2">
+                <audio controls src={fishResult.url} className="w-full" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={fishResult.url}
+                    download="voiceover-fish.mp3"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted/60 transition-colors"
+                  >
+                    <DownloadSimple className="w-4 h-4" /> Download MP3
+                  </a>
+                  <span className="text-xs text-muted-foreground">
+                    {fishResult.voiceName} · Fish Audio ·{" "}
+                    {(fishResult.sizeBytes / 1024).toFixed(0)} KB
+                  </span>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 
