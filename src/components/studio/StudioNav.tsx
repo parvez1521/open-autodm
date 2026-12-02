@@ -5,9 +5,8 @@
  * layout from the Studio restructure).
  *
  * A grouped vertical sidebar on large screens — Overview / Create /
- * Grow / Library — that collapses to a horizontally scrolling row of
- * the same groups on smaller screens. Every entry is a live route:
- * the tools, and the four library surfaces as tabs of /studio/library.
+ * Grow — that collapses to a horizontally scrolling row of the same
+ * groups on smaller screens. Every entry is a live route to a Studio tool.
  */
 
 import Link from "next/link";
@@ -22,11 +21,6 @@ import {
   Presentation,
   FileMagnifyingGlass,
   Books,
-  FolderOpen,
-  Images,
-  FilmSlate,
-  MusicNote,
-  Smiley,
 } from "@/components/phosphor";
 import { cn } from "@/lib/utils";
 
@@ -64,20 +58,9 @@ const GROUPS: NavGroup[] = [
       { name: "Prompt Library", href: "/studio/prompts", icon: Books },
     ],
   },
-  {
-    label: "Library",
-    entries: [
-      { name: "Stock Images", href: "/studio/library?tab=images", icon: Images },
-      { name: "Stock Videos", href: "/studio/library?tab=videos", icon: FilmSlate },
-      { name: "Stock Audio", href: "/studio/library?tab=audio", icon: MusicNote },
-      { name: "Meme Library", href: "/studio/library?tab=memes", icon: Smiley },
-      { name: "Projects", href: "/studio/projects", icon: FolderOpen },
-    ],
-  },
 ];
 
 function Entry({ entry, pathname }: { entry: NavEntry; pathname: string }) {
-  // Library entries carry a ?tab= query; active state compares paths only.
   const entryPath = entry.href.split("?")[0] ?? entry.href;
   const isActive =
     entryPath === "/studio" ? pathname === "/studio" : pathname.startsWith(entryPath);

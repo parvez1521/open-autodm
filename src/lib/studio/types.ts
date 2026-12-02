@@ -124,7 +124,7 @@ export interface StudioProject {
   summary: string;
   /** JSON-serialisable snapshot of the tool output. */
   payload: unknown;
-  /** Free-form labels (S3). "meme" membership drives the Meme Library view. */
+  /** Free-form labels (S3). */
   tags?: string[];
 }
 
@@ -342,30 +342,4 @@ export interface Deck {
 /** Payload saved to Projects for a presentation deck. */
 export interface DeckProjectPayload {
   deck: Deck;
-}
-
-// ── S3: Stock Libraries ────────────────────────────────────────────
-
-export type StockSource = "pexels" | "openverse";
-export type StockMedia = "image" | "video" | "audio";
-
-/**
- * A saved stock REFERENCE. Projects stores the provider URL and the
- * credit/licence metadata only — the file itself stays on the
- * provider's CDN. The Studio never re-hosts stock media as its own
- * library (the providers' terms forbid standalone redistribution).
- */
-export interface StockReferencePayload {
-  source: StockSource;
-  media: StockMedia;
-  title: string;
-  /** The item's page on the provider's site. */
-  pageUrl: string;
-  /** Direct asset/stream URL on the provider's CDN. */
-  assetUrl: string;
-  creator: string;
-  creatorUrl?: string;
-  /** Licence label + link (Openverse items; Pexels uses its licence). */
-  licenseName?: string;
-  licenseUrl?: string;
 }

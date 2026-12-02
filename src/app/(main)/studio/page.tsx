@@ -8,8 +8,6 @@ import {
   Presentation,
   FileMagnifyingGlass,
   Books,
-  Images,
-  FolderOpen,
   ArrowRight,
 } from "@/components/phosphor";
 import { cn } from "@/lib/utils";
@@ -129,23 +127,6 @@ const DIRECTORY = [
       },
     ],
   },
-  {
-    label: "Library",
-    tools: [
-      {
-        name: "Stock Libraries",
-        blurb: "Free stock images, videos and audio with their credits attached, plus your own meme collection.",
-        href: "/studio/library",
-        icon: Images,
-      },
-      {
-        name: "Projects",
-        blurb: "Everything you save from the Studio tools, kept on this device.",
-        href: "/studio/projects",
-        icon: FolderOpen,
-      },
-    ],
-  },
 ];
 
 export default function StudioHomePage() {
@@ -163,8 +144,7 @@ export default function StudioHomePage() {
           The Creator Studio is a set of dedicated tools that take a video from a
           rough topic to a publish-ready package: score the niche, pick the idea,
           write the script, add a voiceover and finish with
-          SEO, each tool on its own page, with stock libraries and your saved
-          projects alongside. Follow the five-step workflow below, or jump straight
+          SEO, each tool on its own page. Follow the five-step workflow below, or jump straight
           to the tool you need from the directory.
         </p>
       </section>

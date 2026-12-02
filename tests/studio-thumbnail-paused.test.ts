@@ -45,8 +45,6 @@ describe("Thumbnail Editor paused (owner decision 2026-11-07)", () => {
 
   it("no Studio page routes or hands off into the editor", () => {
     for (const rel of [
-      "app/(main)/studio/library/page.tsx",
-      "app/(main)/studio/projects/page.tsx",
       "app/(main)/studio/prompts/page.tsx",
     ]) {
       expect(read(rel), rel).not.toContain("/studio/thumbnail");

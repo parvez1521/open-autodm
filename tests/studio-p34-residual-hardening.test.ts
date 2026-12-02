@@ -256,38 +256,12 @@ describe('Programme 34 §2 — structural checks precede serialization for objec
     // Owner decision (2026-11-07): the Thumbnail Editor is PAUSED on
     // the preview — hidden from navigation, directory and landing, its
     // route redirected by middleware, and the Projects hand-off button
-    // removed. The Projects page must therefore not reference the
-    // editor route at all while paused; the hand-off store itself
-    // (lib/studio/handoff.ts) is untouched and returns with the
-    // editor. When the editor is restored, this half reverts to
-    // pinning the guarded hand-off ('if (doc) {' + setThumbnail).
-    const projectsPage = readSrc('src/app/(main)/studio/projects/page.tsx');
-    expect(projectsPage).not.toContain('/studio/thumbnail');
+    // removed. The Projects page itself was removed by owner order
+    // (2026-12-02), so there is no page left to pin here; the hand-off
+    // store itself (lib/studio/handoff.ts) is untouched and returns
+    // with the editor. When the editor is restored, this half reverts
+    // to pinning the guarded hand-off ('if (doc) {' + setThumbnail).
     expect(readSrc('src/lib/studio/handoff.ts')).toContain('setThumbnail');
-  });
-});
-
-// ── §3 quota terminology (source pins) ─────────────────────────────
-
-describe('Programme 34 §3 — Openverse cap terminology is per-instance (source pins)', () => {
-  it('the helper is named and documented as a per-instance counter', () => {
-    const src = readSrc('src/lib/studio/openverseQuota.ts');
-    expect(src).toContain('export function createPerInstanceDailyCap');
-    expect(src).toContain('PER-INSTANCE');
-    expect(src).toContain('not a\n * deployment-wide cap');
-    expect(src).not.toContain('createDailyGlobalCap');
-    expect(src).not.toContain('app-global');
-  });
-
-  it('the route and client use the per-instance name; "app-global" is gone from the Studio sources', () => {
-    const route = readSrc('src/app/api/studio/openverse/route.ts');
-    expect(route).toContain('createPerInstanceDailyCap');
-    expect(route).toContain('perInstanceCap');
-    expect(route).not.toContain('globalCap');
-    expect(route).not.toContain('app-global');
-    const client = readSrc('src/lib/studio/openverse.ts');
-    expect(client).toContain('per-instance');
-    expect(client).not.toContain('app-global');
   });
 });
 

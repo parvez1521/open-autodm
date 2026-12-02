@@ -199,8 +199,6 @@ describe('Programme 32 §1 — Studio pages surface save failures (source pins)'
     'src/app/(main)/studio/thumbnail/page.tsx',
     'src/app/(main)/studio/presentations/page.tsx',
     'src/app/(main)/studio/ideas/page.tsx',
-    'src/app/(main)/studio/library/page.tsx',
-    'src/app/(main)/studio/projects/page.tsx',
   ];
   for (const page of pages) {
     it(`${page} shows the shared failure message in an alert on persist failure`, () => {
