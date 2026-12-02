@@ -30,7 +30,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Instagram Lead Generation: Turn Comments into Leads with Auto DM";
 const DESCRIPTION =
-  "Instagram lead generation that turns commenters into leads: keyword comment → public reply → DM with your lead magnet → follow-up. Unlimited DMs on every plan, Free to start.";
+  "Instagram lead generation that turns commenters into leads: keyword comment → public reply → DM with your lead magnet → follow-up. 1,000 DMs a month on Free, unlimited on paid plans.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -70,7 +70,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "How much does Instagram lead generation cost?",
-    a: "The Free plan is ₹0 and includes unlimited DMs and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
+    a: "The Free plan is ₹0 and includes 1,000 DMs a month and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts, unlimited DMs and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
   },
 ];
 

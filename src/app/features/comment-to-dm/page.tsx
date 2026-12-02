@@ -63,7 +63,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is there a DM limit?",
-    a: "No. DMs are unlimited on every plan, Free included, and automations are unlimited too. The built-in safety caps still apply: at most 180 DMs per hour, the 24-hour messaging window checked before every send, and 1 DM per person per automation per day.",
+    a: "No. DMs are unlimited on paid plans — the Free plan includes 1,000 DMs a month — and automations are unlimited too. The built-in safety caps still apply: at most 180 DMs per hour, the 24-hour messaging window checked before every send, and 1 DM per person per automation per day.",
   },
 ];
 
@@ -337,8 +337,7 @@ export default function CommentToDmFeaturePage() {
                 ))}
               </ul>
               <p className="mt-8 text-[15px] leading-relaxed text-muted-foreground">
-                These caps protect your account, not your invoice. DMs and
-                automations are unlimited on every plan, so a Reel that goes
+                These caps protect your account, not your invoice. DMs are unlimited on paid plans (1,000 a month on Free) and automations are unlimited on every plan, so a Reel that goes
                 viral is a good day, not a bigger bill, and the caps are the
                 same on Free as on Pro.
               </p>
@@ -386,7 +385,7 @@ export default function CommentToDmFeaturePage() {
               <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
                 <p>
                   Comment-to-DM runs on the Free plan at ₹0: one Instagram
-                  account, unlimited DMs and unlimited automations, no card
+                  account, 1,000 DMs a month and unlimited automations, no card
                   needed. Paid plans add accounts, from ₹299 a month, and
                   more AI drafting, Script Writer and follow-ups. Every paid
                   plan begins with a 30-day free trial, no card upfront. See the full comparison on the{" "}
@@ -402,7 +401,7 @@ export default function CommentToDmFeaturePage() {
               </div>
               <ul className="mt-8 space-y-3">
                 {[
-                  "Free ₹0: 1 account, unlimited DMs and automations",
+                  "Free ₹0: 1 account, 1,000 DMs a month and unlimited automations",
                   "Growth ₹500 a month: 3 accounts",
                   "Pro ₹799 a month: 5 accounts",
                 ].map((line) => (

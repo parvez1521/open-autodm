@@ -28,7 +28,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Auto Reply Instagram Comments: Public Replies That Start DMs";
 const DESCRIPTION =
-  "Auto reply to Instagram comments with a public reply and a DM follow-up. Answer every keyword comment instantly, show viewers commenting works, unlimited DMs on every plan.";
+  "Auto reply to Instagram comments with a public reply and a DM follow-up. Answer every keyword comment instantly, show viewers commenting works, 1,000 DMs a month on Free, unlimited on paid plans.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -68,7 +68,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "How much does auto reply cost?",
-    a: "The Free plan is ₹0 and includes unlimited DMs and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
+    a: "The Free plan is ₹0 and includes 1,000 DMs a month and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts, unlimited DMs and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
   },
 ];
 

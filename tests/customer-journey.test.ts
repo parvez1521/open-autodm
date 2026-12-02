@@ -155,15 +155,17 @@ describe('prototype pages under default flags (signup open since 2026-11-30)', (
     // Owner instruction, 2026-11-08 ~19:38 IST: ONE currency per
     // visitor (the server render is the INR default — no $ figure
     // may appear alongside), monthly only (no annual text), Free
-    // carries unlimited auto DMs and the limited Studio.
+    // carries 1,000 auto DMs/month and the limited Studio (owner
+    // decision, 2026-12-02 — reversing the 2026-11-09 removal of
+    // all DM caps for the Free plan only; paid plans stay unlimited).
     expect(html).not.toContain('$5');
     expect(html).not.toContain('$9');
     expect(html).not.toContain('$15');
     expect(html).not.toContain('Annual');
-    // Owner decision, 2026-11-09: DM caps removed — no plan shows a
-    // DM number any more; the fact line reads "Unlimited".
+    // Owner decision, 2026-12-02: Free shows its 1,000/month cap
+    // ("1,000 auto DMs / month"); paid plans still read "Unlimited".
     expect(html).toContain('Unlimited auto DMs / month');
-    expect(html).not.toContain('1,000 auto DMs / month');
+    expect(html).toContain('1,000 auto DMs / month');
     expect(html).toContain('Creator Studio (limited)');
     expect(html).toContain('Custom pricing');
     expect(html).toContain('For Business / Agency');

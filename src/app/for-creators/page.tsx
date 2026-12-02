@@ -13,7 +13,7 @@ import { PLANS } from "@/lib/billing/catalogue";
 
 /**
  * /for-creators — landing page for creators (SEO pass, 2026-12-01).
- * Only shipped product facts: Free ₹0, 1 account, unlimited DMs and
+ * Only shipped product facts: Free ₹0, 1 account, 1,000 DMs a month and
  * unlimited automations; Starter ₹299 / Growth ₹500 / Pro ₹799;
  * 30-day no-card trial on paid plans;
  * official Meta API, exactly three permissions, approved by Meta for
@@ -23,7 +23,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Instagram DM Automation for Creators";
 const DESCRIPTION =
-  "When someone comments your keyword, OpenDM sends them your guide, preset or link in a DM, automatically. Free plan: 1 account, unlimited DMs and automations.";
+  "When someone comments your keyword, OpenDM sends them your guide, preset or link in a DM, automatically. Free plan: 1 account, 1,000 DMs a month and unlimited automations.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -59,7 +59,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "What if my Reel goes viral? Does Free stop sending?",
-    a: "No. DMs are unlimited on the Free plan, and automations are unlimited too, so a viral Reel does not switch the automation off or raise your bill. The limits that still apply are the safety caps: at most 180 DMs per hour, the 24-hour messaging window, and one DM per person per automation per day.",
+    a: "No — not until the Free plan's 1,000 DMs a month are used. Automations are unlimited, so a viral Reel does not switch the automation off; the DM allowance is 1,000 a month on Free and unlimited on paid plans. The safety caps still apply either way: at most 180 DMs per hour, the 24-hour messaging window, and one DM per person per automation per day.",
   },
 ];
 
@@ -180,8 +180,7 @@ export default function ForCreatorsPage() {
               at 2am, no missed leads in the comments.
             </p>
             <p className="mt-4 text-sm font-medium leading-relaxed">
-              Free plan: 1 Instagram account, unlimited DMs and unlimited
-              automations. No card needed.
+              Free plan: 1 Instagram account, 1,000 DMs a month and unlimited automations. No card needed.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <span className="conic-glow-pill">
@@ -393,8 +392,7 @@ export default function ForCreatorsPage() {
               <RevealRule className="mt-6 max-w-24" />
               <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
                 <p>
-                  One account is free, with unlimited DMs and unlimited
-                  automations, and that is enough for most creators starting
+                  One account is free, with 1,000 DMs a month and unlimited automations, and that is enough for most creators starting
                   out. There is no card asked upfront, and the Free plan
                   covers the whole loop: comment, reply, DM, analytics.
                 </p>
@@ -453,7 +451,7 @@ export default function ForCreatorsPage() {
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                 Create the free account, connect Instagram, and put your first
-                keyword live in minutes. One account, unlimited DMs, no card.
+                keyword live in minutes. One account, 1,000 DMs a month, no card.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <a

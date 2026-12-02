@@ -20,8 +20,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * shaped sections, plan guidance, legality, FAQ + schema) with
  * entirely original copy and only shipped product facts: Free ₹0,
  * Starter ₹299 / Growth ₹500 / Pro ₹799, Enterprise custom;
- * accounts 1/1/3/5; unlimited DMs and unlimited automations on
- * every plan; 30-day no-card trial on paid plans; official Meta
+ * accounts 1/1/3/5; DMs unlimited on paid plans (1,000 a month on
+ * Free) and unlimited automations on every plan; 30-day no-card trial on paid plans; official Meta
  * API with exactly three permissions. No ratings, no reviews,
  * no testimonials — the schema mirrors the visible page.
  */
@@ -47,7 +47,7 @@ const AUTO_DM_FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is open-autoDM free?",
-    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs, and the limited Creator Studio. Paid plans start at ₹299/mo, and every paid plan begins with a 30-day free trial, no card upfront.",
+    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, 1,000 DMs a month, and the limited Creator Studio. Paid plans start at ₹299/mo, and every paid plan begins with a 30-day free trial, no card upfront.",
   },
   {
     q: "Are auto DMs safe for my Instagram account?",
@@ -67,7 +67,7 @@ const AUTO_DM_FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is there a limit on DMs?",
-    a: "No. DMs are unlimited on every plan, Free included, and automations are unlimited too — there is no per-message billing. The built-in safety caps (180 DMs per hour, the 24-hour window) still apply, because they protect your account, not your invoice.",
+    a: "No. DMs are unlimited on paid plans — the Free plan includes 1,000 DMs a month — and automations are unlimited too — there is no per-message billing. The built-in safety caps (180 DMs per hour, the 24-hour window) still apply, because they protect your account, not your invoice.",
   },
   {
     q: "Do I need to give my Instagram password?",
@@ -79,7 +79,7 @@ const KEY_FACTS: [string, string][] = [
   ["Platform", "Instagram — Reels and posts"],
   ["Trigger", "A keyword comment (or every comment, if you choose)"],
   ["What sends", "A public reply under the comment + a DM with your link or button"],
-  ["DMs", "Unlimited on every plan, Free included"],
+  ["DMs", "1,000/month on Free, unlimited on paid plans"],
   ["Automations", "Unlimited on every plan"],
   ["Price", "Free plan · paid plans from ₹299/mo"],
   ["Trial", "30 days free on paid plans, no card needed"],
@@ -107,8 +107,8 @@ const USE_CASES: { title: string; body: string }[] = [
 
 const WHY_POINTS: { title: string; body: string }[] = [
   {
-    title: "Unlimited DMs, honestly",
-    body: "No per-message charges and no hidden tiers. A Reel that goes viral is a good day, not a bigger bill.",
+    title: "DMs, honestly",
+    body: "No per-message charges and no hidden tiers. Paid plans include unlimited DMs; the Free plan includes 1,000 a month. A Reel that goes viral is a good day, not a bigger bill — upgrade when you outgrow the free allowance.",
   },
   {
     title: "Unlimited automations",
@@ -364,8 +364,9 @@ export default function AutoDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Start Free if you run one account and want the loop working today.
-                Move up when you add accounts or teammates — DMs and automations
-                stay unlimited on every tier. Every paid plan starts with a
+                Move up when you add accounts or teammates — automations
+                stay unlimited on every tier, and DMs are unlimited on paid
+                plans (1,000 a month on Free). Every paid plan starts with a
                 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
@@ -392,7 +393,11 @@ export default function AutoDmPage() {
                           : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
-                      <td className="px-5 py-4">Unlimited</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited DMs/month, unlimited automations"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month, unlimited automations`}
+                      </td>
                     </tr>
                   ))}
                   {enterprise && (

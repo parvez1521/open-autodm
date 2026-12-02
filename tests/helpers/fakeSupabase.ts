@@ -104,6 +104,7 @@ class FakeBuilder implements PromiseLike<QueryResult> {
   private readonly filters: RecordedFilter[] = [];
   private payload: FakeRow | FakeRow[] | null = null;
   private countOption: string | null = null;
+  private headOnly = false;
   private orderSpec: { column: string; ascending: boolean } | null = null;
   private limitN: number | null = null;
   private rangeSpec: { from: number; to: number } | null = null;
@@ -115,10 +116,15 @@ class FakeBuilder implements PromiseLike<QueryResult> {
     private readonly table: string
   ) {}
 
-  select(_columns?: string): this {
+  select(_columns?: string, options?: { count?: string; head?: boolean }): this {
     // After insert(), PostgREST chains .select() to return the row - the op
     // stays 'insert' and single()/maybeSingle() resolve the inserted row.
     // After update()/upsert(), .select() returns the affected rows.
+    // Count-only selects (monthly DM cap counter, 2026-12-02) pass
+    // { count: 'exact', head: true }: the count is computed over the
+    // matched rows and no row data is returned, mirroring PostgREST.
+    if (options?.count) this.countOption = options.count;
+    if (options?.head) this.headOnly = true;
     if (this.op === 'update' || this.op === 'upsert') this.wantsReturning = true;
     return this;
   }
@@ -232,6 +238,7 @@ class FakeBuilder implements PromiseLike<QueryResult> {
         }
         if (this.limitN !== null) rows = rows.slice(0, this.limitN);
         if (this.rangeSpec) rows = rows.slice(this.rangeSpec.from, this.rangeSpec.to + 1);
+        if (this.countOption === 'exact') return ok(this.headOnly ? [] : rows, rows.length);
         return ok(rows);
       }
       case 'insert': {

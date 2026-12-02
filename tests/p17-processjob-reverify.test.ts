@@ -529,3 +529,77 @@ describe('(c) scheduled follow-up pair validation', () => {
     expect(fake.rows('dm_jobs')[0]!['status']).toBe('sent');
   });
 });
+
+// ── Monthly DM cap (Free 1,000/month, owner decision 2026-12-02) ──────────
+// The cap gate sits in processAutoDmJob after the pre-send guards
+// (window / dedup / inactive / opt-out) and before the rate limit,
+// token decrypt and the comment private-reply reservation — so a
+// capped job sends nothing, holds no reservation and consumes no
+// rate-limit slot. The seed below uses day 2 of the CURRENT UTC
+// month so the rows always fall inside the counted month, whatever
+// month the suite runs in.
+describe('monthly DM cap: Free workspace at 1,000 sent DMs this month', () => {
+  function seedSentDmJobs(n: number): void {
+    const now = new Date();
+    const sentAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 2, 10, 0, 0)).toISOString();
+    fake.replaceRows(
+      'dm_jobs',
+      Array.from({ length: n }, (_, i) => ({
+        id: `sent-${i}`,
+        automation_id: 'auto-A',
+        instagram_account_id: 'acct-A',
+        workspace_id: WS_A,
+        trigger_type: 'comment',
+        trigger_user_id: `fan-${i}`,
+        trigger_event_id: `evt-${i}`,
+        trigger_timestamp: sentAt,
+        status: 'sent',
+        error_message: null,
+        attempts: 1,
+        sent_at: sentAt,
+        created_at: sentAt,
+        updated_at: sentAt,
+      })),
+    );
+  }
+
+  function ownJobRow(): FakeRow {
+    const row = fake.rows('dm_jobs').find((r) => r['trigger_event_id'] === 'cmt-1');
+    expect(row, 'own dm_jobs row (cmt-1) must exist').toBeDefined();
+    return row!;
+  }
+
+  it('at exactly 1,000 sent: 0 sends, no reservation, job skipped with the cap reason', async () => {
+    seedTwoTenants();
+    seedSentDmJobs(1000);
+    await processAutoDmJob(jobPayload(), 1);
+    expectNoSends();
+    expect(fake.rows('dm_sent_log')).toHaveLength(0);
+    expect(fake.rows('comment_private_reply_reservations')).toHaveLength(0);
+    expect(ownJobRow()['status']).toBe('skipped');
+    expect(String(ownJobRow()['error_message'])).toContain('Free plan includes up to 1000 DMs');
+  });
+
+  it('control: 999 sent: the 1,000th DM goes out and the job marks sent', async () => {
+    seedTwoTenants();
+    seedSentDmJobs(999);
+    await processAutoDmJob(jobPayload(), 1);
+    expect(totalSends()).toBeGreaterThan(0);
+    expect(ownJobRow()['status']).toBe('sent');
+  });
+
+  it('owner bypass: the forever-free owner sends at 1,000 used (owner, 2026-11-15)', async () => {
+    const previous = process.env['OWNER_USER_ID'];
+    process.env['OWNER_USER_ID'] = OWNER_A;
+    try {
+      seedTwoTenants();
+      seedSentDmJobs(1000);
+      await processAutoDmJob(jobPayload(), 1);
+      expect(totalSends()).toBeGreaterThan(0);
+      expect(ownJobRow()['status']).toBe('sent');
+    } finally {
+      if (previous === undefined) delete process.env['OWNER_USER_ID'];
+      else process.env['OWNER_USER_ID'] = previous;
+    }
+  });
+});

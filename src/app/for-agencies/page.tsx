@@ -15,8 +15,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * /for-agencies — landing page for agencies (SEO pass, 2026-12-01).
  * Only shipped product facts: Free ₹0 / Starter ₹299 / Growth ₹500 /
  * Pro ₹799, Enterprise custom; accounts 1/1/3/5, Enterprise custom
- * (25 in the catalogue); unlimited DMs and unlimited automations on
- * every plan; 30-day no-card trial on paid plans; official Meta API,
+ * (25 in the catalogue); DMs unlimited on paid plans (1,000 a month
+ * on Free) and unlimited automations on every plan; 30-day no-card trial on paid plans; official Meta API,
  * exactly three permissions, approved
  * by Meta for Instagram. Workspace isolation is verified in
  * src/lib/tenancy (reads filtered by workspace_id, cross-workspace
@@ -49,11 +49,11 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Do I pay per contact or per account?",
-    a: "Per account, not per contact. Every plan includes unlimited DMs and unlimited automations, so a client whose Reel goes viral does not raise your bill. There is no per-seat pricing either: the plan price is set by how many Instagram accounts you connect.",
+    a: "Per account, not per contact. Every plan includes unlimited automations; DMs are unlimited on paid plans and 1,000 a month on Free, so a client whose Reel goes viral does not raise your bill. There is no per-seat pricing either: the plan price is set by how many Instagram accounts you connect.",
   },
   {
     q: "Can I test OpenDM on one client before paying?",
-    a: "Yes. The Free plan costs ₹0 and needs no card: one Instagram account, unlimited DMs and unlimited automations, with the same safety caps as the paid plans. Set the client's keyword up, test it from a second account, and move to Growth or Pro only when the second client is added.",
+    a: "Yes. The Free plan costs ₹0 and needs no card: one Instagram account, 1,000 DMs a month and unlimited automations, with the same safety caps as the paid plans. Set the client's keyword up, test it from a second account, and move to Growth or Pro only when the second client is added.",
   },
   {
     q: "Is there an agency discount or commission?",
@@ -203,8 +203,7 @@ export default function ForAgenciesPage() {
               test the flow on one account before you bring clients in.
             </p>
             <p className="mt-4 text-sm font-medium leading-relaxed">
-              Free plan: 1 Instagram account, unlimited DMs and unlimited
-              automations. No card needed.
+              Free plan: 1 Instagram account, 1,000 DMs a month and unlimited automations. No card needed.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <span className="conic-glow-pill">
@@ -238,8 +237,7 @@ export default function ForAgenciesPage() {
               <p className="mt-6 text-[15px] leading-relaxed text-muted-foreground">
                 The cost question for an agency is simple: how many client
                 accounts are live? The plan price follows that number, and
-                nothing else. DMs and automations are unlimited on every
-                plan, so a client whose Reel goes viral does not raise the
+                nothing else. DMs are unlimited on paid plans (1,000 a month on Free) and automations are unlimited on every plan, so a client whose Reel goes viral does not raise the
                 bill, and there is no per-seat pricing to negotiate as the
                 team grows. Every paid plan starts with a 30-day free trial,
                 no card upfront.
@@ -493,7 +491,7 @@ export default function ForAgenciesPage() {
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                 Create the free account, connect one client Instagram account,
-                and put a keyword live. One account, unlimited DMs, no card,
+                and put a keyword live. One account, 1,000 DMs a month, no card,
                 and the same safety caps as every paid plan.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">

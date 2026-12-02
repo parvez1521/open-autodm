@@ -92,7 +92,7 @@ export default function OpengraphImage() {
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 26 }}>
             <span style={{ fontWeight: 700 }}>Free plan</span>
             <span style={{ color: "#EC4899", fontWeight: 800 }}>·</span>
-            <span>Unlimited DMs</span>
+            <span>1,000 DMs/mo</span>
             <span style={{ color: "#EC4899", fontWeight: 800 }}>·</span>
             <span>Unlimited automations</span>
           </div>

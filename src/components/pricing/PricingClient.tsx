@@ -52,9 +52,10 @@
  *    five key facts. The dense capability-notes lists that used
  *    to fill the columns moved out; the full limit-by-limit
  *    detail still lives in the comparison table below.
- *  - Auto DMs are UNLIMITED on every plan (owner decision,
- *    2026-11-09 — the per-plan DM caps were removed); Free's
- *    Creator Studio stays limited, paid plans keep the full
+ *  - Auto DMs are UNLIMITED on paid plans; the Free plan is capped
+ *    at 1,000 DMs/month (owner decision, 2026-12-02 — reversing the
+ *    2026-11-09 removal of all DM caps for the Free plan only).
+ *    Free's Creator Studio stays limited, paid plans keep the full
  *    Studio.
  * All figures come from lib/billing/catalogue.
  *

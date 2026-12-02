@@ -16,7 +16,7 @@
  *  - The usage counters count only is_active rows, scoped by
  *    workspace or user as the routes use them.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createFakeSupabase } from './helpers/fake-supabase';
 import {
@@ -26,6 +26,10 @@ import {
   countUserInstagramAccounts,
   countWorkspaceActiveAutomations,
   countWorkspaceInstagramAccounts,
+  countWorkspaceDmsThisMonth,
+  countUserDmsThisMonth,
+  monthStartUtc,
+  resolveOwnerFree,
 } from '@/lib/entitlements/guard';
 
 const WS = '50000000-0000-4000-8000-000000000001';
@@ -170,6 +174,74 @@ describe('entitlement guard — flag on enforces the resolved plan', () => {
     expect(gate.check?.planId).toBe('free');
     expect(gate.check?.limit).toBeNull();
   });
+
+  // Owner decision, 2026-12-02: Free is capped at 1,000 DMs/month
+  // (reversing the 2026-11-09 removal for Free only); paid plans
+  // stay unlimited.
+  it('Free + 999 DMs used ⇒ allowed (one more fits the 1,000 cap)', async () => {
+    const fake = createFakeSupabase();
+    const gate = await evaluateEntitlementGate(fake.client as unknown as SupabaseClient, {
+      dimension: 'dmsPerMonth',
+      env: ON,
+      resolveContext: async () => ({ workspaceId: WS, usage: { dmsThisMonth: 999 } }),
+    });
+    expect(gate.blocked).toBe(false);
+    expect(gate.check?.planId).toBe('free');
+    expect(gate.check?.limit).toBe(1000);
+    expect(gate.check?.used).toBe(999);
+  });
+
+  it('Free + 1,000 DMs used ⇒ blocked with a plan-limit refusal (403 PLAN_LIMIT_REACHED)', async () => {
+    const fake = createFakeSupabase();
+    const gate = await evaluateEntitlementGate(fake.client as unknown as SupabaseClient, {
+      dimension: 'dmsPerMonth',
+      env: ON,
+      resolveContext: async () => ({ workspaceId: WS, usage: { dmsThisMonth: 1000 } }),
+    });
+    expect(gate.blocked).toBe(true);
+    expect(gate.check?.planId).toBe('free');
+    expect(gate.check?.limit).toBe(1000);
+    expect(gate.check?.reason).toBe('at-limit');
+    expect(gate.message).toBe('Your Free plan includes up to 1000 DMs. Upgrade your plan to add more.');
+
+    const res = planLimitResponse(gate);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { code?: string; error?: string; dimension?: string; limit?: number; used?: number };
+    expect(body.code).toBe('PLAN_LIMIT_REACHED');
+    expect(body.dimension).toBe('dmsPerMonth');
+    expect(body.limit).toBe(1000);
+    expect(body.used).toBe(1000);
+  });
+
+  it('paid tier DM volume ⇒ allowed at any count (paid plans stay unlimited)', async () => {
+    const fake = createFakeSupabase({ subscriptions: [subRow()] });
+    const gate = await evaluateEntitlementGate(fake.client as unknown as SupabaseClient, {
+      dimension: 'dmsPerMonth',
+      env: ON,
+      resolveContext: async () => ({ workspaceId: WS, usage: { dmsThisMonth: 999_999 } }),
+    });
+    expect(gate.blocked).toBe(false);
+    expect(gate.check?.planId).toBe('creator-pro');
+    expect(gate.check?.limit).toBeNull();
+  });
+
+  it('ownerFree ⇒ passes without resolving context (owner, 2026-11-15)', async () => {
+    const fake = createFakeSupabase();
+    let resolved = false;
+    const gate = await evaluateEntitlementGate(fake.client as unknown as SupabaseClient, {
+      dimension: 'dmsPerMonth',
+      env: ON,
+      ownerFree: true,
+      resolveContext: async () => {
+        resolved = true;
+        return { workspaceId: WS, usage: { dmsThisMonth: 999_999 } };
+      },
+    });
+    expect(gate.blocked).toBe(false);
+    expect(gate.check).toBeNull();
+    expect(gate.message).toBeNull();
+    expect(resolved).toBe(false);
+  });
 });
 
 describe('entitlement guard — usage counters', () => {
@@ -192,5 +264,91 @@ describe('entitlement guard — usage counters', () => {
     expect(await countUserInstagramAccounts(db, USER)).toBe(2);
     expect(await countWorkspaceActiveAutomations(db, WS)).toBe(1);
     expect(await countUserActiveAutomations(db, USER)).toBe(2);
+  });
+
+  // Monthly DM counters (Free cap 1,000/month, owner 2026-12-02):
+  // only dm_jobs rows marked 'sent' inside the current calendar
+  // month count — queued rows, last month's sends and other
+  // workspaces' sends do not.
+  it('countWorkspaceDmsThisMonth counts only this-month sent rows for the workspace', async () => {
+    const now = new Date('2026-12-15T12:00:00Z');
+    expect(monthStartUtc(now)).toBe('2026-12-01T00:00:00.000Z');
+    const fake = createFakeSupabase({
+      dm_jobs: [
+        { id: 'j1', workspace_id: WS, status: 'sent', sent_at: '2026-12-02T10:00:00.000Z' },
+        { id: 'j2', workspace_id: WS, status: 'sent', sent_at: '2026-12-14T23:59:59.000Z' },
+        { id: 'j3', workspace_id: WS, status: 'sent', sent_at: '2026-11-30T23:59:59.000Z' },
+        { id: 'j4', workspace_id: WS, status: 'queued', sent_at: null },
+        { id: 'j5', workspace_id: WS, status: 'failed', sent_at: null },
+        { id: 'j6', workspace_id: 'other-ws', status: 'sent', sent_at: '2026-12-03T10:00:00.000Z' },
+        { id: 'j7', workspace_id: null, status: 'sent', sent_at: '2026-12-03T10:00:00.000Z' },
+      ],
+    });
+    const db = fake.client as unknown as SupabaseClient;
+    expect(await countWorkspaceDmsThisMonth(db, WS, now)).toBe(2);
+    expect(await countWorkspaceDmsThisMonth(db, 'other-ws', now)).toBe(1);
+  });
+
+  it('countUserDmsThisMonth counts the owner’s sent rows across their automations', async () => {
+    const now = new Date('2026-12-15T12:00:00Z');
+    const fake = createFakeSupabase({
+      automations: [
+        { id: 'm1', user_id: USER, workspace_id: null },
+        { id: 'm2', user_id: USER, workspace_id: null },
+        { id: 'm3', user_id: 'someone-else', workspace_id: null },
+      ],
+      dm_jobs: [
+        { id: 'j1', automation_id: 'm1', workspace_id: null, status: 'sent', sent_at: '2026-12-02T10:00:00.000Z' },
+        { id: 'j2', automation_id: 'm2', workspace_id: null, status: 'sent', sent_at: '2026-12-05T10:00:00.000Z' },
+        { id: 'j3', automation_id: 'm2', workspace_id: null, status: 'sent', sent_at: '2026-11-20T10:00:00.000Z' },
+        { id: 'j4', automation_id: 'm3', workspace_id: null, status: 'sent', sent_at: '2026-12-02T10:00:00.000Z' },
+        { id: 'j5', automation_id: 'm1', workspace_id: null, status: 'queued', sent_at: null },
+      ],
+    });
+    const db = fake.client as unknown as SupabaseClient;
+    expect(await countUserDmsThisMonth(db, USER, now)).toBe(2);
+    expect(await countUserDmsThisMonth(db, 'someone-else', now)).toBe(1);
+    expect(await countUserDmsThisMonth(db, 'nobody', now)).toBe(0);
+  });
+});
+
+describe('entitlement guard — resolveOwnerFree (owner, 2026-11-15)', () => {
+  const ORIGINAL_ENV_ID = process.env['OWNER_USER_ID'];
+
+  afterEach(() => {
+    if (ORIGINAL_ENV_ID === undefined) delete process.env['OWNER_USER_ID'];
+    else process.env['OWNER_USER_ID'] = ORIGINAL_ENV_ID;
+  });
+
+  it('env OWNER_USER_ID decides by id alone (no auth lookup)', async () => {
+    process.env['OWNER_USER_ID'] = 'owner-1';
+    const fake = createFakeSupabase();
+    const db = fake.client as unknown as SupabaseClient;
+    expect(await resolveOwnerFree(db, 'owner-1')).toBe(true);
+    expect(await resolveOwnerFree(db, 'someone-else')).toBe(false);
+    expect(await resolveOwnerFree(db, null)).toBe(false);
+  });
+
+  it('no env id ⇒ email lookup decides (hardcoded owner email comp)', async () => {
+    delete process.env['OWNER_USER_ID'];
+    const stub = {
+      auth: {
+        admin: {
+          getUserById: async (id: string) => ({
+            data: { user: { email: id === 'owner-1' ? 'parvezsiddiqui018@gmail.com' : 'other@example.com' } },
+          }),
+        },
+      },
+    } as unknown as SupabaseClient;
+    expect(await resolveOwnerFree(stub, 'owner-1')).toBe(true);
+    expect(await resolveOwnerFree(stub, 'other-1')).toBe(false);
+  });
+
+  it('a failed email lookup resolves to false (never comps on error)', async () => {
+    delete process.env['OWNER_USER_ID'];
+    const stub = {
+      auth: { admin: { getUserById: async () => { throw new Error('auth down'); } } },
+    } as unknown as SupabaseClient;
+    expect(await resolveOwnerFree(stub, 'owner-1')).toBe(false);
   });
 });

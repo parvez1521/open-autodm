@@ -8,10 +8,11 @@
  *   pricing for Business / Agency, sold by conversation (Contact Us),
  *   never by self-serve checkout.
  * Creator Studio is included on EVERY plan — full on paid plans,
- * LIMITED on Free. Auto DMs are UNLIMITED on every plan, Free
- * included (owner decision, 2026-11-09: all per-plan DM caps —
- * Free 1,000, Starter 2,000, Growth 10,000, Pro 50,000 — removed;
- * `dmsPerMonth: null` in the catalogue below). Active automations
+ * LIMITED on Free. Auto DMs are UNLIMITED on paid plans; the Free
+ * plan is capped at 1,000 DMs/month (owner decision, 2026-12-02:
+ * the 2026-11-09 removal of all DM caps — Free 1,000, Starter
+ * 2,000, Growth 10,000, Pro 50,000 — is reversed for the Free plan
+ * only; paid plans keep `dmsPerMonth: null`). Active automations
  * are likewise UNLIMITED on every plan (owner decision, 2026-11-10:
  * the 3 / 10 / 50 / 200 / 500 per-plan caps removed;
  * `activeAutomations: null` in the catalogue below). Every
@@ -84,12 +85,14 @@ export interface PlanPrice {
  * business need is expressed as a larger number by the owner, never
  * as -1 / Infinity, so entitlement checks stay simple comparisons.
  *
- * TWO exceptions: `dmsPerMonth` (owner decision, 2026-11-09) and
- * `activeAutomations` (owner decision, 2026-11-10) are
- * `number | null`, and every plan carries `null` for both —
- * auto DMs and active automations are unlimited
- * on all plans, so there is no cap left to express as a number.
- * The entitlement service treats a null limit as always-allowed.
+ * TWO exceptions: `dmsPerMonth` (owner decision, 2026-11-09, partly
+ * reversed 2026-12-02: the Free plan is capped at 1,000 DMs/month
+ * while paid plans stay unlimited) and `activeAutomations` (owner
+ * decision, 2026-11-10) are `number | null`, and `dmsPerMonth` is
+ * `null` on paid plans only — auto DMs are unlimited on paid plans
+ * and capped at 1,000/month on Free; active automations are
+ * unlimited on all plans. The entitlement service treats a null
+ * limit as always-allowed.
  */
 export interface PlanLimits {
   workspaces: number;
@@ -103,8 +106,10 @@ export interface PlanLimits {
   activeAutomations: number | null;
   /**
    * Automated DMs sent per calendar month, per workspace.
-   * `null` = unlimited (owner decision, 2026-11-09: DM limits
-   * removed on every plan, Free included).
+   * `null` = unlimited (paid plans: owner decision, 2026-11-09 — DM
+   * limits removed; the Free plan is capped at 1,000/month, owner
+   * decision 2026-12-02, reversing the 2026-11-09 removal for Free
+   * only).
    */
   dmsPerMonth: number | null;
   /** AI drafting generations per month (drafting only — see Phase 7 scope). */
@@ -221,9 +226,12 @@ export const PLANS: readonly Plan[] = [
       // Owner decision, 2026-11-10: active automations UNLIMITED
       // on every plan (was 3 here under the 2026-11-08 rule).
       activeAutomations: null,
-      // Owner decision, 2026-11-09: auto DMs UNLIMITED on every
-      // plan (was 1,000/month here under the 2026-11-08 rule).
-      dmsPerMonth: null,
+      // Owner decision, 2026-12-02: the Free plan is capped at
+      // 1,000 auto DMs per calendar month (reversing the 2026-11-09
+      // removal of all DM caps for the Free plan only — it was
+      // 1,000/month here under the 2026-11-08 rule). Paid plans
+      // stay unlimited (dmsPerMonth: null).
+      dmsPerMonth: 1000,
       aiDraftingGenerationsPerMonth: 20,
       scriptWriterGenerationsPerMonth: 10,
       followUpsPerMonth: 100,

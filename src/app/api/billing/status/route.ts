@@ -189,6 +189,11 @@ export async function GET(request: Request): Promise<Response> {
               aiDraftingGenerationsPerMonth: null,
               scriptWriterGenerationsPerMonth: null,
               followUpsPerMonth: null,
+              // Free plan is capped at 1,000 DMs/month (owner decision,
+              // 2026-12-02) but the owner's forever-free account stays
+              // unlimited — without this the owner's own dashboard
+              // would report the Free cap for his account.
+              dmsPerMonth: null,
             }
           : entitlement.plan.limits,
         dataRetentionDays: entitlement.dataRetentionDays,

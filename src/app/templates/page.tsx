@@ -56,7 +56,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Do templates cost extra?",
-    a: "No. Templates are included on every plan, Free included. They prefill the same builder every plan uses, and DMs and automations are unlimited on every plan.",
+    a: "No. Templates are included on every plan, Free included. They prefill the same builder every plan uses, and DMs are unlimited on paid plans (1,000 a month on Free) and automations are unlimited on every plan.",
   },
 ];
 

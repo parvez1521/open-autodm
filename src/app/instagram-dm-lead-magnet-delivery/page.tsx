@@ -16,8 +16,8 @@ import { PLANS } from "@/lib/billing/catalogue";
  * 2026-12-01). How a lead magnet reaches people through Instagram
  * DMs: the manual way, the automated way, setup steps, a good DM
  * versus a bad DM, costs from PLANS, and measuring without invented
- * benchmarks. Only shipped product facts: Free ₹0 with unlimited
- * DMs and automations, follow-ups metered per plan, safety caps
+ * benchmarks. Only shipped product facts: Free ₹0 with 1,000 DMs a
+ * month and unlimited automations, follow-ups metered per plan, safety caps
  * (180 DMs/hour, 24-hour window, 1 DM per person per automation
  * per day), Private Replies within 7 days. The DM carries a link
  * and text, never a file attachment. No testimonials, no ratings,
@@ -70,7 +70,7 @@ const KEY_FACTS: [string, string][] = [
   ["Trigger", "A comment with your keyword, for example GUIDE"],
   ["What sends", "A public reply under the comment + a DM with your link"],
   ["What the DM carries", "Text and a link or button, not a file attachment"],
-  ["Cost to start", "Free plan, ₹0, unlimited DMs and automations"],
+  ["Cost to start", "Free plan, ₹0, 1,000 DMs a month and unlimited automations"],
   ["Follow-ups", "100 per month on Free, metered on paid plans"],
   ["Safety caps", "180 DMs per hour, 1 DM per person per day"],
   ["Works on", "Reels and regular posts"],
@@ -448,8 +448,7 @@ export default function LeadMagnetDeliveryPage() {
               <RevealRule className="mt-6 max-w-24" />
               <p className="mt-6 text-[15px] leading-relaxed text-muted-foreground">
                 Delivering a lead magnet through DMs starts on the Free plan
-                at ₹0: one Instagram account, unlimited DMs and unlimited
-                automations, with follow-ups metered at 100 per month. Paid
+                at ₹0: one Instagram account, 1,000 DMs a month and unlimited automations, with follow-ups metered at 100 per month. Paid
                 plans add accounts and more follow-ups. Every paid plan
                 begins with a 30-day free trial, no card upfront. When the trial ends, the account
                 returns to Free automatically and is never charged silently.
@@ -548,8 +547,7 @@ export default function LeadMagnetDeliveryPage() {
                     180 DMs per hour, the 24-hour messaging window checked
                     before every send, and 1 DM per person per automation
                     per day. A viral post does not break the caps, and it
-                    does not break the Free plan either, because DMs are
-                    unlimited on every plan.
+                    does not break the Free plan either, because DMs are unlimited on paid plans (1,000 a month on Free).
                   </span>
                 </p>
               </div>

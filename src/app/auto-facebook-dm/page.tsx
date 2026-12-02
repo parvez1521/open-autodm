@@ -33,7 +33,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Auto Facebook DM: Comment-to-DM for Facebook Pages";
 const DESCRIPTION =
-  "Auto Facebook DM answers comments on your Facebook Page with a public reply and a DM. Exact keyword matching, *ANY* for every comment, 180 DMs an hour, unlimited on every plan.";
+  "Auto Facebook DM answers comments on your Facebook Page with a public reply and a DM. Exact keyword matching, *ANY* for every comment, 180 DMs an hour, 1,000 DMs a month on Free, unlimited on paid plans.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -69,7 +69,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is there a DM limit?",
-    a: "No. DMs are unlimited on every plan, Free included, and automations are unlimited too. The safety caps still apply: at most 180 DMs per hour per Page, the private-reply window of 7 days for comments and the 24-hour messaging window for DM triggers.",
+    a: "No. DMs are unlimited on paid plans — the Free plan includes 1,000 DMs a month — and automations are unlimited too. The safety caps still apply: at most 180 DMs per hour per Page, the private-reply window of 7 days for comments and the 24-hour messaging window for DM triggers.",
   },
 ];
 
@@ -432,7 +432,7 @@ export default function AutoFacebookDmPage() {
                     auto Instagram DM page
                   </a>
                   . Both run from the same console, on the same plans, with
-                  unlimited DMs and unlimited automations on every tier.
+                  1,000 DMs a month on Free (unlimited on paid plans) and unlimited automations on every tier.
                 </p>
               </div>
             </Reveal>
@@ -449,9 +449,7 @@ export default function AutoFacebookDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Start Free and put a comment-to-DM automation on your Page
-                today. Move up when you add accounts or teammates. DMs and
-                automations stay unlimited on every tier. Every paid plan
-                starts with a 30-day free trial, no card needed.
+                today. Move up when you add accounts or teammates. Automations stay unlimited on every tier and DMs are unlimited on paid plans (1,000 a month on Free). Every paid plan starts with a 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>
@@ -477,7 +475,11 @@ export default function AutoFacebookDmPage() {
                           : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
-                      <td className="px-5 py-4">Unlimited</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited DMs/month, unlimited automations"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month, unlimited automations`}
+                      </td>
                     </tr>
                   ))}
                   {enterprise && (

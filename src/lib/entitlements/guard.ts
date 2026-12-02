@@ -51,6 +51,7 @@ import { readSaasFlags } from '../billing/flags';
 import { getPlan } from '../billing/catalogue';
 import { getWorkspaceSubscription } from '../billing/persistence';
 import { applyTrialLapse } from '../billing/trial';
+import { isInstanceOwner, isOwnerFree } from '../owner';
 import {
   checkEntitlement,
   type EntitlementCheckResult,
@@ -75,6 +76,7 @@ const PASS: EntitlementGate = { blocked: false, check: null, message: null };
 const DIMENSION_LABELS: Partial<Record<EntitlementDimension, { singular: string; plural: string }>> = {
   instagramAccounts: { singular: 'Instagram account', plural: 'Instagram accounts' },
   activeAutomations: { singular: 'active automation', plural: 'active automations' },
+  dmsPerMonth: { singular: 'DM', plural: 'DMs' },
   workspaces: { singular: 'workspace', plural: 'workspaces' },
   teamSeats: { singular: 'team seat', plural: 'team seats' },
 };
@@ -249,4 +251,94 @@ export async function countWorkspaceMembers(db: SupabaseClient, workspaceId: str
 }
 export function countUserActiveAutomations(db: SupabaseClient, userId: string): Promise<number> {
   return countActive(db, 'automations', 'user_id', userId);
+}
+
+/** First instant of the calendar month containing `now` (UTC — the server's clock, matching the catalogue's "per calendar month"). */
+export function monthStartUtc(now: Date = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+/**
+ * DMs sent this calendar month for a workspace — the usage figure
+ * for the `dmsPerMonth` dimension (Free plan capped at 1,000/month,
+ * owner decision 2026-12-02). Counts dm_jobs rows marked 'sent' in
+ * the current calendar month. dm_jobs carries a server-stamped
+ * workspace_id (Programme 18), so this is one count-only query —
+ * no row data crosses the wire. `sent_at` is always stamped when a
+ * job is marked 'sent' (processJob / processFacebookJob pass the
+ * send time), so rows without it predate the stamping and are out
+ * of the current month by construction.
+ */
+export async function countWorkspaceDmsThisMonth(
+  db: SupabaseClient,
+  workspaceId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const { count, error } = await db
+    .from('dm_jobs')
+    .select('id', { count: 'exact', head: true })
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'sent')
+    .gte('sent_at', monthStartUtc(now));
+  if (error) throw new Error(`Failed to count DMs sent this month: ${error.message}`);
+  return count ?? 0;
+}
+
+/**
+ * Same monthly DM count for a legacy account with NO workspace
+ * binding (workspace_id NULL on its automations — pre-tenancy
+ * accounts): counts the owner's sent dm_jobs across ALL their
+ * automations. Two queries (automation ids, then the count) so the
+ * shape stays plain PostgREST with no join. Only used when the
+ * workspace is unknown; workspace-bound jobs always use
+ * countWorkspaceDmsThisMonth (the catalogue's per-workspace unit).
+ */
+export async function countUserDmsThisMonth(
+  db: SupabaseClient,
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const { data: autos, error: autosError } = await db
+    .from('automations')
+    .select('id')
+    .eq('user_id', userId);
+  if (autosError) throw new Error(`Failed to list automations for DM count: ${autosError.message}`);
+  const ids = (autos ?? []).map((r) => (r as { id?: unknown }).id).filter((v): v is string => typeof v === 'string');
+  if (ids.length === 0) return 0;
+  const { count, error } = await db
+    .from('dm_jobs')
+    .select('id', { count: 'exact', head: true })
+    .in('automation_id', ids)
+    .eq('status', 'sent')
+    .gte('sent_at', monthStartUtc(now));
+  if (error) throw new Error(`Failed to count DMs sent this month: ${error.message}`);
+  return count ?? 0;
+}
+
+/**
+ * Owner-free comp for background-job callers (owner decision
+ * 2026-11-15): true when the acting user is the forever-free owner.
+ * Mirrors isInstanceOwner's priority — when OWNER_USER_ID is set in
+ * env, the id alone decides (no I/O); only when it is unset does
+ * this read the user's email via the auth admin API (the same call
+ * the OAuth callback routes use) so the hardcoded OWNER_FREE_EMAILS
+ * fallback in lib/owner.ts still applies. A failed email lookup
+ * resolves to false — the id path has already had its chance, and
+ * a lookup failure must never silently comp a stranger.
+ */
+export async function resolveOwnerFree(db: SupabaseClient, userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  if (isInstanceOwner({ id: userId, email: undefined })) return true;
+  if (process.env['OWNER_USER_ID']?.trim()) return false;
+  // No env id configured: fall back to the email check. A failed
+  // lookup resolves to false — the id path has already had its
+  // chance, and a lookup failure must never silently comp a
+  // stranger (nor throw: background jobs run on clients without
+  // an auth admin surface).
+  try {
+    const { data: authUser } = await db.auth.admin.getUserById(userId);
+    return isOwnerFree({ id: userId, email: authUser?.user?.email ?? undefined });
+  } catch {
+    return false;
+  }
 }

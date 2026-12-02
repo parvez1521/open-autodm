@@ -27,7 +27,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Auto Insta DM: Automatic DMs from Instagram Comments";
 const DESCRIPTION =
-  "Auto Insta DM sends a DM automatically when someone comments, shares, replies to a story or messages your keyword. Five trigger types, unlimited DMs on every plan, Free to start.";
+  "Auto Insta DM sends a DM automatically when someone comments, shares, replies to a story or messages your keyword. Five trigger types, 1,000 DMs a month on Free, unlimited on paid plans.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -63,7 +63,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is there a DM limit?",
-    a: "No. DMs are unlimited on every plan, Free included, and automations are unlimited too. The safety caps still apply: at most 180 DMs per hour, the 24-hour messaging window checked before every send, and 1 DM per person per automation per day.",
+    a: "No. DMs are unlimited on paid plans — the Free plan includes 1,000 DMs a month — and automations are unlimited too. The safety caps still apply: at most 180 DMs per hour, the 24-hour messaging window checked before every send, and 1 DM per person per automation per day.",
   },
 ];
 
@@ -458,9 +458,7 @@ export default function AutoInstagramDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Start Free if you run one account and want the loop working
-                today. Move up when you add accounts or teammates. DMs and
-                automations stay unlimited on every tier, so a Reel that goes
-                viral is a good day, not a bigger bill. Every paid plan
+                today. Move up when you add accounts or teammates. Automations stay unlimited on every tier and DMs are unlimited on paid plans (1,000 a month on Free), so a Reel that goes viral is a good day, not a bigger bill. Every paid plan
                 starts with a 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
@@ -487,7 +485,11 @@ export default function AutoInstagramDmPage() {
                           : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
-                      <td className="px-5 py-4">Unlimited</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited DMs/month, unlimited automations"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month, unlimited automations`}
+                      </td>
                     </tr>
                   ))}
                   {enterprise && (

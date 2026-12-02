@@ -137,8 +137,9 @@ export default function TermsOfServicePage() {
         <p>
           <strong className="text-foreground">Plans.</strong> open-autoDM is offered on a Free plan
           and on monthly paid plans (Starter, Growth and Pro, plus custom Enterprise pricing). The
-          current prices are shown on the pricing page. All plans include unlimited automated DMs and
-          unlimited automations; the limits that differ between plans (Instagram accounts, AI drafting
+          current prices are shown on the pricing page. Paid plans include unlimited automated DMs;
+          the Free plan includes 1,000 automated DMs per month. All plans include unlimited
+          automations; the limits that differ between plans (Instagram accounts, AI drafting
           and Script Writer generations, follow-ups, data retention and support) are shown on the
           pricing page.
         </p>

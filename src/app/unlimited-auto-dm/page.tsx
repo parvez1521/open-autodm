@@ -14,10 +14,12 @@ import { PLANS } from "@/lib/billing/catalogue";
 /**
  * /unlimited-auto-dm — SEO page (2026-12-01, addendum page 3).
  * Owns the "unlimited" positioning. Core fact verified in
- * src/lib/billing/catalogue.ts: every plan, Free included, carries
- * `dmsPerMonth: null` and `activeAutomations: null`, so DMs and
- * automations are unlimited on all plans. The metered table below
- * renders from PLANS (AI drafting, Script Writer, follow-ups,
+ * src/lib/billing/catalogue.ts: paid plans carry `dmsPerMonth: null`
+ * (unlimited DMs) and every plan carries `activeAutomations: null`
+ * (unlimited automations). The Free plan carries `dmsPerMonth: 1000`
+ * (owner decision, 2026-12-02 — reversing the 2026-11-09 removal
+ * of all DM caps for the Free plan only). The metered table below
+ * renders from PLANS (DMs, AI drafting, Script Writer, follow-ups,
  * retention, accounts). The contacts feature was removed
  * 2026-12-01 and the catalogue carries no contacts field, so no
  * contacts claim of any kind appears anywhere on this page.
@@ -26,9 +28,9 @@ import { PLANS } from "@/lib/billing/catalogue";
  * testimonials, no ratings, no invented numbers. Checkout is live,
  * so trial mentions state the live 30-day trial, no card needed.
  */
-const TITLE = "Unlimited Auto DM: No Caps on DMs or Automations";
+const TITLE = "Unlimited Auto DM: No DM Caps on Paid Plans, 1,000 DMs a Month Free";
 const DESCRIPTION =
-  "Unlimited auto DM means what it says: DMs and automations are unlimited on every plan, Free included. AI drafting, follow-ups and retention are metered instead — see the exact numbers.";
+  "Unlimited auto DM means no per-message billing: DMs are unlimited on paid plans and 1,000 a month on Free, automations are unlimited on every plan. AI drafting, follow-ups and retention are metered instead — see the exact numbers.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -48,23 +50,23 @@ export const metadata: Metadata = {
 const FAQS: readonly FaqEntry[] = [
   {
     q: "Are DMs really unlimited on Free?",
-    a: "Yes. The Free plan costs ₹0 and carries no DM cap and no automation cap: DMs and automations are unlimited on every plan, Free included. The catalogue carries no per-month DM limit and no active-automation limit on any plan.",
+    a: "No — the Free plan includes 1,000 DMs a month, and automations are unlimited. DMs are unlimited on paid plans (Starter ₹299, Growth ₹500, Pro ₹799 a month). The catalogue carries a per-month DM limit of 1,000 on Free only; paid plans carry no DM limit, and no plan carries an active-automation limit.",
   },
   {
     q: "Is there a catch?",
-    a: "Yes, an honest one: AI allowances, follow-ups and retention are metered. Free gives AI drafting 20 times a month, Script Writer 10 times a month, 100 follow-ups a month and 30 days of data retention. DMs and automations themselves are never metered.",
+    a: "Yes, an honest one: the Free plan's allowances are metered. Free gives 1,000 DMs, AI drafting 20 times a month, Script Writer 10 times a month, 100 follow-ups a month and 30 days of data retention. Automations are never metered; DMs are metered only on Free.",
   },
   {
     q: "What happens if my Reel goes viral?",
-    a: "The DMs keep sending and the bill does not move, because there is no per-message billing. The only caps that can slow sending are the safety caps: at most 180 DMs per hour, the 24-hour messaging window, and 1 DM per person per automation per day.",
+    a: "On paid plans the DMs keep sending and the bill does not move, because there is no per-message billing and no DM cap. On Free, sending pauses when the 1,000-DM monthly allowance is used, and resumes the next month. The safety caps that can slow sending are the same on every plan: at most 180 DMs per hour, the 24-hour messaging window, and 1 DM per person per automation per day.",
   },
   {
     q: "What is metered?",
-    a: "AI drafting generations per month (20 on Free, up to 5,000 on Enterprise), Script Writer generations (10 to 2,500), follow-up messages (100 to 25,000), data retention (30 to 730 days) and the number of Instagram accounts (1 to 25). Paid plans raise each of these.",
+    a: "DMs on the Free plan (1,000 a month), AI drafting generations per month (20 on Free, up to 5,000 on Enterprise), Script Writer generations (10 to 2,500), follow-up messages (100 to 25,000), data retention (30 to 730 days) and the number of Instagram accounts (1 to 25). Paid plans raise each of these, and remove the DM cap entirely.",
   },
   {
     q: "Do I need a paid plan for unlimited DMs?",
-    a: "No. Free already has unlimited DMs and unlimited automations. Paid plans add more Instagram accounts, higher AI and follow-up allowances, longer retention and priority support — not more DMs.",
+    a: "Yes, for unlimited DMs: the Free plan includes 1,000 DMs a month. Automations are unlimited on Free already. Paid plans add unlimited DMs, more Instagram accounts, higher AI and follow-up allowances, longer retention and priority support.",
   },
 ];
 
@@ -76,7 +78,7 @@ const RIVALS: {
 }[] = [
   {
     name: "open-autoDM",
-    freeCap: "Unlimited DMs, unlimited automations, 1 account",
+    freeCap: "1,000 DMs/month, unlimited automations, 1 account",
     source: "/pricing",
     sourceLabel: "Pricing",
   },
@@ -165,14 +167,16 @@ export default function UnlimitedAutoDmPage() {
           </nav>
           <Reveal className="mt-8 max-w-3xl">
             <h1 className="font-heading text-[38px] font-bold leading-[1.08] tracking-tight sm:text-5xl">
-              Unlimited Auto DM: no caps on DMs or <em>automations</em>
+              Unlimited Auto DM: unlimited DMs on paid plans, 1,000 a month
+              on <em>Free</em>
             </h1>
             <p className="mt-5 text-base leading-relaxed text-muted-foreground lg:text-lg lg:leading-relaxed">
-              Unlimited auto DM means what it says. On open-autoDM, DMs are
-              unlimited and automations are unlimited on every plan, Free
-              included. There is no per-message billing, no DM allowance to
-              run out of, and no automation count to hit. A Reel that goes
-              viral is a good day, not a bigger bill.
+              Unlimited auto DM means no per-message billing. On open-autoDM,
+              DMs are unlimited on paid plans and 1,000 a month on Free, and
+              automations are unlimited on every plan. There is no DM
+              allowance to run out of on paid plans, and no automation count
+              to hit anywhere. A Reel that goes viral is a good day, not a
+              bigger bill.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <span className="conic-glow-pill">
@@ -208,21 +212,22 @@ export default function UnlimitedAutoDmPage() {
                   Most automation tools sell you a bucket: a number of DMs
                   per month, and a price that climbs as the bucket grows.
                   The bucket is the business model, and a viral post is the
-                  moment it bites. open-autoDM does not work that way. The
-                  catalogue carries no per-month DM limit and no
-                  active-automation limit on any plan. Free, Starter,
-                  Growth, Pro and Enterprise all carry the same two words:
-                  unlimited, and unlimited.
+                  moment it bites. open-autoDM does not work that way on
+                  paid plans: the catalogue carries no per-month DM limit
+                  and no active-automation limit on Starter, Growth, Pro or
+                  Enterprise. The Free plan is the one exception — 1,000 DMs
+                  a month, so the free tier stays free — and automations are
+                  unlimited even there.
                 </p>
                 <p>
                   That is a deliberate choice, not a missing feature. The
                   cost of a DM to the platform is small; the cost of a
                   missed DM to a creator is a lost lead. Charging per DM
                   taxes exactly the moment a creator succeeds, so the DM
-                  itself is free of metering and the plans charge for the
-                  things around it: more accounts, more AI help, more
-                  follow-ups, longer retention. The rest of this page says
-                  exactly what those metered things are, because
+                  itself is free of metering on paid plans and the plans
+                  charge for the things around it: more accounts, more AI
+                  help, more follow-ups, longer retention. The rest of this
+                  page says exactly what those metered things are, because
                   &ldquo;unlimited&rdquo; should come with its limits stated
                   in the open.
                 </p>
@@ -243,12 +248,13 @@ export default function UnlimitedAutoDmPage() {
             </Reveal>
             <div className="mt-10 grid gap-6 sm:grid-cols-2">
               <Reveal>
-                <h3 className="font-heading text-lg font-semibold">DMs, unlimited</h3>
+                <h3 className="font-heading text-lg font-semibold">DMs, unlimited on paid plans</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  Every DM an automation sends, on every plan, Free included.
-                  Comment replies, DM-share answers, story replies and DM
-                  keywords all draw from the same unlimited pool. There is
-                  no monthly count to watch and no tier where the DMs stop.
+                  Every DM an automation sends, on every paid plan. Comment
+                  replies, DM-share answers, story replies and DM keywords
+                  all draw from the same unlimited pool. There is no monthly
+                  count to watch and no paid tier where the DMs stop. The
+                  Free plan draws from a 1,000-DM monthly allowance instead.
                 </p>
               </Reveal>
               <Reveal>
@@ -264,9 +270,10 @@ export default function UnlimitedAutoDmPage() {
             <Reveal className="mt-10 max-w-3xl">
               <div className="space-y-4 text-[15px] leading-relaxed text-muted-foreground">
                 <p>
-                  Both apply from the Free plan, which costs ₹0, connects
-                  one Instagram account and needs no card. The Instagram
-                  triggers behind them are on the{" "}
+                  Automations apply from the Free plan, which costs ₹0,
+                  connects one Instagram account and needs no card;
+                  unlimited DMs start with Starter at ₹299 a month. The
+                  Instagram triggers behind them are on the{" "}
                   <a href="/auto-instagram-dm" className="font-medium text-foreground underline underline-offset-4">
                     auto Instagram DM page
                   </a>
@@ -290,10 +297,11 @@ export default function UnlimitedAutoDmPage() {
                 What is metered <em>instead</em>
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-                Unlimited DMs and automations does not mean unlimited
-                everything. Four things are metered per month, plus the
-                account count and data retention. The numbers below come
-                straight from the pricing catalogue, so they match the{" "}
+                Unlimited automations does not mean unlimited everything.
+                DMs are metered on Free (1,000 a month) and four more things
+                are metered per month, plus the account count and data
+                retention. The numbers below come straight from the pricing
+                catalogue, so they match the{" "}
                 <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">
                   pricing page
                 </a>
@@ -308,6 +316,7 @@ export default function UnlimitedAutoDmPage() {
                     <th scope="col" className="px-5 py-3.5 font-semibold">Plan</th>
                     <th scope="col" className="px-5 py-3.5 font-semibold">Price</th>
                     <th scope="col" className="px-5 py-3.5 font-semibold">Accounts</th>
+                    <th scope="col" className="px-5 py-3.5 font-semibold">DMs / mo</th>
                     <th scope="col" className="px-5 py-3.5 font-semibold">AI drafting / mo</th>
                     <th scope="col" className="px-5 py-3.5 font-semibold">Script Writer / mo</th>
                     <th scope="col" className="px-5 py-3.5 font-semibold">Follow-ups / mo</th>
@@ -328,6 +337,11 @@ export default function UnlimitedAutoDmPage() {
                             : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited"
+                          : plan.limits.dmsPerMonth.toLocaleString("en-IN")}
+                      </td>
                       <td className="px-5 py-4">{plan.limits.aiDraftingGenerationsPerMonth.toLocaleString("en-IN")}</td>
                       <td className="px-5 py-4">{plan.limits.scriptWriterGenerationsPerMonth.toLocaleString("en-IN")}</td>
                       <td className="px-5 py-4">{plan.limits.followUpsPerMonth.toLocaleString("en-IN")}</td>
@@ -340,15 +354,16 @@ export default function UnlimitedAutoDmPage() {
             <Reveal className="mt-8 max-w-3xl">
               <div className="space-y-4 text-[15px] leading-relaxed text-muted-foreground">
                 <p>
-                  Read the table this way: the DM column is missing because
-                  there is no DM column to meter. What grows with the plan
-                  is the help around the DMs. Free gives AI drafting 20
-                  times a month and Script Writer 10 times; Pro gives
-                  2,000 and 1,000. Follow-ups, the extra messages after a
-                  reveal-button tap, run 100 a month on Free and 10,000 on
-                  Pro. Retention runs 30 days on Free and 730 days on Pro.
-                  Accounts run 1 on Free and Starter, 3 on Growth, 5 on
-                  Pro, and 25 on Enterprise.
+                  Read the table this way: the DMs column shows the one
+                  number that differs — 1,000 a month on Free, unlimited on
+                  every paid plan. What grows with the plan is the help
+                  around the DMs. Free gives AI drafting 20 times a month
+                  and Script Writer 10 times; Pro gives 2,000 and 1,000.
+                  Follow-ups, the extra messages after a reveal-button tap,
+                  run 100 a month on Free and 10,000 on Pro. Retention runs
+                  30 days on Free and 730 days on Pro. Accounts run 1 on
+                  Free and Starter, 3 on Growth, 5 on Pro, and 25 on
+                  Enterprise.
                 </p>
               </div>
             </Reveal>
@@ -366,12 +381,14 @@ export default function UnlimitedAutoDmPage() {
               <RevealRule className="mt-6 max-w-24" />
               <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
                 <p>
-                  Nothing extra. A Reel that jumps from a few hundred views
-                  to a few hundred thousand brings a flood of keyword
-                  comments, and every one of them gets its DM, because there
-                  is no cap to hit and no per-message charge to trigger. The
-                  bill does not move. The plan you were already on is the
-                  plan you stay on.
+                  Nothing extra — on a paid plan. A Reel that jumps from a
+                  few hundred views to a few hundred thousand brings a flood
+                  of keyword comments, and every one of them gets its DM,
+                  because there is no cap to hit and no per-message charge
+                  to trigger. The bill does not move. The plan you were
+                  already on is the plan you stay on. On Free, the same
+                  flood draws on the 1,000-DM monthly allowance: sending
+                  pauses when it is used, and resumes the next month.
                 </p>
                 <p>
                   The only thing a viral Reel changes is the pace of
@@ -383,13 +400,13 @@ export default function UnlimitedAutoDmPage() {
                   the section after next.
                 </p>
                 <p>
-                  What a viral Reel can use up is the metered allowances
-                  around the DMs. A flood of replies to your follow-up
-                  question draws on the follow-up allowance, and a flood of
-                  new script ideas draws on Script Writer. Those are the
-                  numbers in the table above, and they are the honest reason
-                  a growing creator moves to a paid plan: not for more DMs,
-                  but for more of everything else.
+                  What a viral Reel can use up is the metered allowances. On
+                  Free, the 1,000 DMs go first; then a flood of replies to
+                  your follow-up question draws on the follow-up allowance,
+                  and a flood of new script ideas draws on Script Writer.
+                  Those are the numbers in the table above, and they are the
+                  honest reason a growing creator moves to a paid plan: for
+                  unlimited DMs, and for more of everything else.
                 </p>
               </div>
             </Reveal>
@@ -448,8 +465,10 @@ export default function UnlimitedAutoDmPage() {
                   LinkDM caps free DMs at 1,000 a month, LinktoDM at 2,000,
                   and ReplyKaro at 1,000 a month with 3 active automations.
                   On each of them, the month a post takes off is the month
-                  the cap arrives. On open-autoDM, the Free plan has no DM
-                  cap to arrive at.
+                  the cap arrives. On open-autoDM, the Free plan matches
+                  LinkDM and ReplyKaro at 1,000 DMs a month — but with
+                  unlimited automations — and paid plans remove the DM cap
+                  entirely.
                 </p>
               </div>
             </Reveal>
@@ -479,8 +498,10 @@ export default function UnlimitedAutoDmPage() {
                 </p>
                 <p>
                   The difference between a safety cap and a billing cap is
-                  what happens when you hit it. Hit a billing cap and the
-                  tool stops until you pay. Hit a safety cap and the tool
+                  what happens when you hit it. Hit the Free plan&apos;s
+                  1,000-DM monthly allowance and sending pauses until the
+                  next month, or until you upgrade to a paid plan — the only
+                  billing cap on open-autoDM. Hit a safety cap and the tool
                   slows down, waits, and keeps going: the DMs are queued,
                   not cancelled, and no upgrade unlocks a faster blast,
                   because a faster blast is exactly what gets accounts
@@ -510,7 +531,7 @@ export default function UnlimitedAutoDmPage() {
                 Plans: Free to start, paid for <em>more</em>
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-                Paid plans add accounts and higher allowances, not more DMs:
+                Paid plans add unlimited DMs, accounts and higher allowances:
                 Starter ₹299 a month for 1 account, Growth ₹500 for 3,
                 Pro ₹799 for 5, Enterprise custom for 25. Every paid plan
                 starts with a 30-day free trial, no card needed, and drops back to Free at expiry without
@@ -530,7 +551,7 @@ export default function UnlimitedAutoDmPage() {
               {[
                 {
                   title: "Free is enough to prove it",
-                  body: "One account, unlimited DMs, unlimited automations, no card. Run a real campaign before spending anything.",
+                  body: "One account, 1,000 DMs a month, unlimited automations, no card. Run a real campaign before spending anything.",
                 },
                 {
                   title: "Paid adds accounts",

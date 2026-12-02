@@ -55,6 +55,12 @@ import {
   reservationDispositionForError,
 } from '@/lib/automation/reservations';
 import { isRecipientSuppressed } from '@/lib/automation/optOut';
+import {
+  evaluateEntitlementGate,
+  countWorkspaceDmsThisMonth,
+  countUserDmsThisMonth,
+  resolveOwnerFree,
+} from '@/lib/entitlements/guard';
 import { resolveWorkspaceForAccount } from '@/lib/tenancy/context';
 import { AccountOnTrafficGuardPause } from '@/lib/automation/trafficGuardError';
 import {
@@ -619,6 +625,54 @@ export async function processAutoDmJob(payload: AutoDmJobPayload, attempt: numbe
       });
     await markJobStatus(db, payload, 'skipped', 'Recipient has opted out of automated messages');
     return;
+  }
+
+  // ── 3.5: Monthly DM cap (owner decision, 2026-12-02) ───────────────────
+  // Free plan: 1,000 auto DMs per calendar month, per workspace; paid
+  // plans stay unlimited. Runs after every pre-send guard that can
+  // skip without sending (window, dedup, inactive, Traffic Guard,
+  // opt-out) and BEFORE the rate limit, token decrypt and the
+  // comment private-reply reservation — a capped job must never
+  // consume a rate-limit slot or hold a reservation. The gate counts
+  // dm_jobs rows marked 'sent' this calendar month (guard counter);
+  // the owner's forever-free account bypasses it (resolveOwnerFree),
+  // and a count/subscription read failure throws — the job fails and
+  // retries instead of sending over the cap (guard fail-closed
+  // contract). A blocked job is an intentional skip, exactly like
+  // the window/dedup/opt-out skips above: no send, no public reply
+  // promising a DM that cannot go out.
+  {
+    const ownerFree = await resolveOwnerFree(db, ownerUserId);
+    const gate = await evaluateEntitlementGate(db, {
+      dimension: 'dmsPerMonth',
+      ownerFree,
+      resolveContext: async () => ({
+        workspaceId: resolvedWorkspaceId,
+        usage: {
+          // Workspace-bound jobs count by workspace (the catalogue's
+          // per-workspace unit); legacy accounts with no workspace
+          // binding count by owner across their automations. Neither
+          // id available ⇒ throw: the guard fails closed and the job
+          // retries instead of sending unattributed (unreachable in
+          // practice — the account row was already loaded above).
+          dmsThisMonth: resolvedWorkspaceId
+            ? await countWorkspaceDmsThisMonth(db, resolvedWorkspaceId)
+            : ownerUserId
+              ? await countUserDmsThisMonth(db, ownerUserId)
+              : (() => { throw new Error('Cannot attribute monthly DM usage: no workspace or owner'); })(),
+        },
+      }),
+    });
+    if (gate.blocked) {
+      logEvent('warn', 'dm_monthly_cap', 'skipped',
+        `Monthly DM limit reached: ${gate.check?.used ?? 0}/${gate.check?.limit ?? 0} DMs used on the ${gate.check?.planId ?? 'free'} plan - skipping send`, {
+          automationId: payload.automationId,
+          limit: gate.check?.limit ?? null,
+          used: gate.check?.used ?? 0,
+        });
+      await markJobStatus(db, payload, 'skipped', gate.message ?? 'Monthly DM limit reached for your plan. Upgrade your plan to send more.');
+      return;
+    }
   }
 
   // ── 4: Rate limit (atomic, per-account) ──────────────────────────────────

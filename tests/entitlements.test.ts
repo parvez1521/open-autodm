@@ -3,8 +3,9 @@
  * Pins: plan resolution (incl. Free default for missing/unknown/inactive),
  * every capped limit dimension at/over limit, log-only mode still computes,
  * catalogue-driven limit changes take effect without code change.
- * (DMs are the one uncapped dimension — unlimited on every plan since
- * the owner's 2026-11-09 decision; pinned in their own describe.)
+ * (DMs are capped at 1,000/month on Free since the owner's 2026-12-02
+ * decision — reversing the 2026-11-09 removal for Free only — and
+ * unlimited on paid plans; pinned in their own describe.)
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -34,16 +35,16 @@ describe('entitlements: plan resolution', () => {
     expect(r.plan.id).toBe('starter');
     expect(r.resolution).toBe('trialing-subscription');
   });
-  it('missing subscription ⇒ Free default (DMs unlimited there too — owner, 2026-11-09)', () => {
+  it('missing subscription ⇒ Free default (DMs capped at 1,000/month there — owner, 2026-12-02)', () => {
     for (const sub of [null, undefined, { workspaceId: 'w', planId: null, status: null }] as const) {
       const r = resolveEntitlement(sub as never);
       expect(r.plan.id).toBe('free');
       expect(r.resolution).toBe('free-default-no-subscription');
       expect(r.plan.limits.dmsPerMonth).toBe(getPlan('free').limits.dmsPerMonth);
-      // Owner decision, 2026-11-09: the Free default's DM limit is
-      // null (unlimited) like every other plan's — resolution to
-      // Free no longer caps DM volume.
-      expect(r.plan.limits.dmsPerMonth).toBeNull();
+      // Owner decision, 2026-12-02: the Free default's DM limit is
+      // 1,000/month — resolution to Free DOES cap DM volume again
+      // (reversing the 2026-11-09 removal for Free only).
+      expect(r.plan.limits.dmsPerMonth).toBe(1000);
     }
   });
   it('unknown plan id ⇒ Free default', () => {
@@ -64,11 +65,13 @@ describe('entitlements: limit dimensions', () => {
   const free = getPlan('free');
   const cases: { dimension: Parameters<typeof checkEntitlement>[1]; usage: Record<string, number>; limit: number }[] = [
     { dimension: 'instagramAccounts', usage: { instagramAccounts: free.limits.instagramAccounts }, limit: free.limits.instagramAccounts },
-    // dmsPerMonth and activeAutomations are NOT
-    // in this loop: since the owner's 2026-11-09 (DMs) and 2026-11-10
-    // (automations) decisions both are null (unlimited) on every plan,
-    // so there is no at-limit state to pin here — each has its own
-    // describe below.
+    // dmsPerMonth is NOT in this loop: its limit differs by plan
+    // (Free 1,000/month since 2026-12-02, null/unlimited on paid
+    // plans), so it cannot share the single Free-limit loop — it
+    // has its own describe below. activeAutomations stays out
+    // because it is null (unlimited) on every plan since the
+    // owner's 2026-11-10 decision, so there is no at-limit state
+    // to pin here.
     { dimension: 'aiDrafting', usage: { aiDraftingThisMonth: free.limits.aiDraftingGenerationsPerMonth }, limit: free.limits.aiDraftingGenerationsPerMonth },
     { dimension: 'scriptWriter', usage: { scriptWriterThisMonth: free.limits.scriptWriterGenerationsPerMonth }, limit: free.limits.scriptWriterGenerationsPerMonth },
     { dimension: 'teamSeats', usage: { teamSeatsUsed: free.limits.teamSeats }, limit: free.limits.teamSeats },
@@ -129,13 +132,30 @@ describe('entitlements: automations are unlimited (owner decision, 2026-11-10)',
   });
 });
 
-describe('entitlements: DMs are unlimited (owner decision, 2026-11-09)', () => {
-  it('no DM volume blocks a workspace — Free default, ENFORCED mode', () => {
-    const r = checkEntitlement(null, 'dmsPerMonth', { dmsThisMonth: 999_999_999 }, { flags: ENFORCED });
-    expect(r.limit).toBeNull();
+describe('entitlements: DMs capped at 1,000/month on Free, unlimited on paid plans (owner, 2026-12-02)', () => {
+  it('Free default at 999 used allows one more (999 + 1 <= 1,000)', () => {
+    const r = checkEntitlement(null, 'dmsPerMonth', { dmsThisMonth: 999 }, { flags: ENFORCED });
+    expect(r.limit).toBe(1000);
     expect(r.allowed).toBe(true);
     expect(r.effectiveAllowed).toBe(true);
     expect(r.reason).toBe('within-limit');
+  });
+  it('Free default at exactly 1,000 used blocks one more (at-limit)', () => {
+    const r = checkEntitlement(null, 'dmsPerMonth', { dmsThisMonth: 1000 }, { flags: ENFORCED });
+    expect(r.limit).toBe(1000);
+    expect(r.allowed).toBe(false);
+    expect(r.effectiveAllowed).toBe(false);
+    expect(r.reason).toBe('at-limit');
+    expect(r.used).toBe(1000);
+  });
+  it('Free default over 1,000 used blocks (already past the cap)', () => {
+    const r = checkEntitlement(null, 'dmsPerMonth', { dmsThisMonth: 1001 }, { flags: ENFORCED });
+    expect(r.limit).toBe(1000);
+    expect(r.allowed).toBe(false);
+    // Service reason rule: blocked + used >= limit ⇒ 'at-limit'
+    // ('over-limit' is only for used < limit with requested > 1).
+    expect(r.reason).toBe('at-limit');
+    expect(r.used).toBe(1001);
   });
   it('no DM volume blocks a workspace — paid plan, ENFORCED mode', () => {
     const r = checkEntitlement(active('starter'), 'dmsPerMonth', { dmsThisMonth: 999_999_999 }, { flags: ENFORCED });
@@ -143,20 +163,26 @@ describe('entitlements: DMs are unlimited (owner decision, 2026-11-09)', () => {
     expect(r.allowed).toBe(true);
     expect(r.effectiveAllowed).toBe(true);
   });
-  it('evaluateAll reports the DM check as unlimited + allowed at extreme usage', () => {
-    const { checks } = evaluateAllEntitlements(null, { dmsThisMonth: 999_999_999 }, { flags: ENFORCED });
+  it('evaluateAll reports the DM check as capped + blocked on Free at the cap', () => {
+    const { checks } = evaluateAllEntitlements(null, { dmsThisMonth: 1000 }, { flags: ENFORCED });
     const dm = checks.find((c) => c.dimension === 'dmsPerMonth');
-    expect(dm?.limit).toBeNull();
-    expect(dm?.allowed).toBe(true);
-    expect(dm?.effectiveAllowed).toBe(true);
+    expect(dm?.limit).toBe(1000);
+    expect(dm?.allowed).toBe(false);
+    expect(dm?.effectiveAllowed).toBe(false);
+  });
+  it('owner-free comp bypasses the cap (owner, 2026-11-15)', () => {
+    const r = checkEntitlement(null, 'dmsPerMonth', { dmsThisMonth: 999_999 }, { flags: ENFORCED, ownerFree: true });
+    expect(r.limit).toBeNull();
+    expect(r.allowed).toBe(true);
+    expect(r.effectiveAllowed).toBe(true);
   });
 });
 
 describe('entitlements: log-only mode', () => {
   // These two pins exercise the block path, so they use a dimension
-  // that is still capped (instagramAccounts: Free 1). DMs went the
-  // same way on 2026-11-09 — a DM check can no longer compute
-  // "blocked" either.
+  // that is still capped (instagramAccounts: Free 1). A DM check
+  // computes "blocked" the same way on Free since 2026-12-02
+  // (1,000/month cap); paid plans stay unlimited.
   it('ENTITLEMENTS_ENFORCED=false still COMPUTES the decision but passes through', () => {
     const r = checkEntitlement(null, 'instagramAccounts', { instagramAccounts: 999999 }, { flags: LOG_ONLY });
     expect(r.allowed).toBe(false); // computed honestly
@@ -184,9 +210,9 @@ describe('entitlements: catalogue-driven limits', () => {
     // The service reads getPlan() at call time; mutating the catalogue
     // object (as an owner-approved catalogue edit would) is immediately
     // reflected. Restored in finally so other tests are unaffected.
-    // Owner decision, 2026-11-09: the catalogue value is null
-    // (unlimited) until this test temporarily sets a numeric cap —
-    // proving the service reads the catalogue live, either way.
+    // Owner decision, 2026-12-02: the Free catalogue value is now
+    // 1,000 (not null) — this test temporarily sets a smaller cap of
+    // 7, proving the service reads the catalogue live, either way.
     const plan = getPlan('free') as { limits: { dmsPerMonth: number | null } };
     const original = plan.limits.dmsPerMonth;
     try {

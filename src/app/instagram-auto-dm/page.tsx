@@ -26,7 +26,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Instagram Auto DM: Send a DM Automatically When Someone Comments";
 const DESCRIPTION =
-  "Instagram Auto DM sends a DM the moment someone comments your keyword, shares your Reel or replies to your story. Unlimited DMs on every plan, Free to start.";
+  "Instagram Auto DM sends a DM the moment someone comments your keyword, shares your Reel or replies to your story. 1,000 DMs a month on Free, unlimited on paid plans.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -62,11 +62,11 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is there a limit on how many DMs it can send?",
-    a: "No. DMs are unlimited on every plan, Free included, and automations are unlimited too. The safety caps above still apply: they protect the account, they are not a billing limit.",
+    a: "No. DMs are unlimited on paid plans — the Free plan includes 1,000 DMs a month — and automations are unlimited too. The safety caps above still apply: they protect the account, they are not a billing limit.",
   },
   {
     q: "How much does Instagram Auto DM cost?",
-    a: "The Free plan is ₹0 and includes unlimited DMs and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
+    a: "The Free plan is ₹0 and includes 1,000 DMs a month and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts, unlimited DMs and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
   },
 ];
 
@@ -290,8 +290,7 @@ export default function InstagramAutoDmPage() {
                   on who is awake and how busy the day is; an automation
                   answers the same way at 3 in the morning as at 3 in the
                   afternoon. The DM text, the link and the button are the
-                  ones you wrote and tested, every time. And because DMs
-                  and automations are unlimited on every plan, Free
+                  ones you wrote and tested, every time. And because DMs are unlimited on paid plans (1,000 a month on Free) and automations are unlimited on every plan, Free
                   included, a viral post is a good day, not a bigger bill.
                 </p>
                 <p>
@@ -459,9 +458,7 @@ export default function InstagramAutoDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Start Free if you run one account and want the loop working
-                today. Move up when you add accounts or teammates. DMs and
-                automations stay unlimited on every tier, so a Reel that goes
-                viral is a good day, not a bigger bill. Every paid plan
+                today. Move up when you add accounts or teammates. Automations stay unlimited on every tier and DMs are unlimited on paid plans (1,000 a month on Free), so a Reel that goes viral is a good day, not a bigger bill. Every paid plan
                 starts with a 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
@@ -488,7 +485,11 @@ export default function InstagramAutoDmPage() {
                           : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
-                      <td className="px-5 py-4">Unlimited</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited DMs/month, unlimited automations"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month, unlimited automations`}
+                      </td>
                     </tr>
                   ))}
                   {enterprise && (

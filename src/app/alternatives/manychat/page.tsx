@@ -26,7 +26,7 @@ import { PLANS } from "@/lib/billing/catalogue";
 
 const PAGE_TITLE = "Manychat Alternative: OpenDM vs Manychat (2026)";
 const PAGE_DESCRIPTION =
-  "OpenDM vs ManyChat in 2026: ManyChat bills per Active Contact, open-autoDM bills per Instagram account — with unlimited DMs on the Free plan. Free and paid plans compared, prices checked 1 Dec 2026.";
+  "OpenDM vs ManyChat in 2026: ManyChat bills per Active Contact, open-autoDM bills per Instagram account — with 1,000 DMs a month on the Free plan, unlimited on paid plans. Free and paid plans compared, prices checked 1 Dec 2026.";
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,
@@ -46,11 +46,11 @@ export const metadata: Metadata = {
 const FAQS: readonly FaqEntry[] = [
   {
     q: "Is OpenDM cheaper than ManyChat?",
-    a: "It depends on how you count. ManyChat bills per Active Contact — Free covers 25 contacts a month, Essential $17 a month covers 250, and Pro $39 a month covers 2,500. OpenDM bills per Instagram account — Free covers 1 account with unlimited DMs, Starter ₹299 a month covers 1 account, Growth ₹500 a month covers 3, and Pro ₹799 a month covers 5. If your cost is the number of people you message, compare your own monthly contact count against both price lists before you decide.",
+    a: "It depends on how you count. ManyChat bills per Active Contact — Free covers 25 contacts a month, Essential $17 a month covers 250, and Pro $39 a month covers 2,500. OpenDM bills per Instagram account — Free covers 1 account with 1,000 DMs a month (unlimited on paid plans), Starter ₹299 a month covers 1 account, Growth ₹500 a month covers 3, and Pro ₹799 a month covers 5. If your cost is the number of people you message, compare your own monthly contact count against both price lists before you decide.",
   },
   {
     q: "Does OpenDM have a free plan?",
-    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs and unlimited automations, with AI drafting 20 per month, Script Writer 10 per month and follow-ups 100 per month. Every paid plan also starts with a 30-day free trial, no card upfront.",
+    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, 1,000 DMs a month and unlimited automations, with AI drafting 20 per month, Script Writer 10 per month and follow-ups 100 per month. Every paid plan also starts with a 30-day free trial, no card upfront.",
   },
   {
     q: "Can I migrate my ManyChat flows?",
@@ -64,7 +64,7 @@ const FAQS: readonly FaqEntry[] = [
 
 const KEY_FACTS: [string, string][] = [
   ["ManyChat Free", "$0 — 25 Active Contacts / month"],
-  ["OpenDM Free", "₹0 — unlimited DMs, 1 account"],
+  ["OpenDM Free", "₹0 — 1,000 DMs/month, 1 account"],
   ["ManyChat Pro", "$39 / month — 2,500 contacts"],
   ["OpenDM Pro", "₹799 / month — 5 accounts"],
   ["Billing", "Per contact (ManyChat) vs per account (OpenDM)"],
@@ -90,8 +90,8 @@ const MANYCHAT_ONLY: { title: string; body: string }[] = [
 
 const OPENDM_DIFFERS: { title: string; body: string }[] = [
   {
-    title: "Unlimited DMs on Free",
-    body: "ManyChat Free stops at 25 Active Contacts a month and cannot fire a DM from a comment at all — that trigger is Pro-only. OpenDM Free sends unlimited DMs and unlimited automations, and the comment trigger is included from the start.",
+    title: "1,000 DMs a Month on Free",
+    body: "ManyChat Free stops at 25 Active Contacts a month and cannot fire a DM from a comment at all — that trigger is Pro-only. OpenDM Free sends 1,000 DMs a month and unlimited automations, and the comment trigger is included from the start.",
   },
   {
     title: "Rupee pricing for India",
@@ -255,7 +255,8 @@ export default function ManychatAlternativePage() {
                   the job most people want: on ManyChat Free, comment-to-DM
                   triggers are Pro-only, so the free tier cannot fire a DM
                   from a comment. On open-autoDM Free, the comment trigger
-                  is included, and the DMs it sends are unlimited.
+                  is included, and the DMs it sends are 1,000 a month
+                  (unlimited on paid plans).
                 </p>
               </div>
             </Reveal>
@@ -300,7 +301,7 @@ export default function ManychatAlternativePage() {
                   </tr>
                   <tr>
                     <th scope="row" className="px-5 py-4 font-heading font-semibold">open-autoDM Free — ₹0</th>
-                    <td className="px-5 py-4">Unlimited DMs, unlimited automations; AI drafting 20/mo, Script Writer 10/mo, follow-ups 100/mo, 30-day retention</td>
+                    <td className="px-5 py-4">1,000 DMs/month, unlimited automations; AI drafting 20/mo, Script Writer 10/mo, follow-ups 100/mo, 30-day retention</td>
                     <td className="px-5 py-4">1</td>
                     <td className="px-5 py-4">Yes — included</td>
                   </tr>
@@ -395,7 +396,11 @@ export default function ManychatAlternativePage() {
                       </td>
                       <td className="px-5 py-4">
                         {plan.limits.instagramAccounts} Instagram account
-                        {plan.limits.instagramAccounts > 1 ? "s" : ""}; unlimited DMs and automations
+                        {plan.limits.instagramAccounts > 1 ? "s" : ""};{" "}
+                        {plan.limits.dmsPerMonth === null
+                          ? "unlimited DMs"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month`}{" "}
+                        and automations
                       </td>
                     </tr>
                   ))}

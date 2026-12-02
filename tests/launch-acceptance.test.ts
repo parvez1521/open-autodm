@@ -194,7 +194,7 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     expect(resolved.plan.id).toBe('starter');
     expect(resolved.resolution).toBe('trialing-subscription');
     const dm = checkEntitlement(wsSub('ws-trial', 'starter', 'trialing'), 'dmsPerMonth', { dmsThisMonth: 1000 }, { flags: ENFORCED });
-    expect(dm.limit).toBe(getPlan('starter').limits.dmsPerMonth); // null — DMs unlimited on every plan (owner, 2026-11-09); the trial still resolves to the PLAN (see resolved asserts above)
+    expect(dm.limit).toBe(getPlan('starter').limits.dmsPerMonth); // null — DMs unlimited on paid plans (owner, 2026-11-09; Free re-capped at 1,000/month on 2026-12-02); the trial still resolves to the PLAN (see resolved asserts above)
     expect(dm.allowed).toBe(true);
     expect(dm.planId).toBe('starter');
   });
@@ -216,18 +216,17 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     expect(resolved.plan.id).toBe('free');
     expect(resolved.resolution).toBe('free-default-inactive-subscription');
     // The downgrade proof rides on followUpsPerMonth (Free cap 100):
-    // usage that fit the trial plan no longer fits Free. It rode on
-    // DMs until the owner's 2026-11-09 decision made DMs unlimited
-    // on every plan — a DM check now stays allowed even on Free —
-    // and on contacts until the owner's 2026-11-17 decision made
-    // contacts unlimited the same way.
+    // usage that fit the trial plan no longer fits Free. Since the
+    // owner's 2026-12-02 decision (Free re-capped at 1,000
+    // DMs/month, reversing the 2026-11-09 removal for Free only),
+    // DMs prove the downgrade again too: 1,000 used on Free blocks.
     const followUps = checkEntitlement(wsSub('ws-exp', 'starter', 'expired'), 'followUpsPerMonth', { followUpsThisMonth: 300 }, { flags: ENFORCED });
     expect(followUps.limit).toBe(getPlan('free').limits.followUpsPerMonth); // 100
     expect(followUps.allowed).toBe(false); // usage that fit the trial plan no longer fits
     expect(followUps.effectiveAllowed).toBe(false);
     const dm = checkEntitlement(wsSub('ws-exp', 'starter', 'expired'), 'dmsPerMonth', { dmsThisMonth: 1000 }, { flags: ENFORCED });
-    expect(dm.limit).toBeNull();
-    expect(dm.allowed).toBe(true);
+    expect(dm.limit).toBe(1000); // Free cap, not null — trial plan was unlimited
+    expect(dm.allowed).toBe(false);
   });
 
   // ── Scenario 5 ──────────────────────────────────────────────────────
@@ -289,7 +288,7 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     expect(resolved.plan.id).toBe('creator-pro');
     expect(resolved.resolution).toBe('active-subscription');
     const dm = checkEntitlement(wsSub('ws-act', 'creator-pro', 'active'), 'dmsPerMonth', { dmsThisMonth: 5000 }, { flags: ENFORCED });
-    expect(dm.limit).toBe(getPlan('creator-pro').limits.dmsPerMonth); // null, not a number — DMs unlimited on every plan (owner, 2026-11-09)
+    expect(dm.limit).toBe(getPlan('creator-pro').limits.dmsPerMonth); // null, not a number — DMs unlimited on paid plans (owner, 2026-11-09; Free re-capped at 1,000/month on 2026-12-02)
     expect(dm.allowed).toBe(true);
   });
 
@@ -351,18 +350,20 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     expect(checks).toHaveLength(8);
     for (const c of checks) expect(c.planId).toBe('free');
     // Free-fallback proof rides on followUpsPerMonth (Free 100, not
-    // Agency's 10000) — DMs can no longer prove it: unlimited on
-    // every plan since the owner's 2026-11-09 decision.
+    // Agency's 10000). Since the owner's 2026-12-02 decision, DMs
+    // prove it again too (Free capped at 1,000/month; paid plans
+    // stay unlimited).
     const followUps = checkEntitlement(wsSub('ws-pd', 'agency', 'past_due'), 'followUpsPerMonth', { followUpsThisMonth: 5000 }, { flags: ENFORCED });
     expect(followUps.limit).toBe(getPlan('free').limits.followUpsPerMonth); // 100, NOT Agency's 10000
     expect(followUps.allowed).toBe(false);
     const dm = checkEntitlement(wsSub('ws-pd', 'agency', 'past_due'), 'dmsPerMonth', { dmsThisMonth: 5000 }, { flags: ENFORCED });
-    expect(dm.limit).toBeNull();
-    expect(dm.allowed).toBe(true);
+    expect(dm.limit).toBe(1000); // Free cap, not null
+    expect(dm.allowed).toBe(false);
     // Safety floor is unaffected by past_due: Free still has non-zero
     // allowances on its capped dimensions and the plan itself is a
     // real, limited default — never zeroed-out compliance functions.
-    // (DMs are the deliberate exception: unlimited by owner decision.)
+    // (DMs are capped at 1,000/month on Free by owner decision,
+    // 2026-12-02.)
     expect(getPlan('free').limits.followUpsPerMonth).toBeGreaterThan(0);
     expect(Number.isFinite(followUps.limit)).toBe(true);
   });
@@ -395,8 +396,9 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     const svc = new AdminService({ store });
     // ws-alpha: starter, active. 1000 follow-ups is over the Starter
     // cap (500). (This scenario rode on DMs until the owner's
-    // 2026-11-09 decision made DMs unlimited on every plan, then on
-    // contacts until the 2026-11-17 decision did the same for them.)
+    // 2026-11-09 decision made DMs unlimited on paid plans, then on
+    // contacts until the 2026-11-17 decision did the same for them.
+    // Free was re-capped at 1,000 DMs/month on 2026-12-02.)
     const subBefore = wsSub('ws-alpha', 'starter', 'active');
     const before = checkEntitlement(subBefore, 'followUpsPerMonth', { followUpsThisMonth: 1000 }, { flags: ENFORCED });
     expect(before.limit).toBe(getPlan('starter').limits.followUpsPerMonth); // 500

@@ -16,8 +16,10 @@
  *  - approved tiers: ₹299/1 account, ₹500/3, ₹799/5, Enterprise custom
  *  - Creator Studio is included on every plan — full on paid
  *    plans, LIMITED on Free (owner instruction, 2026-11-08
- *    ~19:38 IST); auto DMs are unlimited on every plan (owner
- *    decision, 2026-11-09 — supersedes that day's Free 1,000/mo cap)
+ *    ~19:38 IST); auto DMs are unlimited on paid plans, and the
+ *    Free plan is capped at 1,000 DMs/month (owner decision,
+ *    2026-12-02 — reverses the 2026-11-09 removal of all DM caps
+ *    for the Free plan only; the old Free cap was exactly 1,000/mo)
  *  - the 30-day no-card trial is the selected option; no trial
  *    option ever permits a silent auto-charge
  *  - annual totals are internally consistent (annualMonthly × 12)
@@ -155,14 +157,16 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
     }
   });
 
-  // Owner decision, 2026-11-09 (supersedes the 2026-11-08 ~19:38
-  // IST rule that gave Free 1,000 auto DMs a month): auto DMs are
-  // UNLIMITED on every plan — dmsPerMonth is null across the whole
-  // catalogue. Free still carries the LIMITED Creator Studio; paid
-  // plans keep the full Studio (their notes never say "limited").
-  it('gives every plan unlimited auto DMs and Free the limited Studio (owner, 2026-11-09)', () => {
+  // Owner decision, 2026-12-02 (reverses the 2026-11-09 removal of
+  // all DM caps for the Free plan only — the old Free cap was
+  // exactly 1,000/month): the Free plan is capped at 1,000 auto
+  // DMs/month; paid plans stay unlimited (dmsPerMonth null). Free
+  // still carries the LIMITED Creator Studio; paid plans keep the
+  // full Studio (their notes never say "limited").
+  it('caps Free at 1,000 auto DMs/month and keeps paid plans unlimited (owner, 2026-12-02)', () => {
     const free = getPlan('free');
-    for (const plan of PLANS) {
+    expect(free.limits.dmsPerMonth, 'Free DMs must be capped at 1,000/month').toBe(1000);
+    for (const plan of PLANS.filter((p) => p.id !== 'free')) {
       expect(plan.limits.dmsPerMonth, `${plan.id} DMs must be unlimited`).toBeNull();
     }
     expect(
@@ -188,21 +192,30 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
 
   // Owner decision, 2026-11-10 (supersedes the 3 / 10 / 50 / 200 /
   // 500 per-plan automation caps): active automations are UNLIMITED
-  // on every plan — activeAutomations is null across the catalogue,
-  // exactly like dmsPerMonth (owner, 2026-11-09).
+  // on every plan — activeAutomations is null across the catalogue.
+  // (dmsPerMonth used to be the same shape; since 2026-12-02 Free
+  // carries a numeric 1,000/month DM cap and only paid plans are null.)
   it('gives every plan unlimited active automations (owner, 2026-11-10)', () => {
     for (const plan of PLANS) {
       expect(plan.limits.activeAutomations, `${plan.id} automations must be unlimited`).toBeNull();
     }
   });
 
-  it('keeps every capped limit a non-negative finite number (DMs + automations excepted: null = unlimited, owner 2026-11-09 / 2026-11-10)', () => {
+  it('keeps every capped limit a non-negative finite number (DMs on Free + automations excepted: null = unlimited, owner 2026-12-02 / 2026-11-10)', () => {
     for (const plan of PLANS) {
       for (const [key, value] of Object.entries(plan.limits)) {
-        if (key === 'dmsPerMonth' || key === 'activeAutomations') {
-          // Owner decisions, 2026-11-09 (DMs) and 2026-11-10
-          // (automations): both dimensions are unlimited on every
-          // plan, encoded as null — the catalogue's two non-numeric limits.
+        if (key === 'activeAutomations') {
+          // Owner decision, 2026-11-10: automations are unlimited on
+          // every plan, encoded as null — the catalogue's one
+          // non-numeric limit.
+          expect(value, `${plan.id}.limits.${key}`).toBeNull();
+          continue;
+        }
+        if (key === 'dmsPerMonth' && plan.id !== 'free') {
+          // Owner decisions, 2026-11-09 (removal) + 2026-12-02
+          // (Free re-cap): DMs are unlimited (null) on paid plans
+          // only — Free carries the numeric 1,000/month cap and is
+          // checked by the numeric branch below.
           expect(value, `${plan.id}.limits.${key}`).toBeNull();
           continue;
         }

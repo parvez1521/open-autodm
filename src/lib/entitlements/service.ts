@@ -19,11 +19,13 @@
  *    stored status rules, exactly as before this fix).
  *  - Missing / unknown / unconfigured plan, and cancelled / expired /
  *    past_due / paused / incomplete subscriptions, all resolve to the
- *    **Free** plan — the limited default. Exactly ONE dimension is
- *    unlimited, by owner decision (2026-11-09): `dmsPerMonth` is
- *    `null` in the catalogue on EVERY plan (Free included), and a
- *    null limit always allows — DM volume never blocks a workspace.
- *    Every other dimension stays a plain numeric cap.
+ *    **Free** plan — the limited default. `dmsPerMonth` is unlimited
+ *    (`null`) on PAID plans only, by owner decision (2026-11-09);
+ *    the Free plan is capped at 1,000 DMs/month (owner decision,
+ *    2026-12-02, reversing the 2026-11-09 removal for Free only),
+ *    so DM volume CAN block a Free workspace at the cap. Every
+ *    other dimension stays a plain numeric cap, except
+ *    `activeAutomations`, unlimited on every plan (2026-11-10).
  *  - Owner comp (owner decision 2026-11-15): when the caller passes
  *    `ownerFree: true`, every dimension is unlimited (limit null,
  *    always allowed) and resolution is 'owner-free'. The check is
@@ -102,7 +104,7 @@ export interface EntitlementCheckResult {
   /** The computed decision — what enforcement WOULD do. */
   allowed: boolean;
   reason: 'within-limit' | 'at-limit' | 'over-limit';
-  /** The plan's cap for this dimension — `null` when unlimited (DMs only). */
+  /** The plan's cap for this dimension — `null` when unlimited (DMs on paid plans only since 2026-12-02; Free is capped at 1,000). */
   limit: number | null;
   used: number;
   /** Plan the decision was computed against. */
@@ -221,8 +223,9 @@ export function checkEntitlement(
   const limit = opts.ownerFree ? null : limitFor(resolved.plan, dimension);
   const used = usedFor(usage, dimension);
   const requested = opts.requested ?? 1;
-  // Unlimited dimensions (dmsPerMonth — null on every plan since
-  // the owner's 2026-11-09 decision; activeAutomations — null on
+  // Unlimited dimensions (dmsPerMonth — null on paid plans since
+  // the owner's 2026-11-09 decision; the Free plan is capped at
+  // 1,000/month since 2026-12-02 — activeAutomations — null on
   // every plan since the owner's 2026-11-10 decision): no usage
   // volume can block.
   const allowed = limit === null ? true : used + requested <= limit;

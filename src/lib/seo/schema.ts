@@ -20,7 +20,7 @@ export const SITE_NAME = "open-autoDM";
 export const HOME_TITLE =
   "Instagram Auto DM Tool — Comment-to-DM Automation | open-autoDM";
 export const HOME_DESCRIPTION =
-  "open-autoDM is an Instagram auto DM tool: when someone comments your keyword on a Reel or post, it replies publicly and sends them a DM automatically. Free plan, unlimited DMs, plans from ₹299/mo.";
+  "open-autoDM is an Instagram auto DM tool: when someone comments your keyword on a Reel or post, it replies publicly and sends them a DM automatically. Free plan with 1,000 DMs a month, unlimited DMs on paid plans, plans from ₹299/mo.";
 
 export const AUTO_DM_TITLE =
   "Auto DM for Instagram — Automatic DMs from Comments";

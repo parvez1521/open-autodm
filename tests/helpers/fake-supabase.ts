@@ -5,6 +5,9 @@
  * persistence layer + tenancy context use:
  *   .from(t).select(cols).eq(...)[.eq(...)].maybeSingle()
  *   .from(t).select(cols).eq(...).order(...).limit(n)   (awaited)
+ *   .from(t).select(cols, { count: 'exact', head: true })
+ *     .eq(...).gte(...)                                  (count-only)
+ *   .from(t).select(cols).in(col, [...])                (awaited)
  *   .from(t).insert(row)                               (awaited)
  *   .from(t).update(patch).eq(...)                     (awaited)
  * Unique constraints enforced like the real migrations:
@@ -31,6 +34,10 @@ const UNIQUE_KEYS: Record<string, string[][]> = {
 class FakeQuery {
   private mode: 'select' | 'insert' | 'update' = 'select';
   private filters: [string, unknown][] = [];
+  private gteFilters: [string, unknown][] = [];
+  private inFilters: [string, unknown[]][] = [];
+  private countOption: string | null = null;
+  private headOnly = false;
   private orderSpec: { col: string; ascending: boolean } | null = null;
   private limitN: number | null = null;
   private insertRow: FakeRow | null = null;
@@ -41,7 +48,9 @@ class FakeQuery {
     private readonly table: string,
   ) {}
 
-  select(): this {
+  select(_cols?: string, options?: { count?: string; head?: boolean }): this {
+    if (options?.count) this.countOption = options.count;
+    if (options?.head) this.headOnly = true;
     return this;
   }
   insert(row: FakeRow): this {
@@ -56,6 +65,14 @@ class FakeQuery {
   }
   eq(col: string, val: unknown): this {
     this.filters.push([col, val]);
+    return this;
+  }
+  gte(col: string, val: unknown): this {
+    this.gteFilters.push([col, val]);
+    return this;
+  }
+  in(col: string, vals: unknown[]): this {
+    this.inFilters.push([col, vals]);
     return this;
   }
   order(col: string, opts?: { ascending?: boolean }): this {
@@ -73,10 +90,16 @@ class FakeQuery {
   }
 
   private matches(row: FakeRow): boolean {
-    return this.filters.every(([c, v]) => row[c] === v);
+    // ISO timestamps compare correctly as strings (same convention
+    // as the richer FakeSupabase helper).
+    return (
+      this.filters.every(([c, v]) => row[c] === v) &&
+      this.gteFilters.every(([c, v]) => row[c] !== null && row[c] !== undefined && String(row[c]) >= String(v)) &&
+      this.inFilters.every(([c, vs]) => vs.includes(row[c]))
+    );
   }
 
-  private execute(): { data: unknown; error: { code?: string; message: string } | null } {
+  private execute(): { data: unknown; error: { code?: string; message: string } | null; count?: number | null } {
     const rows = this.tableRows();
     if (this.mode === 'insert') {
       const row = { ...(this.insertRow ?? {}) };
@@ -108,6 +131,9 @@ class FakeQuery {
       });
     }
     if (this.limitN !== null) out = out.slice(0, this.limitN);
+    if (this.countOption === 'exact') {
+      return { data: this.headOnly ? [] : out.map((r) => ({ ...r })), error: null, count: out.length };
+    }
     return { data: out.map((r) => ({ ...r })), error: null };
   }
 

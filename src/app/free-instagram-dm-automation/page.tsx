@@ -26,7 +26,7 @@ import { PLANS } from "@/lib/billing/catalogue";
 const PAGE_TITLE =
   "Free Instagram DM Automation: What 'Free' Actually Covers";
 const PAGE_DESCRIPTION =
-  "Is Instagram DM automation really free? The open-autoDM Free plan costs ₹0 with unlimited DMs and automations for one account — plus how its free tier compares with ManyChat, LinktoDM, LinkDM and ReplyKaro (prices checked 1 Dec 2026).";
+  "Is Instagram DM automation really free? The open-autoDM Free plan costs ₹0 with 1,000 DMs a month and unlimited automations for one account — plus how its free tier compares with ManyChat, LinktoDM, LinkDM and ReplyKaro (prices checked 1 Dec 2026).";
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
 const FAQS: readonly FaqEntry[] = [
   {
     q: "Is Instagram DM automation really free?",
-    a: "Yes, on open-autoDM it is. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, unlimited DMs and unlimited automations. The limits that do apply are the metered extras — AI drafting 20 per month, Script Writer 10 per month, follow-ups 100 per month — and 30-day data retention.",
+    a: "Yes, on open-autoDM it is. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, 1,000 DMs a month and unlimited automations. The metered allowances on Free are 1,000 DMs, 20 AI drafts, 10 Script Writer credits and 100 follow-ups per month — and 30-day data retention.",
   },
   {
     q: "Do I need my own Meta app?",
@@ -73,7 +73,7 @@ const FAQS: readonly FaqEntry[] = [
 const KEY_FACTS: [string, string][] = [
   ["Free plan", "₹0, no card needed"],
   ["Instagram accounts", "1 on Free"],
-  ["DMs", "Unlimited on every plan, Free included"],
+  ["DMs", "1,000/month on Free, unlimited on paid plans"],
   ["Automations", "Unlimited on every plan"],
   ["AI drafting", "20 per month on Free"],
   ["Follow-ups", "100 per month on Free"],
@@ -288,13 +288,13 @@ export default function FreeInstagramDmAutomationPage() {
               <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
                 <p>
                   The Free plan costs ₹0 and needs no card. It connects one
-                  Instagram account and gives you the core loop with no cap
-                  on the part that matters: DMs are unlimited and automations
-                  are unlimited. A Reel that goes viral is a good day, not a
-                  bigger bill — the free tier does not stop sending because
-                  a post took off. Creator Studio comes with it in limited
-                  form, so the same console that sends the DMs can also help
-                  draft the next video.
+                  Instagram account and gives you the core loop: 1,000 DMs a
+                  month and unlimited automations. A Reel that goes viral is
+                  a good day, not a bigger bill — the free tier does not
+                  stop sending because a post took off, until the 1,000-DM
+                  monthly allowance is used. Creator Studio comes with it
+                  in limited form, so the same console that sends the DMs
+                  can also help draft the next video.
                 </p>
                 <p>
                   Free is the starting tier, and it is also where every
@@ -376,7 +376,7 @@ export default function FreeInstagramDmAutomationPage() {
                   <tr>
                     <th scope="row" className="px-5 py-4 font-heading font-semibold">open-autoDM</th>
                     <td className="px-5 py-4">₹0</td>
-                    <td className="px-5 py-4">Unlimited DMs, unlimited automations</td>
+                    <td className="px-5 py-4">1,000 DMs/month, unlimited automations</td>
                     <td className="px-5 py-4">1</td>
                     <td className="px-5 py-4">More accounts, more AI drafting, Script Writer and follow-ups, longer retention</td>
                   </tr>
@@ -470,31 +470,33 @@ export default function FreeInstagramDmAutomationPage() {
               <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-muted-foreground">
                 <p>
                   &ldquo;Unlimited DMs&rdquo; means there is no per-message
-                  billing and no monthly DM allowance to run out of, on Free
-                  as on every paid plan. &ldquo;Unlimited automations&rdquo;
-                  means one automation per post, per keyword, per campaign —
-                  as many as your content needs, with no count to watch.
+                  billing: on paid plans there is no monthly DM allowance
+                  to run out of. On the Free plan the DM allowance is
+                  1,000 a month — the only plan with a DM number attached.
+                  &ldquo;Unlimited automations&rdquo; means one automation
+                  per post, per keyword, per campaign — as many as your
+                  content needs, with no count to watch, on every plan.
                   Neither word means &ldquo;without limits of any kind,&rdquo;
                   and it is worth saying what the real limits are, because
                   they are the limits that protect your account.
                 </p>
                 <p>
-                  First, the metered extras. AI drafting (20 per month on
-                  Free), Script Writer (10 per month) and follow-ups (100
-                  per month) are counted, and data retention is 30 days.
-                  These are the features that cost the most to run, so they
-                  are the ones with a monthly number attached. Paid plans
-                  raise every one of them: Starter gives 100 AI drafts, 50
-                  scripts and 500 follow-ups a month with 90-day retention;
-                  Growth gives 500, 300 and 2,500 with 365 days; Pro gives
-                  2,000, 1,000 and 10,000 with 730 days. Second, the safety
-                  caps: at most 180 DMs per hour, the 24-hour messaging
-                  window checked before every send, one DM per person per
-                  automation per day, and a traffic guard that pauses
-                  sending when volume spikes. These are account protection,
-                  not billing, and they apply on every plan including Free.
-                  The honest summary is short: the loop is unlimited, the
-                  extras are metered, and the safety caps are always on.
+                  First, the metered allowances on Free: 1,000 DMs, 20 AI
+                  drafts, 10 Script Writer credits and 100 follow-ups per
+                  month, and 30-day data retention. Paid plans raise every
+                  one of them: Starter gives unlimited DMs, 100 AI drafts,
+                  50 scripts and 500 follow-ups a month with 90-day
+                  retention; Growth gives unlimited DMs, 500, 300 and 2,500
+                  with 365 days; Pro gives unlimited DMs, 2,000, 1,000 and
+                  10,000 with 730 days. Second, the safety caps: at most
+                  180 DMs per hour, the 24-hour messaging window checked
+                  before every send, one DM per person per automation per
+                  day, and a traffic guard that pauses sending when volume
+                  spikes. These are account protection, not billing, and
+                  they apply on every plan including Free. The honest
+                  summary is short: the loop is unlimited on paid plans,
+                  the Free allowance is 1,000 DMs a month, the extras are
+                  metered, and the safety caps are always on.
                 </p>
               </div>
             </Reveal>
@@ -597,7 +599,11 @@ export default function FreeInstagramDmAutomationPage() {
                           : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
-                      <td className="px-5 py-4">Unlimited</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited DMs/month, unlimited automations"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month, unlimited automations`}
+                      </td>
                     </tr>
                   ))}
                   {enterprise && (
