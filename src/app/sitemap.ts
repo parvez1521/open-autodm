@@ -47,6 +47,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/auto-reply-instagram-comments", 0.8, "weekly"),
     entry("/instagram-lead-generation", 0.8, "weekly"),
     entry("/pricing", 0.8, "weekly"),
+    entry("/brand-kit", 0.5, "monthly"),
     entry("/get-started", 0.7, "monthly"),
     entry("/privacy-policy", 0.3, "yearly"),
     entry("/terms", 0.3, "yearly"),

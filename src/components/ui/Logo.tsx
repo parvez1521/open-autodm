@@ -10,9 +10,10 @@
 
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
+import { BRAND_ORANGE, BRAND_PINK } from '@/lib/brand';
 
-export const OPEN_AUTODM_ORANGE = '#F97316';
-export const OPEN_AUTODM_PINK = '#EC4899';
+export const OPEN_AUTODM_ORANGE = BRAND_ORANGE;
+export const OPEN_AUTODM_PINK = BRAND_PINK;
 
 export function LogoMark({ className }: { className?: string }) {
   const gradientId = useId();
