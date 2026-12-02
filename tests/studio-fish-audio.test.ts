@@ -1,7 +1,7 @@
 /**
  * Area — Creator Studio Fish Audio TTS client (Programme S2 follow-up).
  *
- * Pins the pure pieces: the curated voice catalogue (10 voices, real
+ * Pins the pure pieces: the curated voice catalogue (21 voices, real
  * Fish model IDs verified against the live public /model API on
  * 2026-12-02 — Bunty first, no celebrity or character clones), the
  * fixed preview texts, the exact Fish request shape (the `model`
@@ -49,15 +49,15 @@ beforeEach(() => {
 });
 
 describe('Fish voice catalogue', () => {
-  it('contains exactly 10 curated voices with unique, real Fish IDs', () => {
-    expect(FISH_VOICES).toHaveLength(10);
+  it('contains exactly 21 curated voices with unique, real Fish IDs', () => {
+    expect(FISH_VOICES).toHaveLength(21);
     const ids = FISH_VOICES.map((v) => v.id);
-    expect(new Set(ids).size).toBe(10);
+    expect(new Set(ids).size).toBe(21);
     for (const id of ids) {
       expect(id).toMatch(/^[0-9a-f]{32}$/);
     }
     const names = FISH_VOICES.map((v) => v.name);
-    expect(new Set(names).size).toBe(10);
+    expect(new Set(names).size).toBe(21);
   });
 
   it('lists Bunty first among the Hindi voices (the owner’s reel voice)', () => {
@@ -86,9 +86,9 @@ describe('Fish voice catalogue', () => {
     }
   });
 
-  it('splits cleanly by preview language (6 English, 4 Hindi)', () => {
-    expect(fishVoicesForSampleLanguage('en')).toHaveLength(6);
-    expect(fishVoicesForSampleLanguage('hi')).toHaveLength(4);
+  it('splits cleanly by preview language (12 English, 9 Hindi)', () => {
+    expect(fishVoicesForSampleLanguage('en')).toHaveLength(12);
+    expect(fishVoicesForSampleLanguage('hi')).toHaveLength(9);
     for (const v of FISH_VOICES) {
       expect(v.sampleLanguage === 'en' || v.sampleLanguage === 'hi').toBe(
         true

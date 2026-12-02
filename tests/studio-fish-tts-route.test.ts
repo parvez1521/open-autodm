@@ -23,9 +23,20 @@ const { mockGetAuthenticatedUser } = vi.hoisted(() => ({
   mockGetAuthenticatedUser: vi.fn(),
 }));
 
+const { mockCreateServiceClient } = vi.hoisted(() => ({
+  mockCreateServiceClient: vi.fn(),
+}));
+
 vi.mock('@/lib/auth', () => ({
   getAuthenticatedUser: (req: Request) => mockGetAuthenticatedUser(req),
   unauthorized: () => Response.json({ error: 'Unauthorized' }, { status: 401 }),
+}));
+
+// The TTS route looks up unknown voice ids in the clone table; in
+// these tests no clone exists, so the fake client returns no rows.
+vi.mock('@/lib/supabase/service', () => ({
+  createServiceClient: (...args: unknown[]) =>
+    mockCreateServiceClient(...args),
 }));
 
 vi.mock('@/lib/logger', () => ({
@@ -86,6 +97,18 @@ beforeEach(() => {
   clearFishPreviewCache();
   delete process.env['FISH_AUDIO_API_KEY'];
   vi.unstubAllGlobals();
+  const maybeSingle = vi.fn(async () => ({ data: null, error: null }));
+  const builder = {
+    select: vi.fn(() => builder),
+    eq: vi.fn(() => builder),
+    order: vi.fn(() => builder),
+    maybeSingle,
+    single: vi.fn(async () => ({ data: null, error: null })),
+  };
+  mockCreateServiceClient.mockReset();
+  mockCreateServiceClient.mockReturnValue({
+    from: vi.fn(() => builder),
+  });
 });
 
 afterEach(() => {

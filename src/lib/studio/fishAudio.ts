@@ -25,16 +25,30 @@
  *    route surfaces `quota_reached` instead of spending money.
  *  - Voices: GET https://api.fish.audio/model is public (no key).
  *
- * THE CATALOGUE IS CURATED, not the whole library: 10 voices picked
+ * THE CATALOGUE IS CURATED, not the whole library: 21 voices picked
  * 2026-12-02 from the live public list (verified IDs, authors, tags
  * and usage counts). Rules: Fish Official voices first (Fish's own),
  * then the owner's reel voice Bunty; no celebrity or character
  * clones (no impersonation risk); community voices show their author
  * in the UI. Bunty is the voice the owner already uses for his reels
  * (_id 6366ea69a97d41ada9eb855a64e56fba, Suman Chaudhary, hi+en).
+ *
+ * VOICE CLONING (added 2026-12-02): POST /model with multipart
+ * form-data (type=tts, title, visibility=private ALWAYS,
+ * train_mode=fast, voices=@sample, optional texts[] transcript).
+ * Returns the model _id + state (created → trained / failed);
+ * the id is used as reference_id in TTS like any library voice.
+ * Clones land in the OWNER's Fish account (the worker key is his),
+ * so the Studio stores one row per clone per user in the DB
+ * (see src/lib/studio/fishClones.ts) and caps at 3 clones/user.
+ * The instant-clone path (reference audio inline per TTS call via
+ * `references`) is deliberately NOT built — persistent models only.
  */
 
 export const FISH_TTS_URL = "https://api.fish.audio/v1/tts";
+
+/** Fish voice-model API (cloning): create / fetch / delete models. */
+export const FISH_MODEL_URL = "https://api.fish.audio/model";
 
 /** Free model — $0, fair-use, no SLA (see header). */
 export const FISH_FREE_MODEL = "s2.1-pro-free";
@@ -118,6 +132,60 @@ export const FISH_VOICES: FishVoice[] = [
     tags: ["social-media", "energetic", "dynamic"],
     sampleLanguage: "en",
   },
+  {
+    id: "8ec9973300874562962bbcb300f82213",
+    name: "Guyzo",
+    author: "Pablo Amoroso",
+    languages: ["it", "en"],
+    gender: "male",
+    tags: ["narration", "deep", "advertisement"],
+    sampleLanguage: "en",
+  },
+  {
+    id: "f48d143a59a946ab87c0130fd081f349",
+    name: "Polo",
+    author: "Tấn Đạt Nguyễn",
+    languages: ["en"],
+    gender: "female",
+    tags: ["young"],
+    sampleLanguage: "en",
+  },
+  {
+    id: "c5f56a6cc2ec4fa8920cb4c5889a3fb7",
+    name: "Slax",
+    author: "Thiago",
+    languages: ["en"],
+    gender: "male",
+    tags: ["clear", "crisp", "smooth", "calm"],
+    sampleLanguage: "en",
+  },
+  {
+    id: "52e0660e03fe4f9a8d2336f67cab5440",
+    name: "ALEX_CHIKNA",
+    author: "Zaindesignes",
+    languages: ["en"],
+    gender: "male",
+    tags: ["social-media", "energetic", "confident"],
+    sampleLanguage: "en",
+  },
+  {
+    id: "4c6a6762e4ac4bdebdb4fa8525d054a2",
+    name: "ATOMIC",
+    author: "Adi Khalifah",
+    languages: ["en"],
+    gender: "male",
+    tags: ["narration", "educational", "deep"],
+    sampleLanguage: "en",
+  },
+  {
+    id: "802e3bc2b27e49c2995d23ef70e6ac89",
+    name: "Energetic Male",
+    author: "lengyue",
+    languages: ["en"],
+    gender: "male",
+    tags: ["social-media", "advertisement", "energetic"],
+    sampleLanguage: "en",
+  },
   // Hindi / Hinglish — Bunty first (the owner's reel voice)
   {
     id: "6366ea69a97d41ada9eb855a64e56fba",
@@ -153,6 +221,51 @@ export const FISH_VOICES: FishVoice[] = [
     languages: ["hi"],
     gender: "female",
     tags: ["conversational", "educational", "energetic", "confident"],
+    sampleLanguage: "hi",
+  },
+  {
+    id: "2b9e2a84cb664489a7ab9ca71af5dff5",
+    name: "Indian girl",
+    author: "Anu Kumari",
+    languages: ["hi"],
+    gender: "female",
+    tags: ["conversational", "social-media", "friendly", "bright"],
+    sampleLanguage: "hi",
+  },
+  {
+    id: "7db45f836fc541ab8993d0d1b9edea3c",
+    name: "Papa Explain",
+    author: "Iam Sunny",
+    languages: ["hi"],
+    gender: "male",
+    tags: ["narration", "educational", "calm", "clear"],
+    sampleLanguage: "hi",
+  },
+  {
+    id: "015e4f0be89c4c7b834ac30876597fc0",
+    name: "Viraj",
+    author: "Shivam Kumar",
+    languages: ["hi", "en"],
+    gender: "male",
+    tags: ["narration", "deep", "smooth", "professional"],
+    sampleLanguage: "hi",
+  },
+  {
+    id: "94fc4065e6e04b9baf1aea2107e91d66",
+    name: "Friendly Hindi Voice",
+    author: "Samasan Shu",
+    languages: ["hi"],
+    gender: "female",
+    tags: ["conversational", "social-media", "friendly", "bright"],
+    sampleLanguage: "hi",
+  },
+  {
+    id: "6209a5682085409fa935f901f0bce950",
+    name: "neel",
+    author: "nocag67098",
+    languages: ["hi"],
+    gender: "male",
+    tags: ["narration", "educational", "calm", "confident"],
     sampleLanguage: "hi",
   },
 ];
@@ -307,10 +420,10 @@ export async function synthesizeFishSpeech(
  * cache successful responses in-process. One entry per voice (the
  * preview text is fixed per voice), so a preview costs one Fish
  * call per voice per worker isolate and is instant after that.
- * Bounded (16 entries, FIFO) so the cache cannot grow without
+ * Bounded (32 entries, FIFO) so the cache cannot grow without
  * limit. Previews are tiny (~100 characters of speech).
  */
-const PREVIEW_CACHE_MAX_ENTRIES = 16;
+const PREVIEW_CACHE_MAX_ENTRIES = 32;
 const previewCache = new Map<string, ArrayBuffer>();
 
 export interface FishPreviewResult {
@@ -331,21 +444,29 @@ export function clearFishPreviewCache(): void {
 export async function getFishPreview(input: {
   apiKey: string;
   voiceId: string;
+  /**
+   * Preview-text language for voices NOT in the static catalogue
+   * (user clones). Catalogue voices use their own sampleLanguage;
+   * a clone must pass the language stored with its DB row.
+   */
+  sampleLanguage?: FishSampleLanguage;
   fetchFn?: FetchFn;
   timeoutMs?: number;
 }): Promise<FishPreviewResult> {
   const voice = getFishVoice(input.voiceId);
-  if (!voice) {
+  const sampleLanguage = voice?.sampleLanguage ?? input.sampleLanguage;
+  if (!sampleLanguage) {
     throw new FishError("bad_response", "Unknown Fish voice.");
   }
-  const cached = previewCache.get(voice.id);
+  const cached = previewCache.get(input.voiceId);
   if (cached) {
     return { audio: cached.slice(0), cached: true };
   }
   const audio = await synthesizeFishSpeech({
     apiKey: input.apiKey,
-    voiceId: voice.id,
-    text: previewTextForVoice(voice),
+    voiceId: input.voiceId,
+    text:
+      sampleLanguage === "hi" ? FISH_PREVIEW_TEXT_HI : FISH_PREVIEW_TEXT_EN,
     fetchFn: input.fetchFn,
     timeoutMs: input.timeoutMs ?? 30_000,
   });
@@ -353,6 +474,228 @@ export async function getFishPreview(input: {
     const oldest = previewCache.keys().next().value;
     if (oldest !== undefined) previewCache.delete(oldest);
   }
-  previewCache.set(voice.id, audio);
+  previewCache.set(input.voiceId, audio);
   return { audio: audio.slice(0), cached: false };
+}
+
+// ── Voice cloning (Fish /model API) ─────────────────────────────
+
+export type FishModelState = "created" | "trained" | "failed";
+
+export interface FishClonedModel {
+  id: string;
+  title: string;
+  state: FishModelState;
+}
+
+export interface FishCloneInput {
+  apiKey: string;
+  title: string;
+  description?: string;
+  /** Raw sample bytes (.wav / .mp3 / .m4a / .opus, ≥10s, one speaker). */
+  audio: ArrayBuffer;
+  /** Original filename, kept so Fish sees the real extension. */
+  filename: string;
+  contentType: string;
+  /** Matching transcript for the sample — sharpens pronunciation. */
+  transcript?: string;
+  fetchFn?: FetchFn;
+  /** Abort the Fish call after this long (default 120s — training starts here). */
+  timeoutMs?: number;
+}
+
+/** Maps a Fish /model error response onto the shared FishError codes. */
+async function throwFishModelError(response: Response): Promise<never> {
+  let message = "";
+  try {
+    const data = (await response.json()) as { message?: unknown };
+    if (typeof data?.message === "string") message = data.message;
+  } catch {
+    // Non-JSON error body — fall through to the status mapping.
+  }
+  if (response.status === 401) {
+    throw new FishError("unauthorized", message || "Fish Audio rejected the API key.");
+  }
+  if (response.status === 402) {
+    throw new FishError(
+      "quota",
+      message || "The Fish Audio free model did not apply to this request."
+    );
+  }
+  if (response.status === 404) {
+    throw new FishError("bad_response", message || "Fish Audio voice model not found.");
+  }
+  if (response.status === 429) {
+    throw new FishError(
+      "rate_limited",
+      message || "Fish Audio is rate-limiting requests right now."
+    );
+  }
+  throw new FishError(
+    "unavailable",
+    message || `Fish Audio returned ${response.status}.`
+  );
+}
+
+/**
+ * Creates a persistent voice model from one audio sample. The model
+ * is ALWAYS private (never public/unlisted) and trains in fast mode.
+ * Returns the model _id + state (usually already "trained" with
+ * fast mode; otherwise the client polls getFishVoiceModel).
+ */
+export async function createFishVoiceClone(
+  input: FishCloneInput
+): Promise<FishClonedModel> {
+  const fetchFn: FetchFn =
+    input.fetchFn ?? ((url, init) => fetch(url, init));
+  const timeoutMs = input.timeoutMs ?? 120_000;
+
+  const form = new FormData();
+  form.append("type", "tts");
+  form.append("title", input.title);
+  if (input.description) form.append("description", input.description);
+  form.append("visibility", "private");
+  form.append("train_mode", "fast");
+  form.append(
+    "voices",
+    new File([input.audio], input.filename, { type: input.contentType })
+  );
+  if (input.transcript) form.append("texts", input.transcript);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetchFn(FISH_MODEL_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${input.apiKey}` },
+      body: form,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new FishError("unavailable", "Fish Audio did not answer in time.");
+    }
+    throw new FishError("unavailable", "Fish Audio could not be reached.");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    await throwFishModelError(response);
+  }
+  const data = (await response.json()) as {
+    _id?: unknown;
+    title?: unknown;
+    state?: unknown;
+  };
+  if (typeof data._id !== "string" || data._id.length === 0) {
+    throw new FishError(
+      "bad_response",
+      "Fish Audio did not return a voice model id."
+    );
+  }
+  const state =
+    data.state === "trained" || data.state === "failed"
+      ? data.state
+      : "created";
+  return {
+    id: data._id,
+    title: typeof data.title === "string" ? data.title : input.title,
+    state,
+  };
+}
+
+/** Fetches one model (for polling state until trained / failed). */
+export async function getFishVoiceModel(input: {
+  apiKey: string;
+  id: string;
+  fetchFn?: FetchFn;
+  timeoutMs?: number;
+}): Promise<FishClonedModel> {
+  const fetchFn: FetchFn =
+    input.fetchFn ?? ((url, init) => fetch(url, init));
+  const timeoutMs = input.timeoutMs ?? 30_000;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetchFn(`${FISH_MODEL_URL}/${encodeURIComponent(input.id)}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${input.apiKey}` },
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new FishError("unavailable", "Fish Audio did not answer in time.");
+    }
+    throw new FishError("unavailable", "Fish Audio could not be reached.");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    await throwFishModelError(response);
+  }
+  const data = (await response.json()) as {
+    _id?: unknown;
+    title?: unknown;
+    state?: unknown;
+  };
+  if (typeof data._id !== "string" || data._id.length === 0) {
+    throw new FishError(
+      "bad_response",
+      "Fish Audio did not return a voice model."
+    );
+  }
+  const state =
+    data.state === "trained" || data.state === "failed"
+      ? data.state
+      : "created";
+  return {
+    id: data._id,
+    title: typeof data.title === "string" ? data.title : "",
+    state,
+  };
+}
+
+/**
+ * Deletes a model from Fish Audio. A 404 means the model is already
+ * gone (e.g. deleted from the Fish dashboard) — that is success for
+ * cleanup purposes, reported as existed: false.
+ */
+export async function deleteFishVoiceModel(input: {
+  apiKey: string;
+  id: string;
+  fetchFn?: FetchFn;
+  timeoutMs?: number;
+}): Promise<{ existed: boolean }> {
+  const fetchFn: FetchFn =
+    input.fetchFn ?? ((url, init) => fetch(url, init));
+  const timeoutMs = input.timeoutMs ?? 30_000;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetchFn(`${FISH_MODEL_URL}/${encodeURIComponent(input.id)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${input.apiKey}` },
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new FishError("unavailable", "Fish Audio did not answer in time.");
+    }
+    throw new FishError("unavailable", "Fish Audio could not be reached.");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (response.status === 404) return { existed: false };
+  if (!response.ok) {
+    await throwFishModelError(response);
+  }
+  return { existed: true };
 }

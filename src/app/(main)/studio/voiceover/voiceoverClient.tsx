@@ -54,7 +54,6 @@ import {
 import {
   FISH_GENERATE_MAX_CHARS,
   fishVoicesForSampleLanguage,
-  type FishVoice,
 } from "@/lib/studio/fishAudio";
 import { KokoroEngineError, generateVoiceoverWav } from "@/lib/studio/kokoroEngine";
 import type { VoiceLanguage, VoiceoverProjectPayload } from "@/lib/studio/types";
@@ -82,6 +81,26 @@ interface FishGenerationResult {
 }
 
 type FishStatus = "checking" | "configured" | "not-configured" | "error";
+
+/** Human wording for the clone route's typed codes. */
+function cloneErrorMessage(code?: string): string {
+  switch (code) {
+    case "not_configured":
+      return "Fish Audio voices are not set up on this workspace yet.";
+    case "clone_limit_reached":
+      return "You already have 3 cloned voices — delete one to add another.";
+    case "clone_storage_unavailable":
+      return "Cloned voices are not set up yet — ask the workspace owner to run the setup.";
+    case "quota_reached":
+      return "Fish Audio's free model did not apply to this request.";
+    case "unauthorized":
+      return "The Fish Audio key looks wrong — ask the workspace owner to check it.";
+    case "rate_limited":
+      return "Fish Audio is rate-limiting requests right now — try again shortly.";
+    default:
+      return "Voice clone failed.";
+  }
+}
 
 /** Human wording for the route's typed Fish degradation codes. */
 function fishErrorMessage(status: number, code?: string): string {
@@ -141,6 +160,24 @@ export default function VoiceoverStudioPage() {
   const fishAudioRef = useRef<HTMLAudioElement | null>(null);
   const fishPreviewUrlRef = useRef<string | null>(null);
   const fishResultUrlRef = useRef<string | null>(null);
+  // ── Fish Audio voice clones ────────────────────────────────────
+  interface ClonedVoice {
+    id: string;
+    title: string;
+    state: "created" | "trained" | "failed";
+    sample_language: "en" | "hi";
+  }
+  const [clones, setClones] = useState<ClonedVoice[]>([]);
+  const [clonesLoaded, setClonesLoaded] = useState(false);
+  const [cloneFile, setCloneFile] = useState<File | null>(null);
+  const [cloneTitle, setCloneTitle] = useState("");
+  const [cloneConsent, setCloneConsent] = useState(false);
+  const [cloneCreating, setCloneCreating] = useState(false);
+  const [cloneError, setCloneError] = useState<string | null>(null);
+  const [cloneDeletingId, setCloneDeletingId] = useState<string | null>(null);
+  const [cloneBusyId, setCloneBusyId] = useState<string | null>(null);
+  const cloneFileInputRef = useRef<HTMLInputElement | null>(null);
+  const clonePollsRef = useRef(0);
 
   const fishVoices = fishVoicesForSampleLanguage(
     language === "hi" ? "hi" : "en"
@@ -169,6 +206,57 @@ export default function VoiceoverStudioPage() {
     };
   }, []);
 
+  // ── Fish Audio voice clones: load once, then poll while training ──
+  useEffect(() => {
+    if (fishStatus !== "configured" || clonesLoaded) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/studio/voiceover/fish-clone");
+        if (!res.ok) return;
+        const data = (await res.json()) as { clones?: ClonedVoice[] };
+        if (!cancelled && Array.isArray(data.clones)) {
+          setClones(data.clones);
+          setClonesLoaded(true);
+        }
+      } catch {
+        // Clones stay empty; the clone form still renders.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fishStatus, clonesLoaded]);
+
+  useEffect(() => {
+    if (!clones.some((c) => c.state === "created")) return;
+    if (clonePollsRef.current >= 60) return;
+    const timer = setInterval(async () => {
+      clonePollsRef.current += 1;
+      if (clonePollsRef.current > 60) {
+        clearInterval(timer);
+        return;
+      }
+      const training = clones.filter((c) => c.state === "created");
+      for (const c of training) {
+        try {
+          const res = await fetch(
+            `/api/studio/voiceover/fish-clone?id=${encodeURIComponent(c.id)}`
+          );
+          if (!res.ok) continue;
+          const data = (await res.json()) as { clone?: ClonedVoice };
+          if (data.clone) {
+            setClones((prev) =>
+              prev.map((p) => (p.id === data.clone!.id ? data.clone! : p))
+            );
+          }
+        } catch {
+          // Retry on the next tick.
+        }
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [clones]);
   useEffect(() => {
     setPreviewSupported(typeof window !== "undefined" && "speechSynthesis" in window);
     const handoff = getBrowserHandoffStore().takeVoiceover();
@@ -221,15 +309,15 @@ export default function VoiceoverStudioPage() {
     setFishPreviewVoiceId(null);
   };
 
-  const playFishPreview = async (voice: FishVoice) => {
+  const playFishPreview = async (voiceId: string) => {
     if (fishPreviewVoiceId) return;
     setFishPreviewError(null);
-    setFishPreviewVoiceId(voice.id);
+    setFishPreviewVoiceId(voiceId);
     try {
       const res = await fetch("/api/studio/voiceover/fish-tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "preview", voiceId: voice.id }),
+        body: JSON.stringify({ mode: "preview", voiceId }),
       });
       const contentType = res.headers.get("Content-Type") ?? "";
       if (!res.ok || !contentType.includes("audio/")) {
@@ -260,9 +348,12 @@ export default function VoiceoverStudioPage() {
   };
 
   // ── Fish Audio generate (MP3) ────────────────────────────────
-  const generateFish = async () => {
-    if (!text.trim() || !fishVoice || fishGenerating) return;
+  const generateFish = async (voiceId?: string, voiceName?: string) => {
+    const id = voiceId ?? fishVoice?.id;
+    const name = voiceName ?? fishVoice?.name ?? "Fish";
+    if (!text.trim() || !id || fishGenerating) return;
     setFishGenerating(true);
+    setCloneBusyId(voiceId ?? null);
     setFishError(null);
     setFishResult(null);
     try {
@@ -271,7 +362,7 @@ export default function VoiceoverStudioPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "generate",
-          voiceId: fishVoice.id,
+          voiceId: id,
           text: text.trim(),
         }),
       });
@@ -291,12 +382,88 @@ export default function VoiceoverStudioPage() {
       setFishResult({
         url,
         sizeBytes: blob.size,
-        voiceName: fishVoice.name,
+        voiceName: name,
       });
     } catch (err) {
       setFishError(err instanceof Error ? err.message : "Generation failed.");
     } finally {
       setFishGenerating(false);
+      setCloneBusyId(null);
+    }
+  };
+
+  // ── Fish Audio voice clone: create / delete ────────────────────
+  const createClone = async () => {
+    if (!cloneFile || !cloneTitle.trim() || !cloneConsent || cloneCreating)
+      return;
+    setCloneCreating(true);
+    setCloneError(null);
+    try {
+      const form = new FormData();
+      form.append("audio", cloneFile);
+      form.append("title", cloneTitle.trim());
+      form.append("consent", "true");
+      form.append("sample_language", language === "hi" ? "hi" : "en");
+      const res = await fetch("/api/studio/voiceover/fish-clone", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        id?: string;
+        title?: string;
+        state?: ClonedVoice["state"];
+        sample_language?: "en" | "hi";
+        code?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok || !data.id) {
+        throw new Error(data?.error ?? cloneErrorMessage(data?.code));
+      }
+      clonePollsRef.current = 0;
+      setClones((prev) => [
+        {
+          id: data.id!,
+          title: data.title ?? cloneTitle.trim(),
+          state: data.state ?? "created",
+          sample_language:
+            data.sample_language ?? (language === "hi" ? "hi" : "en"),
+        },
+        ...prev,
+      ]);
+      setCloneFile(null);
+      setCloneTitle("");
+      setCloneConsent(false);
+      if (cloneFileInputRef.current) cloneFileInputRef.current.value = "";
+    } catch (err) {
+      setCloneError(err instanceof Error ? err.message : "Voice clone failed.");
+    } finally {
+      setCloneCreating(false);
+    }
+  };
+
+  const deleteClone = async (id: string) => {
+    if (cloneDeletingId) return;
+    setCloneDeletingId(id);
+    setCloneError(null);
+    try {
+      const res = await fetch(
+        `/api/studio/voiceover/fish-clone?id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        code?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error ?? cloneErrorMessage(data?.code));
+      }
+      setClones((prev) => prev.filter((c) => c.id !== id));
+    } catch (err) {
+      setCloneError(err instanceof Error ? err.message : "Delete failed.");
+    } finally {
+      setCloneDeletingId(null);
     }
   };
 
@@ -569,7 +736,7 @@ export default function VoiceoverStudioPage() {
                       <button
                         type="button"
                         className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/60 transition-colors disabled:opacity-60"
-                        onClick={() => playFishPreview(v)}
+                        onClick={() => playFishPreview(v.id)}
                         disabled={fishPreviewVoiceId !== null}
                       >
                         <Play className="w-4 h-4" /> Preview
@@ -588,7 +755,7 @@ export default function VoiceoverStudioPage() {
               <button
                 type="button"
                 className={studioPrimaryButtonClass}
-                onClick={generateFish}
+                onClick={() => generateFish()}
                 disabled={
                   !text.trim() ||
                   fishGenerating ||
@@ -636,6 +803,154 @@ export default function VoiceoverStudioPage() {
                     {fishResult.voiceName} · Fish Audio ·{" "}
                     {(fishResult.sizeBytes / 1024).toFixed(0)} KB
                   </span>
+                </div>
+              </div>
+            )}
+
+            {/* ── Clone your voice ── */}
+            <div className="mt-4 border-t border-border pt-4">
+              <h4 className="text-sm font-semibold">Clone your voice</h4>
+              <p className="mt-1 text-xs text-muted-foreground">
+                10–30 second clip, one speaker, no background music.
+              </p>
+              <div className="mt-3 space-y-2">
+                <input
+                  ref={cloneFileInputRef}
+                  type="file"
+                  accept="audio/*,.wav,.mp3,.m4a,.opus"
+                  className={studioInputClass}
+                  onChange={(e) =>
+                    setCloneFile(e.target.files?.[0] ?? null)
+                  }
+                />
+                <input
+                  type="text"
+                  className={studioInputClass}
+                  placeholder="Voice name"
+                  value={cloneTitle}
+                  maxLength={64}
+                  onChange={(e) => setCloneTitle(e.target.value)}
+                />
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={cloneConsent}
+                    onChange={(e) => setCloneConsent(e.target.checked)}
+                  />
+                  This is my own voice
+                </label>
+                <button
+                  type="button"
+                  className={studioPrimaryButtonClass}
+                  onClick={createClone}
+                  disabled={
+                    !cloneFile ||
+                    !cloneTitle.trim() ||
+                    !cloneConsent ||
+                    cloneCreating ||
+                    clones.length >= 3
+                  }
+                >
+                  {cloneCreating ? (
+                    <CircleNotch className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Waveform className="w-4 h-4" />
+                  )}
+                  {cloneCreating ? "Creating…" : "Create voice"}
+                </button>
+                {clones.length >= 3 && (
+                  <span className="text-xs text-muted-foreground">
+                    3 cloned voices — delete one to add another.
+                  </span>
+                )}
+              </div>
+              {cloneError && (
+                <p role="alert" className="mt-2 text-xs text-red-500">
+                  {cloneError}
+                </p>
+              )}
+            </div>
+
+            {clones.filter(
+              (c) => c.sample_language === (language === "hi" ? "hi" : "en")
+            ).length > 0 && (
+              <div className="mt-4 border-t border-border pt-4">
+                <h4 className="text-sm font-semibold">My cloned voices</h4>
+                <div className="mt-3 space-y-2">
+                  {clones
+                    .filter(
+                      (c) =>
+                        c.sample_language ===
+                        (language === "hi" ? "hi" : "en")
+                    )
+                    .map((c) => {
+                      const previewing = fishPreviewVoiceId === c.id;
+                      const busy =
+                        (fishGenerating && cloneBusyId === c.id) ||
+                        cloneDeletingId === c.id;
+                      return (
+                        <div
+                          key={c.id}
+                          className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-sm font-medium">
+                              {c.title}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {c.state === "trained"
+                                ? "Ready"
+                                : c.state === "failed"
+                                  ? "Failed"
+                                  : "Training…"}
+                            </span>
+                          </div>
+                          {previewing ? (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/60 transition-colors"
+                              onClick={stopFishPreview}
+                            >
+                              <Square className="w-4 h-4" /> Stop
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/60 transition-colors disabled:opacity-60"
+                              onClick={() => playFishPreview(c.id)}
+                              disabled={fishPreviewVoiceId !== null}
+                            >
+                              <Play className="w-4 h-4" /> Preview
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/60 transition-colors disabled:opacity-60"
+                            onClick={() => generateFish(c.id, c.title)}
+                            disabled={
+                              !text.trim() ||
+                              c.state !== "trained" ||
+                              fishGenerating
+                            }
+                          >
+                            {busy ? (
+                              <CircleNotch className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <FileAudio className="w-4 h-4" />
+                            )}
+                            Generate
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-60"
+                            onClick={() => deleteClone(c.id)}
+                            disabled={cloneDeletingId !== null}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      );
+                    })}
                 </div>
               </div>
             )}

@@ -43,7 +43,10 @@ import {
   getFishVoice,
   hasFishPreviewCached,
   synthesizeFishSpeech,
+  type FishSampleLanguage,
 } from '@/lib/studio/fishAudio';
+import { getClonedVoice } from '@/lib/studio/fishClones';
+import { createServiceClient } from '@/lib/supabase/service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -132,7 +135,27 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const voice = getFishVoice(parsed.data.voiceId);
+  // Cloned voices are not in the static catalogue — they live in
+  // the caller's own DB rows. Only a trained clone may be used
+  // (Fish rejects a reference_id that is still training). A missing
+  // table (migration not applied) degrades to "unknown voice" here,
+  // never to a 500 — the clone routes report that state properly.
+  let cloneSampleLanguage: FishSampleLanguage | undefined;
   if (!voice) {
+    try {
+      const clone = await getClonedVoice(
+        createServiceClient(),
+        user.id,
+        parsed.data.voiceId
+      );
+      if (clone && clone.state === 'trained') {
+        cloneSampleLanguage = clone.sample_language;
+      }
+    } catch {
+      // Fall through to the 400 below.
+    }
+  }
+  if (!voice && !cloneSampleLanguage) {
     return Response.json({ error: 'Unknown Fish voice' }, { status: 400 });
   }
 
@@ -144,7 +167,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     if (parsed.data.mode === 'preview') {
       // A cache hit costs nothing and skips the limiter entirely.
-      if (!hasFishPreviewCached(voice.id)) {
+      if (!hasFishPreviewCached(parsed.data.voiceId)) {
         const refusal = previewLimiter.check(user.id);
         if (refusal) {
           logger.warn(
@@ -160,7 +183,8 @@ export async function POST(request: Request): Promise<Response> {
       }
       const result = await getFishPreview({
         apiKey,
-        voiceId: voice.id,
+        voiceId: parsed.data.voiceId,
+        sampleLanguage: cloneSampleLanguage,
       });
       return audioResponse(result.audio, result.cached);
     }
@@ -177,7 +201,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const audio = await synthesizeFishSpeech({
       apiKey,
-      voiceId: voice.id,
+      voiceId: parsed.data.voiceId,
       text: parsed.data.text,
     });
     return audioResponse(audio, false);
