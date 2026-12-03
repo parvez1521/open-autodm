@@ -31,6 +31,7 @@ export default function AdminPrototypeLayout({ children }: { children: React.Rea
             <Link href="/admin/subscriptions" className="hover:text-foreground">Subscriptions</Link>
             <Link href="/admin/payment-events" className="hover:text-foreground">Payment events</Link>
             <Link href="/admin/overrides" className="hover:text-foreground">Overrides</Link>
+            <Link href="/admin/affiliates" className="hover:text-foreground">Affiliates</Link>
           </nav>
         </div>
       </header>

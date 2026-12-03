@@ -32,6 +32,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/auto-dm", 0.9, "weekly"),
     entry("/free-instagram-dm-automation", 0.9, "weekly"),
     entry("/alternatives/manychat", 0.9, "weekly"),
+    entry("/affiliates", 0.8, "weekly"),
     entry("/for-creators", 0.8, "weekly"),
     entry("/for-agencies", 0.8, "weekly"),
     entry("/instagram-dm-lead-magnet-delivery", 0.8, "monthly"),

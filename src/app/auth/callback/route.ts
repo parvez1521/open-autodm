@@ -20,6 +20,14 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { isIdentityAllowed } from '@/lib/signupProtection';
 import { resolvePostAuthDestination } from '@/lib/billing/planChoiceServer';
+import { createServiceClient } from '@/lib/supabase/service';
+import {
+  AFFILIATE_COOKIE,
+  AFFILIATE_COOKIE_SOURCE,
+  isNewUserForAttribution,
+  resolveAttribution,
+} from '@/lib/affiliates';
+import { findAffiliateByCode, recordReferral } from '@/lib/affiliates/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -74,6 +82,36 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         request.url
       )
     );
+  }
+  // Affiliate attribution (2026-12-03): a referral link (/ref/<code>)
+  // or a code typed at signup sets the odm_ref cookie. Record the
+  // referral exactly once, and only for a brand-new user — a returning
+  // user signing in again is never re-attributed. Fail-open: any
+  // failure here (tables not applied yet, unknown code) is swallowed
+  // so sign-in itself never breaks.
+  try {
+    if (isNewUserForAttribution(exchangedUser.created_at)) {
+      const cookieStore = await cookies();
+      const attribution = resolveAttribution({
+        cookieCode: cookieStore.get(AFFILIATE_COOKIE)?.value ?? null,
+        cookieSource: cookieStore.get(AFFILIATE_COOKIE_SOURCE)?.value ?? null,
+      });
+      if (attribution) {
+        const db = createServiceClient();
+        const affiliate = await findAffiliateByCode(db, attribution.code);
+        // No self-referrals: an affiliate cannot earn on their own account.
+        if (affiliate && affiliate.status === "active" && affiliate.user_id !== exchangedUser.id) {
+          await recordReferral(db, {
+            affiliateId: affiliate.id,
+            referredUserId: exchangedUser.id,
+            source: attribution.source,
+            referralCode: attribution.code,
+          });
+        }
+      }
+    }
+  } catch {
+    // Attribution is best-effort — the session is already minted.
   }
   // Owner's entry flow (2026-11-10, Task F): a brand-new customer
   // lands on "Choose your plan" first; everyone else on the

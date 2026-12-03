@@ -964,6 +964,9 @@ export default function LandingPage({
                             <a href="/brand-kit" className="transition-colors hover:text-foreground">
                                 Brand Kit
                             </a>
+                            <a href="/affiliates" className="transition-colors hover:text-foreground">
+                                Affiliates
+                            </a>
                             {/* P27: the legal pages exist as routes but were
                                 not reachable from the landing page at all. */}
                             <a href="/privacy-policy" className="transition-colors hover:text-foreground">

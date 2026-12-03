@@ -8,6 +8,25 @@ import { createBrowserClient } from "@/lib/supabase";
 import { LogoMark } from "@/components/ui/Logo";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { fetchPostAuthDestination } from "@/lib/billing/postAuthDestination";
+import {
+  AFFILIATE_COOKIE,
+  AFFILIATE_COOKIE_MAX_AGE_SECONDS,
+  AFFILIATE_COOKIE_SOURCE,
+  isValidReferralCode,
+} from "@/lib/affiliates";
+
+/**
+ * Affiliate referral code (2026-12-03): a 6-digit code typed here
+ * overwrites any /ref link cookie — typed beats link. It is stored
+ * on the shared odm_ref cookie so /auth/callback can attribute the
+ * new account. Invalid codes are ignored silently and never block
+ * sign-in. Called before both email sign-in and Google OAuth.
+ */
+function rememberReferralCode(code: string): void {
+  if (!isValidReferralCode(code.trim())) return;
+  document.cookie = `${AFFILIATE_COOKIE}=${code.trim()}; max-age=${AFFILIATE_COOKIE_MAX_AGE_SECONDS}; path=/; samesite=lax`;
+  document.cookie = `${AFFILIATE_COOKIE_SOURCE}=code; max-age=${AFFILIATE_COOKIE_MAX_AGE_SECONDS}; path=/; samesite=lax`;
+}
 
 /**
  * The Google "G" mark, drawn inline (owner directive, 2026-11-10:
@@ -74,6 +93,7 @@ function humanAuthError(raw: string): string {
 export function LoginForm({ signupOpen = false }: { signupOpen?: boolean }) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [referralCode, setReferralCode] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -113,6 +133,7 @@ export function LoginForm({ signupOpen = false }: { signupOpen?: boolean }) {
         e.preventDefault();
         setIsLoading(true);
         setError(null);
+        rememberReferralCode(referralCode);
         const supabase = createBrowserClient();
 
         try {
@@ -144,6 +165,7 @@ export function LoginForm({ signupOpen = false }: { signupOpen?: boolean }) {
     const handleGoogle = async () => {
         setGoogleLoading(true);
         setError(null);
+        rememberReferralCode(referralCode);
         const supabase = createBrowserClient();
         try {
             const { error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -245,6 +267,23 @@ export function LoginForm({ signupOpen = false }: { signupOpen?: boolean }) {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="••••••••••••"
+                            className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="login-referral" className="micro-label block mb-1">
+                            Referral code <span className="normal-case text-muted-foreground">(optional)</span>
+                        </label>
+                        <input
+                            id="login-referral"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            maxLength={6}
+                            value={referralCode}
+                            onChange={(e) => setReferralCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+                            placeholder="6-digit code, if someone shared one"
                             className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
                         />
                     </div>

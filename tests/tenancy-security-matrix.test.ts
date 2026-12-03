@@ -594,11 +594,17 @@ describe('§5 no app-layer path writes workspace_memberships (self-escalation sc
     // and app/api/billing/trial/route.ts (the one-trial-per-user
     // check lists the caller's OWN owned workspaces). Neither writes;
     // the no-mutation scan below covers both.
+    // Reconciliation (2026-12-03, creator affiliates): one more
+    // SELECT-only reader — lib/affiliates/store.ts resolves the
+    // owner memberships of the workspace a payment landed on, to
+    // find the referred user and pay their affiliate 30%. Read-only;
+    // the no-mutation scan below covers it.
     expect(readers.sort()).toEqual([
       'app/api/ai/generate/route.ts',
       'app/api/billing/trial/route.ts',
       'app/api/workspaces/[workspaceId]/members/route.ts',
       'lib/admin/panel.ts',
+      'lib/affiliates/store.ts',
       'lib/entitlements/guard.ts',
       'lib/tenancy/context.ts',
     ]);

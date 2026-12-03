@@ -29,6 +29,10 @@ const UNIQUE_KEYS: Record<string, string[][]> = {
   subscriptions: [['workspace_id']],
   billing_orders: [['provider', 'provider_order_id']],
   billing_events: [['provider', 'provider_event_id']],
+  // Creator affiliate program (2026-12-03).
+  affiliates: [['user_id'], ['code']],
+  affiliate_referrals: [['referred_user_id']],
+  affiliate_earnings: [['referral_id', 'provider_order_id']],
 };
 
 class FakeQuery {

@@ -687,6 +687,52 @@ const CLASSIFIED: Record<string, Classified> = {
     exceptionReason:
       'Owner-only subscriber panel (2026-11-09): platform-level billing reads across all workspaces sit behind the server-side ADMIN_EMAILS allowlist (fail-closed when unset) evaluated against the verified session email, with a 404 for everyone else; the service client is built only after the gate passes.',
   },
+
+  // — Creator affiliate program (2026-12-03) —
+  // The /ref link is public by design — the 6-digit code IS the
+  // credential (same contract as the /r link-click redirect): a
+  // lookup by code records the click and sets the 30-day cookie, or
+  // redirects home for an unknown code. No account data is read or
+  // exposed. The affiliate API routes authenticate the session
+  // first and scope every affiliates-table query to the caller's
+  // own user.id (the tables are RLS-enabled with no user policies,
+  // so only the service role can touch them at all). The admin
+  // payouts route and page are owner-only behind isOwnerFree, with
+  // a 403 / 404 for everyone else. The auth callback runs
+  // attribution only for the verified exchanged user, after the
+  // identity gate, and never re-attributes a returning user.
+  'app/ref/[code]/route.ts': {
+    kind: 'code-as-credential',
+    tokens: ['recordClick', 'NextResponse.redirect'],
+    exceptionReason:
+      'Referral-link redirect (2026-12-03): the 6-digit code is the only credential; the route records the click, sets the 30-day attribution cookie and redirects home, or redirects home with no cookie for an unknown code. No account data is read or exposed.',
+  },
+  'app/api/affiliates/me/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', 'getAffiliateByUserId(db, user.id)'],
+  },
+  'app/api/affiliates/join/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', 'createAffiliate(createServiceClient(), user.id)'],
+  },
+  'app/api/affiliates/payout-details/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', 'getAffiliateByUserId(db, user.id)'],
+  },
+  'app/api/affiliates/admin/payouts/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['getAuthenticatedUser(request)', 'isOwnerFree(user)'],
+  },
+  'app/auth/callback/route.ts': {
+    kind: 'user-session+owner-check',
+    tokens: ['exchangeCodeForSession', 'isIdentityAllowed', 'exchangedUser.id'],
+  },
+  'app/(admin)/affiliates/page.tsx': {
+    kind: 'platform-singleton',
+    tokens: ['isOwnerFree', 'notFound()', 'createServiceClient()'],
+    exceptionReason:
+      'Owner-only affiliate payout panel (2026-12-03): platform-level earnings reads across all affiliates sit behind the server-side isOwnerFree gate evaluated against the verified session, with a 404 for everyone else; the service client is built only after the gate passes.',
+  },
 };
 
 const REVIEWED_EXCEPTIONS = Object.entries(CLASSIFIED)
@@ -706,9 +752,9 @@ describe('P17/B source scan: service-role importer classification', () => {
     expect(stale).toEqual([]);
   });
 
-  it('counts reconcile with the audit: 80 importing files, 140 executable call sites (contacts feature removed 2026-12-01 (owner order): contacts route + export + settings routes + lib/automation/contacts.ts deleted — −4 files, −10 call sites; P19: accept route declassified, workspaces POST service call removed; P30/AA-6: workspaces GET + members GET + members/[userId] declassified, 4 read call sites removed; launch prep 2026-11-07: waitlist route classified as a platform-singleton exception, +1 file, +1 call site; subscription wiring 2026-11-08: four billing routes classified — checkout/trial/status user-session+owner-check, webhook webhook-hmac — +4 files, +4 call sites; owner admin panel 2026-11-09: /admin page classified as a platform-singleton exception — +1 file, +1 call site; customer fixes 2026-11-09: accept route re-classified as an entitlement-gate exception (flag-gated read-only teamSeats check) — +1 file, +1 call site; plan-choice routing 2026-11-10: dashboard server wrapper + billing/plan-choice route classified user-session+owner-check (caller-scoped workspace read; caller-only app_metadata stamp) — +2 files, +2 call sites; Task F 2026-11-10: lib/billing/planChoiceServer classified user-session+owner-check (the post-auth resolver; caller-scoped reads only) — +1 file, +1 call site; workspace-mode connect default 2026-11-11: instagram/connect route gains one service-client call to resolve the single membership of the caller for the default-workspace binding (file already classified) — +1 call site; post-picker paste-link 2026-11-15: instagram/posts resolve route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; six-feature batch 2026-11-17: leads route classified user-session+owner-check (caller-scoped automations boundary; legacy + workspace branches) — +1 file, +2 call sites; link-click redirect route classified code-as-credential (unguessable short code is the credential; redirect-only, exposes no data) — +1 file, +1 call site; link-click tracking in the DM engine adds one service-client call in deliverResponsesBestEffort (file already classified); contacts CSV export 2026-11-17: contacts/export route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; Facebook Page automation 2026-11-19: seven FB API routes (connect/callback/accounts/disconnect/posts/resolve/resubscribe) + processFacebookWebhook + processFacebookJob classified — +9 files, +15 call sites; contacts.ts gains two FB-twin service-client calls (recordFacebookContactInteraction / stampFacebookContactWorkspace — file already classified) — +2 call sites; post thumbnails 2026-11-22: instagram/posts + facebook/posts thumbnails routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the list routes; legacy + workspace branches) — +2 files, +2 call sites; duplicate automation 2026-11-22: automations/[id]/duplicate route classified user-session+owner-check (caller-scoped automation read + copy insert, same guard as the [id] route; legacy + workspace branches) — +1 file, +2 call sites; profile pictures (UI polish 2026-11-25): instagram/accounts + facebook/pages pictures routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the thumbnails routes; legacy + workspace branches) — +2 files, +2 call sites; save-contacts toggle (2026-11-27): contacts/settings route classified user-session+owner-check (caller-scoped profiles read + upsert-by-id, GET + PATCH) — +1 file, +2 call sites; cross-posting P0 (2026-11-30): publish route (GET + POST) + publish retry route + cross-post processor classified — publish routes user-session+owner-check (caller-scoped draft reads, Page ownership lookup), processor internal-helper (tenant re-verified from the DB before any send) — +3 files, +4 call sites; cross-posting P2 (2026-11-30): youtube/callback route classified oauth-state (identity from the signed state JWT only) + social-accounts list route classified user-session+owner-check (caller-scoped read, no tokens returned) — +2 files, +2 call sites; cross-posting P3 (2026-11-30): linkedin/callback route classified oauth-state (identity from the signed state JWT only) — +1 file, +1 call site; cross-posting module (2026-11-30): 11 new routes classified — 4 OAuth callbacks (tiktok/threads/pinterest/reddit) oauth-state + 7 user-session+owner-check (publish accounts, accounts/[id], media, activity, publish-now, pinterest/boards, reddit/flair) — +11 files, +14 call sites; cross-posting audit fixes (2026-12-01): publish [draftId] edit/cancel route user-session+owner-check + queue engine internal-helper — +2 files, +3 call sites; P1-6 role-gate helper user-session+owner-check — +1 file, +2 call sites; lead-form removal 2026-12-01: leads route deleted — −1 file, −2 call sites; Fish Audio voice cloning (2026-12-02): fish-clone route + fish-tts clone lookup classified user-session+owner-check (session auth + caller user.id on every DB call) — +2 files, +4 call sites; platform removal 2026-12-02: reddit/callback + reddit/flair routes deleted — −2 files, −2 call sites)', () => {
+  it('counts reconcile with the audit: 87 importing files, 148 executable call sites (contacts feature removed 2026-12-01 (owner order): contacts route + export + settings routes + lib/automation/contacts.ts deleted — −4 files, −10 call sites; P19: accept route declassified, workspaces POST service call removed; P30/AA-6: workspaces GET + members GET + members/[userId] declassified, 4 read call sites removed; launch prep 2026-11-07: waitlist route classified as a platform-singleton exception, +1 file, +1 call site; subscription wiring 2026-11-08: four billing routes classified — checkout/trial/status user-session+owner-check, webhook webhook-hmac — +4 files, +4 call sites; owner admin panel 2026-11-09: /admin page classified as a platform-singleton exception — +1 file, +1 call site; customer fixes 2026-11-09: accept route re-classified as an entitlement-gate exception (flag-gated read-only teamSeats check) — +1 file, +1 call site; plan-choice routing 2026-11-10: dashboard server wrapper + billing/plan-choice route classified user-session+owner-check (caller-scoped workspace read; caller-only app_metadata stamp) — +2 files, +2 call sites; Task F 2026-11-10: lib/billing/planChoiceServer classified user-session+owner-check (the post-auth resolver; caller-scoped reads only) — +1 file, +1 call site; workspace-mode connect default 2026-11-11: instagram/connect route gains one service-client call to resolve the single membership of the caller for the default-workspace binding (file already classified) — +1 call site; post-picker paste-link 2026-11-15: instagram/posts resolve route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; six-feature batch 2026-11-17: leads route classified user-session+owner-check (caller-scoped automations boundary; legacy + workspace branches) — +1 file, +2 call sites; link-click redirect route classified code-as-credential (unguessable short code is the credential; redirect-only, exposes no data) — +1 file, +1 call site; link-click tracking in the DM engine adds one service-client call in deliverResponsesBestEffort (file already classified); contacts CSV export 2026-11-17: contacts/export route classified user-session+owner-check (caller-scoped account read, same guard as the list route; legacy + workspace branches) — +1 file, +2 call sites; Facebook Page automation 2026-11-19: seven FB API routes (connect/callback/accounts/disconnect/posts/resolve/resubscribe) + processFacebookWebhook + processFacebookJob classified — +9 files, +15 call sites; contacts.ts gains two FB-twin service-client calls (recordFacebookContactInteraction / stampFacebookContactWorkspace — file already classified) — +2 call sites; post thumbnails 2026-11-22: instagram/posts + facebook/posts thumbnails routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the list routes; legacy + workspace branches) — +2 files, +2 call sites; duplicate automation 2026-11-22: automations/[id]/duplicate route classified user-session+owner-check (caller-scoped automation read + copy insert, same guard as the [id] route; legacy + workspace branches) — +1 file, +2 call sites; profile pictures (UI polish 2026-11-25): instagram/accounts + facebook/pages pictures routes classified user-session+owner-check (caller-scoped account/Page read, same guard as the thumbnails routes; legacy + workspace branches) — +2 files, +2 call sites; save-contacts toggle (2026-11-27): contacts/settings route classified user-session+owner-check (caller-scoped profiles read + upsert-by-id, GET + PATCH) — +1 file, +2 call sites; cross-posting P0 (2026-11-30): publish route (GET + POST) + publish retry route + cross-post processor classified — publish routes user-session+owner-check (caller-scoped draft reads, Page ownership lookup), processor internal-helper (tenant re-verified from the DB before any send) — +3 files, +4 call sites; cross-posting P2 (2026-11-30): youtube/callback route classified oauth-state (identity from the signed state JWT only) + social-accounts list route classified user-session+owner-check (caller-scoped read, no tokens returned) — +2 files, +2 call sites; cross-posting P3 (2026-11-30): linkedin/callback route classified oauth-state (identity from the signed state JWT only) — +1 file, +1 call site; cross-posting module (2026-11-30): 11 new routes classified — 4 OAuth callbacks (tiktok/threads/pinterest/reddit) oauth-state + 7 user-session+owner-check (publish accounts, accounts/[id], media, activity, publish-now, pinterest/boards, reddit/flair) — +11 files, +14 call sites; cross-posting audit fixes (2026-12-01): publish [draftId] edit/cancel route user-session+owner-check + queue engine internal-helper — +2 files, +3 call sites; P1-6 role-gate helper user-session+owner-check — +1 file, +2 call sites; lead-form removal 2026-12-01: leads route deleted — −1 file, −2 call sites; Fish Audio voice cloning (2026-12-02): fish-clone route + fish-tts clone lookup classified user-session+owner-check (session auth + caller user.id on every DB call) — +2 files, +4 call sites; platform removal 2026-12-02: reddit/callback + reddit/flair routes deleted — −2 files, −2 call sites; creator affiliates (2026-12-03): /ref route + 4 affiliate API routes + auth callback attribution + admin affiliates page classified — +7 files, +8 call sites)', () => {
     const importers = serviceImporters();
-    expect(importers.length).toBe(80);
+    expect(importers.length).toBe(87);
     let calls = 0;
     for (const f of importers) {
       for (const line of sourceOf(f).split('\n')) {
@@ -719,7 +765,7 @@ describe('P17/B source scan: service-role importer classification', () => {
     }
     // Excludes the definition in lib/supabase/service.ts (not an importer)
     // and comment mentions. Any new call site must update the audit table.
-    expect(calls).toBe(140);
+    expect(calls).toBe(148);
   });
 
   it('every classified file still carries its audited guard tokens', () => {
@@ -778,7 +824,12 @@ describe('P17/B source scan: service-role importer classification', () => {
     // this count.)
     // Fish Audio voice cloning (2026-12-02) added two more: the
     // fish-clone route + the fish-tts clone lookup.
-    expect(Object.keys(CLASSIFIED).length - REVIEWED_EXCEPTIONS.length).toBe(49);
+    // Creator affiliates (2026-12-03) added five more: the
+    // affiliates me/join/payout-details/admin-payouts routes + the
+    // auth callback attribution. (The /ref route went into
+    // REVIEWED_EXCEPTIONS as code-as-credential and the admin
+    // affiliates page as platform-singleton, not this count.)
+    expect(Object.keys(CLASSIFIED).length - REVIEWED_EXCEPTIONS.length).toBe(54);
   });
 
   it('FINDING B-F1 pin: no product file imports scopedDb helpers (guards are heterogeneous, not scopedDb)', () => {

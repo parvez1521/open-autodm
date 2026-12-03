@@ -128,7 +128,9 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/settings') ||
     pathname.startsWith('/script-writer') ||
     pathname.startsWith('/studio') ||
-    pathname.startsWith('/setup');
+    pathname.startsWith('/setup') ||
+    // Affiliate dashboard only — the public /affiliates page stays open.
+    pathname.startsWith('/affiliates/dashboard');
 
   if (isProtectedRoute && !user) {
     const redirectUrl = request.nextUrl.clone();

@@ -51,6 +51,7 @@
 
 import { createLogger } from "@/lib/logger";
 import { createServiceClient } from "@/lib/supabase/service";
+import { recordEarningForPayment } from "@/lib/affiliates/store";
 import { readBillingFlags } from "@/lib/billing/flags";
 import { readRazorpayConfig, verifyRazorpayWebhookSignature } from "@/lib/billing/razorpay";
 import { RazorpayLiveProvider } from "@/lib/billing/liveProvider";
@@ -192,6 +193,22 @@ async function handleCashfreeWebhook(request: Request, db: BillingDb): Promise<R
       // row records the real payment id.
       providerPaymentId: event.providerEventId.split(":")[1] ?? null,
     });
+    // Affiliate earnings (2026-12-03): a verified, applied payment
+    // earns the referring affiliate 30% of the order amount.
+    // Fail-open — recordEarningForPayment never throws, and a
+    // tracking failure never changes this webhook's response.
+    if (result.entitlementGranted) {
+      const earned = await recordEarningForPayment(db, {
+        workspaceId: orderCtx.workspaceId,
+        order,
+      });
+      if (earned) {
+        logger.info(
+          { providerOrderId: order.providerOrderId, commissionMinor: earned.earning.commission_minor },
+          "affiliate earning recorded",
+        );
+      }
+    }
     logger.info(
       {
         providerOrderId: order.providerOrderId,
@@ -312,6 +329,19 @@ async function handleRazorpayWebhook(request: Request, db: BillingDb): Promise<R
       outcome: result.outcome,
       finalRecord,
     });
+    // Affiliate earnings (2026-12-03): same hook as Cashfree above.
+    if (result.entitlementGranted) {
+      const earned = await recordEarningForPayment(db, {
+        workspaceId: orderCtx.workspaceId,
+        order,
+      });
+      if (earned) {
+        logger.info(
+          { providerOrderId: order.providerOrderId, commissionMinor: earned.earning.commission_minor },
+          "affiliate earning recorded",
+        );
+      }
+    }
     logger.info(
       {
         providerOrderId: order.providerOrderId,

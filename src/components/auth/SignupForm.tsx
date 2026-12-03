@@ -7,6 +7,25 @@ import { ArrowRight, CircleNotch, EnvelopeSimple } from "@/components/phosphor";
 import { createBrowserClient } from "@/lib/supabase";
 import { LogoMark } from "@/components/ui/Logo";
 import { fetchPostAuthDestination } from "@/lib/billing/postAuthDestination";
+import {
+  AFFILIATE_COOKIE,
+  AFFILIATE_COOKIE_MAX_AGE_SECONDS,
+  AFFILIATE_COOKIE_SOURCE,
+  isValidReferralCode,
+} from "@/lib/affiliates";
+
+/**
+ * Affiliate referral code (2026-12-03): a 6-digit code typed at
+ * signup overwrites any /ref link cookie — typed beats link. It is
+ * stored on the shared odm_ref cookie so /auth/callback can
+ * attribute the new account. Invalid codes are ignored silently
+ * and never block signup. See LoginForm for the same helper.
+ */
+function rememberReferralCode(code: string): void {
+  if (!isValidReferralCode(code.trim())) return;
+  document.cookie = `${AFFILIATE_COOKIE}=${code.trim()}; max-age=${AFFILIATE_COOKIE_MAX_AGE_SECONDS}; path=/; samesite=lax`;
+  document.cookie = `${AFFILIATE_COOKIE_SOURCE}=code; max-age=${AFFILIATE_COOKIE_MAX_AGE_SECONDS}; path=/; samesite=lax`;
+}
 
 /**
  * Self-service signup — the ONLY call site of supabase.auth.signUp in
@@ -34,6 +53,7 @@ import { fetchPostAuthDestination } from "@/lib/billing/postAuthDestination";
 export function SignupForm() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [referralCode, setReferralCode] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [checkEmail, setCheckEmail] = useState<string | null>(null);
@@ -42,6 +62,7 @@ export function SignupForm() {
         e.preventDefault();
         setIsLoading(true);
         setError(null);
+        rememberReferralCode(referralCode);
         const supabase = createBrowserClient();
 
         try {
@@ -144,6 +165,23 @@ export function SignupForm() {
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="••••••••••••"
+                                className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor="signup-referral" className="micro-label block mb-1">
+                                Referral code <span className="normal-case text-muted-foreground">(optional)</span>
+                            </label>
+                            <input
+                                id="signup-referral"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                maxLength={6}
+                                value={referralCode}
+                                onChange={(e) => setReferralCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+                                placeholder="6-digit code, if someone shared one"
                                 className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
                             />
                         </div>
