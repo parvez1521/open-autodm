@@ -121,7 +121,7 @@ export function LegalLayout({
             <span>·</span>
             <Link href="/refund" className="hover:text-foreground transition-colors">Refund &amp; Cancellation</Link>
             <span>·</span>
-            <a href="mailto:work.techhacksai@gmail.com" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
+            <a href="mailto:support@opendm.in" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
               <EnvelopeSimple className="w-3 h-3" />
               <span>Contact Operator</span>
             </a>

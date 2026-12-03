@@ -406,7 +406,7 @@ describe("design pass round 5 — approved pricing on the landing band", () => {
     }
     expect(page).toContain("CONTACT_HREF");
     expect(pricing).toContain("Custom pricing");
-    expect(pricing).toContain("mailto:work.techhacksai@gmail.com");
+    expect(pricing).toContain("mailto:support@opendm.in");
   });
 
   it("the pricing page states the trial and keeps checkout honesty", () => {

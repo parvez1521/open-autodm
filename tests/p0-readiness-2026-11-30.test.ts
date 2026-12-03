@@ -12,8 +12,9 @@
  *    the closed gate)
  *  - P0-3 Meta app is OpenDM's own (FAQ + onboarding + login)
  *  - P0-4 /refund exists, linked from footers; /privacy redirects
- *  - P0-5 BLOCKED: support@opendm.in must NOT appear anywhere in
- *    src until the mailbox is verified (owner update 2026-11-30)
+ *  - P0-5 LIVE (2026-12-03): support@opendm.in is the public
+ *    contact email — mailbox verified receiving (Cloudflare Email
+ *    Routing) — and the old Gmail appears nowhere in src
  *  - Trial is 30 days (TRIAL_DAYS), no 15-day copy remains
  *  - P0-9 app.opendm.in redirects to opendm.in (middleware)
  *  - P0-10 no open-source / self-hosted wording in customer-facing src
@@ -121,10 +122,9 @@ describe('P0-4 refund page', () => {
     expect(fs.existsSync(path.join(process.cwd(), 'src/app/refund/page.tsx'))).toBe(true);
     const refund = read('src/app/refund/page.tsx');
     expect(refund).toContain('How to cancel a paid plan');
-    // P0-5 is BLOCKED: until the support@opendm.in mailbox is
-    // verified, the refund page must use the existing contact
-    // address (work.techhacksai@gmail.com).
-    expect(refund).toContain('work.techhacksai@gmail.com');
+    // P0-5 LIVE (2026-12-03): the mailbox is verified, so the
+    // refund page uses the live support address.
+    expect(refund).toContain('support@opendm.in');
     expect(read('src/components/home/LandingPage.tsx')).toContain('href="/refund"');
     expect(read('src/components/legal/LegalLayout.tsx')).toContain("href: '/refund'");
   });
@@ -135,11 +135,13 @@ describe('P0-4 refund page', () => {
   });
 });
 
-describe('P0-5 support email BLOCKED pending mailbox verification', () => {
-  it('support@opendm.in appears nowhere in src', () => {
+describe('P0-5 support email LIVE (mailbox verified 2026-12-03)', () => {
+  it('support@opendm.in is the contact email in src, old Gmail nowhere', () => {
     for (const file of collectSrcFiles(SRC)) {
-      expect(fs.readFileSync(file, 'utf8')).not.toContain('support@opendm.in');
+      expect(fs.readFileSync(file, 'utf8')).not.toContain('work.techhacksai@gmail.com');
     }
+    expect(read('src/components/dashboard/SessionFooter.tsx')).toContain('SUPPORT_EMAIL = "support@opendm.in"');
+    expect(read('src/app/support/page.tsx')).toContain('mailto:support@opendm.in');
   });
 });
 

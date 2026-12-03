@@ -148,10 +148,10 @@ export default async function DataDeletionPage({ searchParams }: DataDeletionPag
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Contact Email</p>
               <a
-                href="mailto:work.techhacksai@gmail.com"
+                href="mailto:support@opendm.in"
                 className="font-mono text-base font-semibold text-primary hover:underline"
               >
-                work.techhacksai@gmail.com
+                support@opendm.in
               </a>
             </div>
             <div>

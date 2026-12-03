@@ -156,14 +156,14 @@ describe('security page claims no certification and names the contact on file', 
   });
 
   it('disclosure goes to the operator email on file, flagged as such', () => {
-    expect(security).toContain('work.techhacksai@gmail.com');
+    expect(security).toContain('support@opendm.in');
     expect(security).toContain('operator contact on file');
   });
 });
 
 describe('support page is honest about the channel', () => {
   it('names email as the support channel and links the real self-serve pages', () => {
-    expect(support).toContain('mailto:work.techhacksai@gmail.com');
+    expect(support).toContain('mailto:support@opendm.in');
     expect(support).toContain('There is no live chat');
     expect(support).toContain('href="/billing"');
     expect(support).toContain('href="/settings"');
@@ -267,16 +267,21 @@ describe('no invented contact regression', () => {
       const emails = source.match(emailPattern) ?? [];
       expect(emails.length).toBeGreaterThan(0);
       for (const email of emails) {
-        expect(email).toBe('work.techhacksai@gmail.com');
+        expect(email).toBe('support@opendm.in');
       }
     }
   });
 
-  it('no separate security@, privacy@, or support@ address was invented', () => {
+  it('no separate security@ or privacy@ address was invented — support@opendm.in is the one live contact', () => {
     for (const source of [cookiePolicy, accessibility, security, support, legalLayout]) {
       expect(source).not.toContain('security@');
       expect(source).not.toContain('privacy@');
-      expect(source).not.toContain('support@');
+      // support@opendm.in is the verified live contact (2026-12-03);
+      // no other support@ address may appear.
+      const supportAddrs = source.match(/support@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? [];
+      for (const addr of supportAddrs) {
+        expect(addr).toBe('support@opendm.in');
+      }
     }
   });
 });

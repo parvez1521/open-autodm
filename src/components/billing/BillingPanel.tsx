@@ -70,7 +70,7 @@ import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import { WORKSPACE_SELECTION_STORAGE_KEY } from "@/components/workspace/WorkspaceProvider";
 import { ForbiddenState } from "@/components/ui/ForbiddenState";
 
-const CONTACT_HREF = "mailto:work.techhacksai@gmail.com";
+const CONTACT_HREF = "mailto:support@opendm.in";
 const RAZORPAY_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
 const CASHFREE_SCRIPT = "https://sdk.cashfree.com/js/v3/cashfree.js";
 

@@ -94,7 +94,7 @@ describe('audit fix 5 — auth_error is surfaced, never swallowed', () => {
 
 describe('audit fix 6 — support + legal links inside the app shell', () => {
   it('the session footer carries the support mailto and legal links', () => {
-    expect(sessionFooterSrc).toContain('SUPPORT_EMAIL = "work.techhacksai@gmail.com"');
+    expect(sessionFooterSrc).toContain('SUPPORT_EMAIL = "support@opendm.in"');
     expect(sessionFooterSrc).toContain('mailto:${SUPPORT_EMAIL}');
     expect(sessionFooterSrc).toContain('/privacy-policy');
     expect(sessionFooterSrc).toContain('/terms');

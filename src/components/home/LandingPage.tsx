@@ -215,7 +215,7 @@ function HeroLoopChip() {
 
 /** The contact address the legal pages already publish — the
  *  Enterprise tier's Contact Us target. */
-const CONTACT_HREF = "mailto:work.techhacksai@gmail.com";
+const CONTACT_HREF = "mailto:support@opendm.in";
 
 /**
  * Hero entrance choreography — the reference [data-hero] CSS
@@ -987,7 +987,7 @@ export default function LandingPage({
                             <a href="/refund" className="transition-colors hover:text-foreground">
                                 Refund &amp; Cancellation
                             </a>
-                            <a href="mailto:work.techhacksai@gmail.com" className="transition-colors hover:text-foreground">
+                            <a href="mailto:support@opendm.in" className="transition-colors hover:text-foreground">
                                 Contact
                             </a>
                             <a href="/login" className="transition-colors hover:text-foreground">

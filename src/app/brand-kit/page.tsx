@@ -181,7 +181,7 @@ export default function BrandKitPage() {
             <span>·</span>
             <Link href="/refund" className="hover:text-foreground">Refund &amp; Cancellation</Link>
             <span>·</span>
-            <a href="mailto:work.techhacksai@gmail.com" className="inline-flex items-center gap-1 hover:text-foreground">
+            <a href="mailto:support@opendm.in" className="inline-flex items-center gap-1 hover:text-foreground">
               <EnvelopeSimple className="w-3 h-3" />
               <span>Contact Operator</span>
             </a>

@@ -95,7 +95,7 @@ import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import type { CurrencyCode } from "@/lib/billing/catalogue";
 
 /** The contact address the legal pages already publish. */
-const CONTACT_HREF = "mailto:work.techhacksai@gmail.com";
+const CONTACT_HREF = "mailto:support@opendm.in";
 
 /**
  * Plan-choice recording (owner directive, 2026-11-10): in welcome

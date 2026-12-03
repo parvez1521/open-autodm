@@ -16,7 +16,7 @@ import { CircleNotch, SignOut } from "@/components/phosphor";
 import { createBrowserClient } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-export const SUPPORT_EMAIL = "work.techhacksai@gmail.com";
+export const SUPPORT_EMAIL = "support@opendm.in";
 
 export function SessionFooter({
     email,

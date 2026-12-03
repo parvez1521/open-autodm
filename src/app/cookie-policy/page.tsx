@@ -175,10 +175,10 @@ export default function CookiePolicyPage() {
             <p className="text-xs text-muted-foreground">Privacy &amp; Cookie Inquiries</p>
           </div>
           <a
-            href="mailto:work.techhacksai@gmail.com"
+            href="mailto:support@opendm.in"
             className="text-sm font-mono text-primary hover:underline hover:text-foreground transition-colors"
           >
-            work.techhacksai@gmail.com
+            support@opendm.in
           </a>
         </div>
       </section>

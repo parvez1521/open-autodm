@@ -2,7 +2,7 @@
  * Refund & Cancellation — created 2026-11-30 (P0 readiness).
  *
  * What this page states, and what it deliberately does NOT state:
- *  - Cancellation is by email to work.techhacksai@gmail.com. There is NO
+ *  - Cancellation is by email to support@opendm.in. There is NO
  *    self-serve "Cancel plan" button in the console yet (verified:
  *    no cancellation UI exists in src/components/billing or
  *    src/app/(main)/billing), so this page does not invent a
@@ -52,8 +52,8 @@ export default function RefundPage() {
         <h2 className="text-xl font-heading font-bold text-foreground">1. How to cancel a paid plan</h2>
         <p>
           To cancel a paid plan, email{' '}
-          <a href="mailto:work.techhacksai@gmail.com" className="text-primary hover:underline">
-            work.techhacksai@gmail.com
+          <a href="mailto:support@opendm.in" className="text-primary hover:underline">
+            support@opendm.in
           </a>{' '}
           from the email address you sign in with, and include your workspace name. We will confirm the
           cancellation by email and tell you the date it takes effect, which is the end of your
@@ -95,8 +95,8 @@ export default function RefundPage() {
         <h2 className="text-xl font-heading font-bold text-foreground">3. Refunds</h2>
         <p>
           If you paid for a plan and want a refund, email{' '}
-          <a href="mailto:work.techhacksai@gmail.com" className="text-primary hover:underline">
-            work.techhacksai@gmail.com
+          <a href="mailto:support@opendm.in" className="text-primary hover:underline">
+            support@opendm.in
           </a>{' '}
           from the email address you sign in with, and include your workspace name and the date of the
           payment. Every refund request is reviewed and answered by email.
@@ -112,8 +112,8 @@ export default function RefundPage() {
         <h2 className="text-xl font-heading font-bold text-foreground">4. Questions</h2>
         <p>
           For anything about cancellation or refunds, write to{' '}
-          <a href="mailto:work.techhacksai@gmail.com" className="text-primary hover:underline">
-            work.techhacksai@gmail.com
+          <a href="mailto:support@opendm.in" className="text-primary hover:underline">
+            support@opendm.in
           </a>
           . Email is the support channel for open-autoDM.
         </p>

@@ -164,8 +164,8 @@ export default function TermsOfServicePage() {
         </p>
         <p>
           <strong className="text-foreground">Cancellation.</strong> To cancel a paid plan, email{' '}
-          <a href="mailto:work.techhacksai@gmail.com" className="text-primary underline hover:text-foreground">
-            work.techhacksai@gmail.com
+          <a href="mailto:support@opendm.in" className="text-primary underline hover:text-foreground">
+            support@opendm.in
           </a>{' '}
           from the email address you sign in with and include your workspace name. We will confirm the
           cancellation by email and tell you the date it takes effect, which is the end of your
@@ -213,10 +213,10 @@ export default function TermsOfServicePage() {
             <p className="text-xs text-muted-foreground">Terms &amp; Operational Inquiries</p>
           </div>
           <a
-            href="mailto:work.techhacksai@gmail.com"
+            href="mailto:support@opendm.in"
             className="text-sm font-mono text-primary hover:underline hover:text-foreground transition-colors"
           >
-            work.techhacksai@gmail.com
+            support@opendm.in
           </a>
         </div>
       </section>

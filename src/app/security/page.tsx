@@ -14,7 +14,7 @@
  *    automation engine (Privacy Policy §3).
  * This page claims NO security certification. The disclosure
  * contact is the operator email already on file
- * (work.techhacksai@gmail.com, Privacy Policy §7) — no separate
+ * (support@opendm.in, Privacy Policy §7) — no separate
  * dedicated security-report address has been set up. Legal review still
  * recommended.
  */
@@ -131,10 +131,10 @@ export default function SecurityPage() {
             <p className="text-xs text-muted-foreground">Security Reports (operator contact on file)</p>
           </div>
           <a
-            href="mailto:work.techhacksai@gmail.com"
+            href="mailto:support@opendm.in"
             className="text-sm font-mono text-primary hover:underline hover:text-foreground transition-colors"
           >
-            work.techhacksai@gmail.com
+            support@opendm.in
           </a>
         </div>
         <p>When testing, please follow these rules:</p>

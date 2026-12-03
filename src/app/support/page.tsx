@@ -2,7 +2,7 @@
  * Support — the genuine support route for open-autoDM
  * (2026-11-23, production-pages audit). There is no live-chat
  * widget or ticket system in this product: the verified support
- * channel is email to the operator (work.techhacksai@gmail.com,
+ * channel is email to the operator (support@opendm.in,
  * the same contact used in the Privacy Policy §7 and the billing
  * panel). This page states that honestly, tells users what to
  * include in a report, and links to the real places that resolve
@@ -69,11 +69,11 @@ export default function SupportPage() {
             back-and-forth.
           </p>
           <a
-            href="mailto:work.techhacksai@gmail.com"
+            href="mailto:support@opendm.in"
             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-90"
           >
             <EnvelopeSimple className="h-4 w-4" />
-            work.techhacksai@gmail.com
+            support@opendm.in
           </a>
         </section>
 
