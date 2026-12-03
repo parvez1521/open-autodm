@@ -3,11 +3,11 @@
 /**
  * Creator Studio — Transcript Tools (Programme S2).
  *
- * Upload a caption file (.srt / .vtt / .txt) and everything is
- * processed locally in the browser: statistics, a timestamped view, a
- * cleaned single-paragraph form, clean-text and SRT downloads, saving
- * to Projects, and a hand-off into the Script Builder. There is
- * deliberately no URL import.
+ * Transcribe a video or audio file in this browser and everything is
+ * processed locally: statistics, a timestamped view, a cleaned
+ * single-paragraph form, clean-text and SRT downloads, saving to
+ * Projects, and a hand-off into the Script Builder. There is
+ * deliberately no URL import and no file upload.
  */
 
 import { useRef, useState, useEffect } from "react";
@@ -17,7 +17,6 @@ import { FileText, FloppyDisk, Check, CaretDown, DownloadSimple, ArrowRight, Mic
 import {
   cleanTranscriptText,
   formatTimestamp,
-  parseTranscript,
   serializeSrt,
   timestampedText,
   transcriptStats,
@@ -236,7 +235,6 @@ function SpeechLanguageDropdown({
 
 export default function TranscriptToolsPage() {
   const router = useRouter();
-  const [input, setInput] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [doc, setDoc] = useState<TranscriptDoc | null>(null);
   const [view, setView] = useState<"timestamped" | "clean">("timestamped");
@@ -270,22 +268,6 @@ export default function TranscriptToolsPage() {
       ? timestampedText(doc)
       : cleanText
     : "";
-
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    setInput(text);
-    setFileName(file.name);
-    setDoc(null);
-    setSaved(false);
-  };
-
-  const process = () => {
-    if (!input.trim()) return;
-    setDoc(parseTranscript(input));
-    setSaved(false);
-  };
 
   const handleMediaFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -361,7 +343,7 @@ export default function TranscriptToolsPage() {
     try {
       getBrowserProjectStore().save({
         kind: "transcript",
-        title: `Transcript: ${fileName ?? "Caption file"}`,
+        title: `Transcript: ${fileName ?? "Transcript"}`,
         summary: `${stats.words} words · ${stats.segmentCount} segments · ${
           stats.durationSec !== null ? formatTimestamp(stats.durationSec) : "no timings"
         }`,
@@ -389,7 +371,7 @@ export default function TranscriptToolsPage() {
       <StudioToolHeader
         icon={FileText}
         title="Transcript Tools"
-        purpose="Clean, format and reuse transcripts — upload, or transcribe audio and video in your browser."
+        purpose="Clean, format and reuse transcripts — transcribe audio and video in your browser."
       />
       <div className={studioCardClass}>
         <div className="flex items-center gap-2">
@@ -471,40 +453,6 @@ export default function TranscriptToolsPage() {
           </p>
         )}
       </div>
-      <div className={studioCardClass}>
-        <p className="text-[13px] text-muted-foreground">
-          Upload a caption file (.srt, .vtt, .txt) — check the timing, clean it
-          up, download it, or send it to the Script Builder.
-        </p>
-
-        <div className="mt-4">
-          <label className={studioLabelClass} htmlFor="transcript-file">
-            Caption file
-          </label>
-          <input
-            id="transcript-file"
-            type="file"
-            accept=".srt,.vtt,.txt,text/plain"
-            onChange={handleFile}
-            className="block text-sm text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-xs file:text-foreground hover:file:bg-muted/60"
-          />
-          {fileName && (
-            <p className="mt-1.5 text-xs text-muted-foreground">Loaded: {fileName}</p>
-          )}
-        </div>
-
-        <div className="mt-4">
-          <button
-            type="button"
-            className={studioPrimaryButtonClass}
-            onClick={process}
-            disabled={!input.trim()}
-          >
-            Process transcript
-          </button>
-        </div>
-      </div>
-
       {doc && stats && (
         <>
           <div className={studioCardClass}>
