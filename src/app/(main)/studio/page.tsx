@@ -98,7 +98,7 @@ const DIRECTORY: {
       },
       {
         name: "Transcript Tools",
-        blurb: "Clean, format and reuse transcripts — upload a caption file, no fetching.",
+        blurb: "Clean, format and reuse transcripts — transcribed in your browser.",
         href: "/studio/transcript",
         icon: FileText,
       },

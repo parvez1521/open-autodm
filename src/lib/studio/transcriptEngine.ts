@@ -1,17 +1,17 @@
 /**
  * Creator Studio — Transcript Tools engine (Programme S2).
  *
- * Fully offline and client-side. Imports arrive by pasting text or by
- * uploading a caption file (.srt / .vtt / .txt) that the page has
- * already read into a string; this module never fetches anything and
- * has no URL mode at all. It parses SRT and WebVTT cues, falls back to
- * plain-text paragraphs, and offers the small set of transforms the
- * Transcript page needs: a cleaned single-paragraph form, timing
- * statistics, an SRT re-export, and a timestamped reading view. All
- * parsing rules are deterministic and unit-tested. Timestamp
- * components follow the conventional ranges (minutes and seconds
- * < 60; Programme 32) and a cue whose end is not after its start is
- * invalid — both are counted through the skipped-row accounting.
+ * Fully offline and client-side. It parses SRT and WebVTT cue text
+ * and plain-text paragraphs into a TranscriptDoc, and offers the small
+ * set of transforms the Transcript page needs: a cleaned
+ * single-paragraph form, timing statistics, an SRT re-export, and a
+ * timestamped reading view. The Transcript page itself now builds its
+ * docs from segments transcribed in the browser; this module never
+ * fetches anything and has no URL mode at all. All parsing rules are
+ * deterministic and unit-tested. Timestamp components follow the
+ * conventional ranges (minutes and seconds < 60; Programme 32) and a
+ * cue whose end is not after its start is invalid — both are counted
+ * through the skipped-row accounting.
  */
 
 import type { TranscriptDoc, TranscriptFormat, TranscriptSegment, TranscriptStats } from "./types";
