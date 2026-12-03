@@ -319,27 +319,3 @@ export interface ThumbnailProjectPayload {
    */
   previewDataUrl: string;
 }
-
-// ── S3: Presentations ──────────────────────────────────────────────
-
-export type DeckSlideKind = "title" | "agenda" | "section" | "content" | "closing";
-
-export interface DeckSlide {
-  id: string;
-  kind: DeckSlideKind;
-  title: string;
-  bullets: string[];
-  /** Which engine last produced this slide's text. */
-  engine: EngineLabel;
-}
-
-export interface Deck {
-  topic: string;
-  audience: string;
-  slides: DeckSlide[];
-}
-
-/** Payload saved to Projects for a presentation deck. */
-export interface DeckProjectPayload {
-  deck: Deck;
-}

@@ -53,7 +53,6 @@ const USER_VISIBLE_FILES = [
   "src/app/(main)/studio/page.tsx",
   "src/app/(main)/studio/ideas/page.tsx",
   "src/app/(main)/studio/script/page.tsx",
-  "src/app/(main)/studio/presentations/page.tsx",
   "src/lib/tenancy/journey.ts",
 ];
 

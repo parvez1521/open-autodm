@@ -58,7 +58,7 @@ export const FAQS = [
   },
   {
     q: "Can I use just the Creator Studio?",
-    a: "Yes. The Studio's tools — niche research, ideas, scripts, voiceover, transcripts, presentations, SEO, prompts and voices — run on built-in engines in your browser and work offline. Where a free AI tier is configured, a tool can enhance its output, and the result is always labelled when it does.",
+    a: "Yes. The Studio's tools — niche research, ideas, scripts, voiceover, transcripts, SEO, prompts and voices — run on built-in engines in your browser and work offline. Where a free AI tier is configured, a tool can enhance its output, and the result is always labelled when it does.",
   },
 ] as const;
 

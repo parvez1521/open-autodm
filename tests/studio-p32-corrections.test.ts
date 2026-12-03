@@ -197,7 +197,6 @@ describe('Programme 32 §1 — Studio pages surface save failures (source pins)'
     'src/app/(main)/studio/voiceover/voiceoverClient.tsx',
     'src/app/(main)/studio/transcript/page.tsx',
     'src/app/(main)/studio/thumbnail/page.tsx',
-    'src/app/(main)/studio/presentations/page.tsx',
     'src/app/(main)/studio/ideas/page.tsx',
   ];
   for (const page of pages) {

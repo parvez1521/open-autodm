@@ -15,7 +15,6 @@ import {
     PencilLine,
     PaperPlaneTilt,
     PlugsConnected,
-    PresentationChart,
     Timer,
     TrendUp,
     UserCheck,
@@ -142,11 +141,6 @@ const STUDIO_GROUPS = [
     {
         label: "Package",
         tools: [
-            {
-                icon: PresentationChart,
-                name: "Presentations",
-                does: "Turn a topic into a slide deck.",
-            },
             {
                 icon: MagnifyingGlassPlus,
                 name: "SEO Workspace",

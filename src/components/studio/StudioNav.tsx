@@ -18,7 +18,6 @@ import {
   PencilLine,
   Waveform,
   FileText,
-  Presentation,
   FileMagnifyingGlass,
   Books,
   TrendUp,
@@ -49,7 +48,6 @@ const GROUPS: NavGroup[] = [
       { name: "Script Builder", href: "/studio/script", icon: PencilLine },
       { name: "Voiceover Studio", href: "/studio/voiceover", icon: Waveform },
       { name: "Transcript Tools", href: "/studio/transcript", icon: FileText },
-      { name: "Presentations", href: "/studio/presentations", icon: Presentation },
     ],
   },
   {

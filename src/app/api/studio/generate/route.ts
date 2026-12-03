@@ -58,18 +58,9 @@ const PolishRequestSchema = z.object({
   sectionText: z.string().trim().min(1).max(4000),
 });
 
-const SlidePolishRequestSchema = z.object({
-  task: z.literal('slide_polish'),
-  topic: z.string().trim().min(1).max(160),
-  audience: z.string().trim().min(1).max(80),
-  slideTitle: z.string().trim().min(1).max(160),
-  bullets: z.array(z.string().trim().min(1).max(300)).min(1).max(8),
-});
-
 const RequestSchema = z.discriminatedUnion('task', [
   IdeasRequestSchema,
   PolishRequestSchema,
-  SlidePolishRequestSchema,
 ]);
 
 // Module-level singletons: the provider clients' rotation cursors and
@@ -93,36 +84,6 @@ const FORMAT_LABELS: Record<z.infer<typeof PolishRequestSchema>['format'], strin
   short60: 'a 60-second Short',
   longform: 'a long-form video (outline level)',
 };
-
-function buildSlidePolishPrompt(
-  data: z.infer<typeof SlidePolishRequestSchema>
-): { system: string; user: string } {
-  return {
-    system:
-      'You polish the bullets of ONE presentation slide. Reply with ONLY the polished ' +
-      'bullets, one per line, no numbering, no bullet characters, no preamble. Keep ' +
-      'every fact and claim from the original bullets; do not invent statistics, ' +
-      'names or results. Keep roughly the same number of bullets and a similar length.',
-    user:
-      `Presentation topic: ${data.topic}\nAudience: ${data.audience}\n` +
-      `Slide title: ${data.slideTitle}\n\n` +
-      `Rewrite these slide bullets, tighter and clearer:\n\n${data.bullets.join('\n')}`,
-  };
-}
-
-function parseSlidePolishLines(text: string): string[] {
-  const lines: string[] = [];
-  for (const raw of text.split('\n')) {
-    let line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith('- ')) line = line.slice(2).trim();
-    else if (line.startsWith('• ')) line = line.slice(2).trim();
-    if (!line) continue;
-    lines.push(line.slice(0, 300));
-    if (lines.length >= 8) break;
-  }
-  return lines;
-}
 
 function buildPolishPrompt(data: z.infer<typeof PolishRequestSchema>): { system: string; user: string } {
   return {
@@ -182,34 +143,6 @@ export async function POST(request: Request): Promise<Response> {
         model: result.model,
         cached: result.cached,
         ideas: result.ideas,
-      });
-    }
-
-    if (parsed.data.task === 'slide_polish') {
-      const slideData = parsed.data;
-      const slideResult = await getGroqTextClient(apiKey).generateText({
-        ...buildSlidePolishPrompt(slideData),
-        cacheKey: `slide_polish:${stableHash(
-          JSON.stringify({
-            t: slideData.topic.toLowerCase(),
-            a: slideData.audience.toLowerCase(),
-            s: slideData.slideTitle,
-            b: slideData.bullets,
-          })
-        )}`,
-        maxTokens: 700,
-      });
-      const lines = parseSlidePolishLines(slideResult.text);
-      if (lines.length === 0) {
-        throw new GroqError('bad_response', 'Groq slide polish returned no usable bullets');
-      }
-      return Response.json({
-        ok: true,
-        engine: 'free-ai',
-        provider: 'groq',
-        model: slideResult.model,
-        cached: slideResult.cached,
-        text: lines.join('\n'),
       });
     }
 

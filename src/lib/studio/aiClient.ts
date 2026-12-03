@@ -32,10 +32,6 @@ export type AiPolishOutcome =
   | { status: "ok"; text: string; model: string; cached: boolean }
   | { status: AiDegradation };
 
-export type AiSlidePolishOutcome =
-  | { status: "ok"; bullets: string[]; model: string; cached: boolean }
-  | { status: AiDegradation };
-
 interface GenerateResponseBody {
   ok?: boolean;
   code?: string;
@@ -107,32 +103,6 @@ export async function requestAiIdeas(input: {
     return {
       status: "ok",
       ideas: body.ideas,
-      model: typeof body.model === "string" ? body.model : "groq",
-      cached: body.cached === true,
-    };
-  }
-  return { status: degradationFrom(body) };
-}
-
-export async function requestAiSlidePolish(input: {
-  topic: string;
-  audience: string;
-  slideTitle: string;
-  bullets: string[];
-}): Promise<AiSlidePolishOutcome> {
-  const result = await postGenerate({ task: "slide_polish", ...input });
-  if (!("body" in result)) return { status: result.status };
-  const { body } = result;
-  if (body.ok && typeof body.text === "string") {
-    const bullets = body.text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .slice(0, 8);
-    if (bullets.length === 0) return { status: "ai_unavailable" };
-    return {
-      status: "ok",
-      bullets,
       model: typeof body.model === "string" ? body.model : "groq",
       cached: body.cached === true,
     };

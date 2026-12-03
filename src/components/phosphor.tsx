@@ -102,8 +102,6 @@ export {
   PlayCircle,
   PlugsConnected,
   Plus,
-  Presentation,
-  PresentationChart,
   Printer,
   Pulse,
   Question,
