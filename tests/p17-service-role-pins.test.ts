@@ -727,7 +727,7 @@ const CLASSIFIED: Record<string, Classified> = {
     kind: 'user-session+owner-check',
     tokens: ['exchangeCodeForSession', 'isIdentityAllowed', 'exchangedUser.id'],
   },
-  'app/(admin)/affiliates/page.tsx': {
+  'app/(admin)/admin/affiliates/page.tsx': {
     kind: 'platform-singleton',
     tokens: ['isOwnerFree', 'notFound()', 'createServiceClient()'],
     exceptionReason:
