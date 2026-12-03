@@ -383,9 +383,10 @@ export default function AutoReplyInstagramCommentsPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Start Free if you run one account and want the loop working
-                today. Move up when you add accounts or teammates. DMs and
-                automations stay unlimited on every tier, so a Reel that goes
-                viral is a good day, not a bigger bill. Every paid plan
+                today. Move up when you add accounts or teammates. Automations
+                stay unlimited on every tier and DMs are unlimited on paid
+                plans (1,000 a month on Free), so a Reel that goes viral is
+                a good day, not a bigger bill. Every paid plan
                 starts with a 30-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
@@ -412,7 +413,11 @@ export default function AutoReplyInstagramCommentsPage() {
                           : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
-                      <td className="px-5 py-4">Unlimited</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited DMs/month, unlimited automations"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month, unlimited automations`}
+                      </td>
                     </tr>
                   ))}
                   {enterprise && (
