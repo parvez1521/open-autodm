@@ -3,12 +3,11 @@
 /**
  * Creator Studio — Transcript Tools (Programme S2).
  *
- * Paste a transcript or upload a caption file (.srt / .vtt / .txt) and
- * everything is processed locally in the browser: statistics, a
- * timestamped view, a cleaned single-paragraph form, clean-text and
- * SRT downloads, saving to Projects, and a hand-off into the Script
- * Builder. There is deliberately no URL import — see the honest note
- * in the header.
+ * Upload a caption file (.srt / .vtt / .txt) and everything is
+ * processed locally in the browser: statistics, a timestamped view, a
+ * cleaned single-paragraph form, clean-text and SRT downloads, saving
+ * to Projects, and a hand-off into the Script Builder. There is
+ * deliberately no URL import.
  */
 
 import { useRef, useState, useEffect } from "react";
@@ -51,7 +50,6 @@ import {
   CopyButton,
   StudioToolHeader,
   studioCardClass,
-  studioInputClass,
   studioLabelClass,
   studioPrimaryButtonClass,
 } from "@/components/studio/ui";
@@ -273,14 +271,6 @@ export default function TranscriptToolsPage() {
       : cleanText
     : "";
 
-  const handleInputChange = (value: string) => {
-    setInput(value);
-    // Clear the previous result so stale output is never shown as
-    // current once the input has changed.
-    setDoc(null);
-    setSaved(false);
-  };
-
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -371,7 +361,7 @@ export default function TranscriptToolsPage() {
     try {
       getBrowserProjectStore().save({
         kind: "transcript",
-        title: `Transcript: ${fileName ?? "Pasted transcript"}`,
+        title: `Transcript: ${fileName ?? "Caption file"}`,
         summary: `${stats.words} words · ${stats.segmentCount} segments · ${
           stats.durationSec !== null ? formatTimestamp(stats.durationSec) : "no timings"
         }`,
@@ -399,7 +389,7 @@ export default function TranscriptToolsPage() {
       <StudioToolHeader
         icon={FileText}
         title="Transcript Tools"
-        purpose="Clean, format and reuse transcripts — paste, upload, or transcribe audio and video in your browser."
+        purpose="Clean, format and reuse transcripts — upload, or transcribe audio and video in your browser."
       />
       <div className={studioCardClass}>
         <div className="flex items-center gap-2">
@@ -483,29 +473,13 @@ export default function TranscriptToolsPage() {
       </div>
       <div className={studioCardClass}>
         <p className="text-[13px] text-muted-foreground">
-          Paste a transcript or upload a caption file (.srt, .vtt, .txt) — check the
-          timing, clean it up, download it, or send it to the Script Builder.
+          Upload a caption file (.srt, .vtt, .txt) — check the timing, clean it
+          up, download it, or send it to the Script Builder.
         </p>
 
         <div className="mt-4">
-          <label className={studioLabelClass} htmlFor="transcript-input">
-            Transcript or caption contents
-          </label>
-          <textarea
-            id="transcript-input"
-            className={cn(studioInputClass, "font-mono leading-relaxed")}
-            rows={10}
-            placeholder={
-              "1\n00:00:01,000 --> 00:00:04,000\nPaste your transcript or caption file contents here…"
-            }
-            value={input}
-            onChange={(e) => handleInputChange(e.target.value)}
-          />
-        </div>
-
-        <div className="mt-3">
           <label className={studioLabelClass} htmlFor="transcript-file">
-            Or upload a caption file
+            Caption file
           </label>
           <input
             id="transcript-file"

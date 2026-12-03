@@ -276,3 +276,34 @@ describe('Transcript page — transcribe section is wired', () => {
     expect(src).not.toContain('aria-pressed={sttLanguage === choice.key}');
   });
 });
+
+describe('Transcript page — paste input is gone, file upload remains (2026-12-03)', () => {
+  it('has no paste textarea, only the caption-file upload + Process button', () => {
+    const src = readSrc('app/(main)/studio/transcript/page.tsx');
+    // Paste input removed entirely.
+    expect(src).not.toContain('<textarea');
+    expect(src).not.toContain('transcript-input');
+    expect(src).not.toContain('Transcript or caption contents');
+    expect(src).not.toContain('Paste your transcript or caption file contents here');
+    expect(src).not.toContain('Paste a transcript or upload a caption file');
+    expect(src).not.toContain('handleInputChange');
+    expect(src).not.toContain('Pasted transcript');
+    // The header no longer offers paste either.
+    expect(src).not.toContain('paste, upload, or transcribe');
+    // File upload + Process remain, wired to the same parse flow.
+    expect(src).toContain('Upload a caption file (.srt, .vtt, .txt)');
+    expect(src).toContain('id="transcript-file"');
+    expect(src).toContain('accept=".srt,.vtt,.txt,text/plain"');
+    expect(src).toContain('handleFile');
+    expect(src).toContain('Process transcript');
+    expect(src).toContain('parseTranscript(input)');
+    // STT card untouched.
+    expect(src).toContain('Transcribe audio or video');
+  });
+
+  it('Studio home blurb no longer offers paste for Transcript Tools', () => {
+    const src = readSrc('app/(main)/studio/page.tsx');
+    expect(src).toContain('upload a caption file, no fetching');
+    expect(src).not.toContain('paste or upload, no fetching');
+  });
+});

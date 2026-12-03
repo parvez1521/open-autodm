@@ -7,7 +7,7 @@
  * never skipped, inline tags stripped and entities decoded), plain-text
  * paragraph fallback, clean-text bracket removal, timing statistics,
  * and the SRT re-export round trip. There is deliberately no URL mode
- * to test — imports are paste/upload only.
+ * to test — imports are file-upload only.
  */
 
 import { describe, it, expect } from 'vitest';
