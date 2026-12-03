@@ -265,7 +265,11 @@ export default function ForAgenciesPage() {
                           : `${inr(plan.prices.INR.monthlyMinor)} / month`}
                       </td>
                       <td className="px-5 py-4">{plan.limits.instagramAccounts}</td>
-                      <td className="px-5 py-4">Unlimited</td>
+                      <td className="px-5 py-4">
+                        {plan.limits.dmsPerMonth === null
+                          ? "Unlimited DMs/month, unlimited automations"
+                          : `${plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs/month, unlimited automations`}
+                      </td>
                     </tr>
                   ))}
                   {enterprise && (

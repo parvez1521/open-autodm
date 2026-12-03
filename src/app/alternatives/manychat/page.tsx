@@ -177,8 +177,9 @@ export default function ManychatAlternativePage() {
               person your automations message counts against a monthly
               allowance, and the allowance is what you pay to raise.
               open-autoDM prices the other way round: per Instagram account,
-              with DMs and automations unlimited on every plan, Free
-              included. This page compares the two honestly — including the
+              with automations unlimited on every plan and DMs unlimited on
+              paid plans (1,000 a month on Free). This page compares the two
+              honestly — including the
               things ManyChat does that open-autoDM does not — so you can
               decide on your own numbers.
             </p>
@@ -240,10 +241,11 @@ export default function ManychatAlternativePage() {
                 <p>
                   open-autoDM charges per Instagram account instead. Free
                   covers 1 account, Starter ₹299 a month covers 1, Growth
-                  ₹500 a month covers 3, and Pro ₹799 a month covers 5. DMs
-                  and automations are unlimited on every plan, so the number
-                  of people you message is never the thing you pay for. A
-                  viral Reel is a good day, not a pricing event. The two
+                  ₹500 a month covers 3, and Pro ₹799 a month covers 5.
+                  Automations are unlimited on every plan and DMs are
+                  unlimited on paid plans (1,000 a month on Free), so the
+                  number of people you message is never the thing you pay
+                  for. A viral Reel is a good day, not a pricing event. The two
                   models cross over at a simple question: is your cost the
                   people you message, or the accounts you run? If it is the
                   people, ManyChat&rsquo;s ladder is your bill. If it is
