@@ -21,6 +21,7 @@ import {
   Presentation,
   FileMagnifyingGlass,
   Books,
+  TrendUp,
 } from "@/components/phosphor";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,9 @@ const GROUPS: NavGroup[] = [
     entries: [
       { name: "SEO Workspace", href: "/studio/seo", icon: FileMagnifyingGlass },
       { name: "Prompt Library", href: "/studio/prompts", icon: Books },
+      // Affiliates (2026-12-03): links OUT of Studio to the signed-in
+      // affiliate dashboard — not a Studio tool, but a Grow destination.
+      { name: "Affiliates", href: "/affiliates/dashboard", icon: TrendUp },
     ],
   },
 ];

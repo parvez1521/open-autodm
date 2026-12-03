@@ -11,6 +11,7 @@ import {
     PencilLine,
     FilmSlate,
     UploadSimple,
+    TrendUp,
     Receipt,
     Users,
     CaretLeft,
@@ -36,6 +37,9 @@ const NAV = {
         // to Automations — NOT inside Creator Studio, which
         // is a script/image toolkit. Facebook video publishing first.
         { name: "Cross Posting", href: "/publish", icon: UploadSimple, external: false },
+        // Affiliates (2026-12-03): any signed-in user can join the
+        // programme — NO admin gate (unlike Cross Posting above).
+        { name: "Affiliates", href: "/affiliates/dashboard", icon: TrendUp, external: false },
         // Creator Studio (Programme S1): in-app section under /studio.
         { name: "Creator Studio", href: "/studio", icon: FilmSlate, external: false },
     ],
