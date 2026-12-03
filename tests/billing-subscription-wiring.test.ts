@@ -465,6 +465,59 @@ describe('POST /api/billing/trial + status read model', () => {
   });
 });
 
+// ══ 4a. Owner display plan — paid subscription shows as current (2026-12-03) ══
+// The owner's account is forever free (resolution 'owner-free', limits
+// unlimited), but when he actually holds a paid active subscription the
+// billing page, Settings and dashboard must show that plan as current —
+// otherwise a real ₹299 purchase reads "Free" everywhere. The fix lives
+// in the status route only: it reports the subscription's plan as the
+// DISPLAYED plan while the entitlement service still resolves
+// owner-free. A lapsed/ended subscription reverts the display to Free.
+describe('GET /api/billing/status — owner with a paid subscription shows that plan', () => {
+  const REAL_OWNER = { id: 'user-owner', email: 'parvezsiddiqui018@gmail.com' };
+
+  function activeStarterRow(workspaceId: string) {
+    return {
+      id: 'sub-owner-starter', workspace_id: workspaceId, plan_id: 'starter', lifecycle_status: 'active',
+      provider: 'cashfree', provider_subscription_id: 'cf_sub_x', billing_period: 'monthly',
+      amount_minor: 29900, currency: 'INR', current_period_start: new Date().toISOString(),
+      current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      trial_ends_at: null, last_provider_event_at: null,
+    };
+  }
+
+  it('owner with an active Starter subscription sees Starter as current, owner-free limits kept', async () => {
+    holder.user = REAL_OWNER;
+    fake.rows('subscriptions').push(activeStarterRow(WS1));
+    const res = await statusGET(statusReq(WS1));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      subscription: { planId: string; status: string } | null;
+      entitlement: { planId: string; planName: string; resolution: string; ownerFree: boolean; limits: { dmsPerMonth: number | null; instagramAccounts: number | null } };
+    };
+    expect(body.subscription).toMatchObject({ planId: 'starter', status: 'active' });
+    expect(body.entitlement.planId).toBe('starter');
+    expect(body.entitlement.planName).toBe('Starter');
+    expect(body.entitlement.resolution).toBe('owner-free');
+    expect(body.entitlement.ownerFree).toBe(true);
+    expect(body.entitlement.limits.dmsPerMonth).toBeNull();
+    expect(body.entitlement.limits.instagramAccounts).toBeNull();
+  });
+
+  it('same owner with no subscription still sees Free (owner-free)', async () => {
+    holder.user = REAL_OWNER;
+    const res = await statusGET(statusReq(WS1));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      entitlement: { planId: string; planName: string; resolution: string; ownerFree: boolean };
+    };
+    expect(body.entitlement.planId).toBe('free');
+    expect(body.entitlement.planName).toBe('Free');
+    expect(body.entitlement.resolution).toBe('owner-free');
+    expect(body.entitlement.ownerFree).toBe(true);
+  });
+});
+
 // ══ 4b. Billing auto-provision (2026-12-02) ═════════════════════════════
 // A fresh customer has zero memberships; the status read must create
 // their first workspace and load the Free plan instead of 403ing

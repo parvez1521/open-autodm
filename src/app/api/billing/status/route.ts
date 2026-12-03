@@ -136,6 +136,23 @@ export async function GET(request: Request): Promise<Response> {
       now,
       { ownerFree },
     );
+    // Display fix (owner, 2026-12-03): the owner's account is forever
+    // free — resolveEntitlement reports resolution 'owner-free' with
+    // the Free plan, and the response below keeps every limit
+    // unlimited for it. But when the owner actually holds a paid
+    // active subscription (a real ₹299 purchase), the billing page,
+    // Settings and dashboard must show that plan as current —
+    // otherwise the purchase reads "Free" everywhere. Only the
+    // DISPLAYED plan comes from the subscription row; the
+    // entitlement service itself is untouched (guards still see
+    // owner-free, limits stay unlimited). A lapsed/ended
+    // subscription reverts the display to Free.
+    const paidActiveSub =
+      effective?.status === "active" && effective.planId !== "free" && !periodLapsed ? effective : null;
+    const displayPlan =
+      ownerFree && paidActiveSub ? PLANS.find((p) => p.id === paidActiveSub.planId) : null;
+    const displayPlanId = displayPlan?.id ?? entitlement.plan.id;
+    const displayPlanName = displayPlan?.name ?? entitlement.plan.name;
     // Persona-QA fix 2 (2026-11-09): recent orders are THIS
     // workspace's orders, full stop. listBillingOrders already
     // filters on billing_orders.workspace_id in SQL; the extra
@@ -217,8 +234,8 @@ export async function GET(request: Request): Promise<Response> {
       // read failed; the UI hides the counters in that case.
       usage,
       entitlement: {
-        planId: entitlement.plan.id,
-        planName: entitlement.plan.name,
+        planId: displayPlanId,
+        planName: displayPlanName,
         resolution: entitlement.resolution,
         // Owner comp: the owner's reported limits are unlimited
         // (null) on every capped dimension; everyone else sees the
