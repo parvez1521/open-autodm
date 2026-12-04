@@ -8,7 +8,8 @@ import { readSaasFlags } from "@/lib/billing/flags";
 export const metadata: Metadata = {
     // Bare segment — the root template renders "Sign in | open-autoDM".
     title: "Sign in",
-    description: "Sign in to your open-autoDM console.",
+    description:
+      "Sign in to your open-autoDM console to manage Instagram comment-to-DM automations, replies and analytics.",
     // Utility page: crawlable but out of the index (SEO plan P0-5).
     robots: { index: false },
 };
@@ -53,9 +54,9 @@ export default function LoginPage() {
                         <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-background/60">
                             The console
                         </p>
-                        <h2 className="mt-5 font-heading text-3xl font-semibold leading-tight tracking-tight">
+                        <p className="mt-5 font-heading text-3xl font-semibold leading-tight tracking-tight">
                             Every comment answered. Every DM on time.
-                        </h2>
+                        </p>
                         <p className="mt-4 max-w-md text-[15px] leading-relaxed text-background/70">
                             Comment-to-DM automation that runs on OpenDM&apos;s own Meta app,
                             with the Creator Studio that makes the next video.

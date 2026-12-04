@@ -23,7 +23,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * access rejected). No testimonials, no ratings, no invented numbers,
  * no commissions or white-label: none is offered.
  */
-const TITLE = "Instagram Automation for Agencies: One Dashboard";
+const TITLE = "Instagram Automation for Agencies";
 const DESCRIPTION =
   "One console for every client account: per-client automations and keywords, no per-seat pricing, and a Free plan to test the flow on one account first.";
 

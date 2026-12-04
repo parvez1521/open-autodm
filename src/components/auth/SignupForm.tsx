@@ -104,9 +104,9 @@ export function SignupForm() {
             <div className="p-8">
                 <div className="flex flex-col mb-7">
                     <LogoMark className="w-9 h-9 mb-5" />
-                    <h2 className="text-lg font-heading font-semibold tracking-tight text-foreground mb-1">
+                    <h1 className="text-lg font-heading font-semibold tracking-tight text-foreground mb-1">
                         Create your account
-                    </h2>
+                    </h1>
                     <p className="text-[13px] text-muted-foreground">
                         Your automation console and Creator Studio.
                     </p>

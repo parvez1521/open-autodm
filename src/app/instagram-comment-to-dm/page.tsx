@@ -166,7 +166,7 @@ export default function InstagramCommentToDmPage() {
           <Reveal className="mt-12 max-w-3xl">
             <figure>
               <img
-                src="/images/hero-comments.jpg"
+                src="/images/hero-comments.webp"
                 alt="Comments on an Instagram post asking for the link"
                 className="w-full rounded-xl border border-border"
               />

@@ -24,7 +24,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * no invented numbers. Checkout is live, so trial mentions state
  * the live 15-day trial (Starter only), no card needed.
  */
-const TITLE = "How to Deliver a Lead Magnet Through Instagram DMs";
+const TITLE = "Deliver a Lead Magnet Through Instagram DMs";
 const DESCRIPTION =
   "Deliver your free guide, checklist or template through Instagram DMs: the manual way, the automated way, the DM that works, what it costs, and how to measure it.";
 
@@ -229,7 +229,7 @@ export default function LeadMagnetDeliveryPage() {
 
           <Reveal className="mt-10 max-w-3xl">
             <img
-              src="/images/hero-comments.jpg"
+              src="/images/hero-comments.webp"
               alt="Instagram comments on a post"
               className="w-full rounded-xl border border-border"
             />

@@ -24,9 +24,9 @@ import { PLANS } from "@/lib/billing/catalogue";
  * the live 15-day trial (Starter only), no card needed.
  */
 
-const PAGE_TITLE = "Manychat Alternative: OpenDM vs Manychat (2026)";
+const PAGE_TITLE = "Manychat Alternative: OpenDM vs Manychat";
 const PAGE_DESCRIPTION =
-  "OpenDM vs ManyChat in 2026: ManyChat bills per Active Contact, open-autoDM bills per Instagram account — with 1,000 DMs a month on the Free plan, unlimited on paid plans. Free and paid plans compared, prices checked 1 Dec 2026.";
+  "OpenDM vs ManyChat (2026): ManyChat bills per Active Contact, OpenDM bills per Instagram account. Free and paid plans compared, prices checked 1 Dec 2026.";
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,

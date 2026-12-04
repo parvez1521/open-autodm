@@ -195,11 +195,12 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
     const mod = read("lib/landing-images.ts");
     expect(mod).toContain("data:image/jpeg;base64");
     // Owner order 2026-11-30: the hero is the comment-overlay photo,
-    // committed as public/images/hero-comments.jpg (the old
-    // hero-creator.jpg master was never in the repo). The studio-desk
-    // and ink-texture masters were never committed either, so only
-    // the hero master is pinned here.
-    expect(fs.existsSync(path.join(process.cwd(), "public/images", "hero-comments.jpg")), "hero-comments.jpg").toBe(true);
+    // committed as public/images/hero-comments.webp (WebP since the
+    // SiteOne audit 2026-12-04; the old hero-comments.jpg master was
+    // never in the repo). The studio-desk and ink-texture masters
+    // were never committed either, so only the hero master is pinned
+    // here.
+    expect(fs.existsSync(path.join(process.cwd(), "public/images", "hero-comments.webp")), "hero-comments.webp").toBe(true);
   });
 
   it("the landing pricing band shows every plan and stays honest", () => {

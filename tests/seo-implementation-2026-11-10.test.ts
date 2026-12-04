@@ -98,13 +98,13 @@ describe("SEO P1/P3 — metadata foundation and schema entities", () => {
 
   it("plan templates are the exact research strings", () => {
     expect(HOME_TITLE).toBe(
-      "Instagram Auto DM Tool — Comment-to-DM Automation | open-autoDM",
+      "Instagram Auto DM Tool — Comment-to-DM | open-autoDM",
     );
     expect(HOME_DESCRIPTION).toContain("Instagram auto DM tool");
     expect(AUTO_DM_TITLE).toBe(
-      "Auto DM for Instagram — Automatic DMs from Comments",
+      "Auto DM for Instagram — DMs from Comments",
     );
-    expect(AUTO_DM_DESCRIPTION).toContain("follow check");
+    expect(AUTO_DM_DESCRIPTION).toContain("public reply");
   });
 
   it("Organization/WebSite entities carry no guessed socials", () => {

@@ -1,12 +1,16 @@
 import type { NextConfig } from 'next';
 
 // Baseline security headers (security audit Phase B, 2026-11-10 —
-// finding #9). Applied site-wide via headers(). Deliberately NO full
-// enforcing CSP: only `frame-ancestors 'none'` (nothing legitimately
-// iframes this site itself — the app's one iframe EMBEDS an external
-// player, it is never framed), which pairs with X-Frame-Options: DENY
-// as clickjacking defence-in-depth. HSTS is already sent by Vercel.
+// finding #9, extended by the SiteOne audit 2026-12-04). Applied
+// site-wide via headers(). Deliberately NO full enforcing CSP:
+// only `frame-ancestors 'none'` (nothing legitimately iframes this
+// site itself — the app's one iframe EMBEDS an external player, it
+// is never framed), which pairs with X-Frame-Options: DENY as
+// clickjacking defence-in-depth. HSTS is sent here, NOT by the
+// host: Vercel used to send it, but the site now runs on a
+// Cloudflare Worker (since 2026-11-27), which sends none.
 const securityHeaders = [
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
@@ -15,6 +19,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // SiteOne audit 2026-12-04: X-Powered-By: Next.js was exposed on
+  // every page. The framework version is not something the site
+  // needs to advertise.
+  poweredByHeader: false,
   // Instagram CDN thumbnails and Supabase Storage images are rendered with
   // plain <img> tags throughout the app, so the image optimizer is unused.
   // Keeping it disabled makes the build identical on Vercel and Cloudflare.

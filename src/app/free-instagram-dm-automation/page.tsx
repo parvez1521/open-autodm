@@ -24,9 +24,9 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 
 const PAGE_TITLE =
-  "Free Instagram DM Automation: What 'Free' Actually Covers";
+  "Free Instagram DM Automation: What's Covered";
 const PAGE_DESCRIPTION =
-  "Is Instagram DM automation really free? The open-autoDM Free plan costs ₹0 with 1,000 DMs a month and unlimited automations for one account — plus how its free tier compares with ManyChat, LinktoDM, LinkDM and ReplyKaro (prices checked 1 Dec 2026).";
+  "Is Instagram DM automation free? Free plan: ₹0, 1,000 DMs a month and unlimited automations — compared with ManyChat, LinktoDM, LinkDM and ReplyKaro.";
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,
@@ -263,7 +263,7 @@ export default function FreeInstagramDmAutomationPage() {
               </div>
               <figure className="mt-8">
                 <img
-                  src="/images/hero-comments.jpg"
+                  src="/images/hero-comments.webp"
                   alt="Comments on an Instagram post, each answered with a DM"
                   className="w-full max-w-2xl rounded-xl border border-border"
                   loading="lazy"

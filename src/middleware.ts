@@ -86,6 +86,16 @@ export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    // SiteOne audit 2026-12-04: the Supabase session cookie was set
+    // without the Secure flag. The site is HTTPS-only, so Secure
+    // costs nothing. HttpOnly is deliberately NOT set: the browser
+    // client (@supabase/ssr createBrowserClient, used by the
+    // settings page, auth forms, account switcher and session
+    // footer) reads the session from document.cookie — an HttpOnly
+    // cookie would make every client-side auth call see a signed-out
+    // user. The cookie is a short-lived JWT the server re-verifies
+    // on every request, never a long-lived credential.
+    cookieOptions: { secure: true, sameSite: 'lax', path: '/' },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -190,10 +200,16 @@ export async function middleware(request: NextRequest) {
     const country =
       request.headers.get('x-vercel-ip-country') ?? request.headers.get('cf-ipcountry');
     if (country) {
+      // SiteOne audit 2026-12-04: this display-only cookie was set
+      // with SameSite=lax and nothing else. Secure is safe (HTTPS
+      // only). HttpOnly is NOT set on purpose: the pricing surfaces
+      // read it client-side via document.cookie
+      // (src/lib/billing/useDisplayCurrency.ts).
       supabaseResponse.cookies.set(GEO_CURRENCY_COOKIE, currencyForCountry(country), {
         path: '/',
         maxAge: 60 * 60 * 24 * 30,
         sameSite: 'lax',
+        secure: true,
       });
     }
   }
