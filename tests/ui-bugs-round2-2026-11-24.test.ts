@@ -138,10 +138,13 @@ describe('#2 — truncation is ellipsised with full-text tooltips in the UI', ()
     expect(step).toContain('title={data.postCaption ?? undefined}');
   });
 
-  it('accordion header summary carries the full text as a tooltip', () => {
+  it('wizard step header summary carries the full text as a tooltip', () => {
+    // Wizard rewrite (2026-12-04, owner): the accordion header is
+    // gone; the step header truncates the summary with the full text
+    // as a tooltip, same behaviour.
     const step = readSrc('components/automations/new-flow/steps/ConfigureStep.tsx');
-    expect(step).toContain('title={summaryTitle ?? summary}');
-    expect(step).toContain('summaryTitle={section.summaryTitle}');
+    expect(step).toContain('title={step.summary}');
+    expect(step).toContain('truncate text-[11px] text-muted-foreground');
   });
 });
 

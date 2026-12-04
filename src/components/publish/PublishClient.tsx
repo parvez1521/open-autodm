@@ -30,6 +30,7 @@ import {
 } from '@/lib/publish/fields';
 import type { CrossPostTargetRow } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { PlatformLogo } from './PlatformLogo';
 
 const inputClass =
   'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
@@ -96,6 +97,7 @@ const PLATFORM_LABEL: Record<CrossPostTargetRow['platform'], string> = {
 function TargetStatus({ target, onRetry, retrying }: { target: CrossPostTargetRow; onRetry: () => void; retrying: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
+      <PlatformLogo platform={target.platform} size={20} />
       <span className="text-sm font-medium">{PLATFORM_LABEL[target.platform]}</span>
       <span
         className={cn(

@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { pageVariants } from '@/lib/motion/presets';
 import { PublishClient } from './PublishClient';
 import { ComposeTab } from './ComposeTab';
 import { PostsTab } from './PostsTab';
@@ -78,6 +80,20 @@ export function PublishModule() {
         ))}
       </div>
 
+      {/* Motion (2026-12-04 redesign): tab panels fade-slide in on
+          switch (shared pageVariants — fail-visible, near-visible
+          start). mode="wait" so the old panel leaves before the new
+          one arrives; tab panels already remount on switch today, so
+          no state is lost. Reduced motion is handled by the root
+          MotionConfig reducedMotion="user". */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={tab}
+          variants={pageVariants}
+          initial="hidden"
+          animate="show"
+          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+        >
       {tab === 'compose' && (
         <div className="space-y-6">
           <ComposeTab />
@@ -107,6 +123,8 @@ export function PublishModule() {
       {tab === 'accounts' && <AccountsTab />}
       {tab === 'activity' && <ActivityTab />}
       {tab === 'analytics' && <AnalyticsTab />}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

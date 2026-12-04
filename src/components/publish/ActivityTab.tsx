@@ -5,6 +5,7 @@ import { usePublishActivity } from '@/hooks/usePublish';
 import { PLATFORMS, platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
 import { inputClass, secondaryButtonClass, statusPillClass } from './publishStyles';
+import { PlatformLogo } from './PlatformLogo';
 
 const PAGE_SIZE = 50;
 
@@ -86,6 +87,7 @@ export function ActivityTab() {
           return (
             <div key={item.id} className="rounded-xl border border-border bg-card p-5 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
+                {item.platform && <PlatformLogo platform={item.platform} size={20} />}
                 <span className="text-sm font-medium">{platformDef(item.platform ?? '')?.name ?? item.platform ?? 'Unknown platform'}</span>
                 <span className={statusPillClass(outcome)}>{outcome}</span>
                 <span className="text-[12px] text-muted-foreground">{new Date(item.created_at).toLocaleString()}</span>

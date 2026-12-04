@@ -2,6 +2,8 @@
 
 import { PLATFORMS, type PlatformAvailability, type PlatformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
+import { PlatformLogo } from './PlatformLogo';
+import { Stagger, StaggerItem } from '@/components/motion/primitives';
 
 export const AVAILABILITY_LABEL: Record<PlatformAvailability, string> = {
   operational: 'Operational',
@@ -51,16 +53,20 @@ export function PlatformSelector({
   selected: string[];
   onToggle: (platformId: string) => void;
 }) {
+  // Motion (2026-12-04 redesign): rows stagger in on mount (shared
+  // Stagger/StaggerItem — static render under prefers-reduced-motion).
+  // No hover animation: the selected row is marked by border + tint.
   return (
-    <div className="space-y-2">
+    <Stagger className="space-y-2">
       {PLATFORMS.map((def) => {
         const disabledReason = platformDisabled(def, postKind);
         const isSelected = selected.includes(def.id);
         return (
+          <StaggerItem key={def.id}>
           <label
-            key={def.id}
             className={cn(
               'flex items-start gap-3 rounded-lg border border-border bg-background px-3 py-2.5',
+              isSelected && 'border-primary/60 bg-primary/5',
               disabledReason ? 'opacity-70' : 'cursor-pointer'
             )}
           >
@@ -72,6 +78,7 @@ export function PlatformSelector({
               className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500"
               aria-label={`Post to ${def.name}`}
             />
+            <PlatformLogo platform={def.id} size={32} />
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{def.name}</span>
@@ -89,8 +96,9 @@ export function PlatformSelector({
               )}
             </span>
           </label>
+          </StaggerItem>
         );
       })}
-    </div>
+    </Stagger>
   );
 }

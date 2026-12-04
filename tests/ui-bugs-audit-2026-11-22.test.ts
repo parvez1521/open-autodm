@@ -114,11 +114,14 @@ describe('#4 — dashboard never flashes false zeros or unchecked steps', () => 
 // these pins no longer apply.
 
 describe('#7 — helper strings are never clipped', () => {
-  it('accordion sections size intrinsically (grid-rows), not by a measured height animation', () => {
+  it('wizard steps size intrinsically — no measured height animation clips them', () => {
+    // Wizard rewrite (2026-12-04, owner): the accordion is gone; one
+    // step is visible at a time with display block/none, so there is
+    // no collapsed height to clip helper strings at all.
     const configure = readSrc('components/automations/new-flow/steps/ConfigureStep.tsx');
-    expect(configure).toContain('grid-rows-[1fr]');
-    expect(configure).toContain('grid-rows-[0fr]');
-    expect(configure).toContain('aria-hidden={!open}');
+    expect(configure).toContain('style={{ display: isActive ? "block" : "none" }}');
+    expect(configure).not.toContain('grid-rows-[0fr]');
+    expect(configure).not.toContain('grid-rows-[1fr]');
   });
 
   it('settings IG + FB header text divs can shrink (min-w-0), like the Meta app / Session headers', () => {

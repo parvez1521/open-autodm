@@ -30,19 +30,36 @@ const TMP_DIR = path.resolve(process.cwd(), 'tests/.selector-tmp');
 let selectorModule: PlatformSelectorModule;
 
 async function loadSelector(): Promise<PlatformSelectorModule> {
-  const src = readFileSync(
-    path.resolve(process.cwd(), 'src/components/publish/PlatformSelector.tsx'),
-    'utf8'
-  );
-  const { code } = transformSync(src, { loader: 'tsx', jsx: 'automatic', format: 'esm', target: 'es2022' });
+  const transformComponent = (rel: string): string => {
+    const src = readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+    return transformSync(src, { loader: 'tsx', jsx: 'automatic', format: 'esm', target: 'es2022' }).code;
+  };
   mkdirSync(TMP_DIR, { recursive: true });
-  const name = `selector-${Math.random().toString(36).slice(2)}.mjs`;
+  const rand = Math.random().toString(36).slice(2);
+  // The temp files live in tests/.selector-tmp, so every import the
+  // selector pulls in must be rewritten to a temp file too: vite-node
+  // cannot parse raw JSX under this repo's tsconfig jsx: preserve,
+  // and a relative './PlatformLogo' would resolve against the temp
+  // dir and fail. esbuild-transform each nested component first.
+  const logoFile = path.join(TMP_DIR, `platform-logo-${rand}.mjs`);
+  writeFileSync(logoFile, transformComponent('src/components/publish/PlatformLogo.tsx'));
+  const primitivesFile = path.join(TMP_DIR, `primitives-${rand}.mjs`);
+  writeFileSync(primitivesFile, transformComponent('src/components/motion/primitives.tsx'));
+  const code = transformComponent('src/components/publish/PlatformSelector.tsx')
+    .replace(/from\s+['"]\.\/PlatformLogo['"]/g, `from './platform-logo-${rand}.mjs'`)
+    .replace(
+      /from\s+['"]@\/components\/motion\/primitives['"]/g,
+      `from './primitives-${rand}.mjs'`,
+    );
+  const name = `selector-${rand}.mjs`;
   const file = path.join(TMP_DIR, name);
   writeFileSync(file, code);
   try {
     return (await import(`./.selector-tmp/${name}`)) as PlatformSelectorModule;
   } finally {
     unlinkSync(file);
+    unlinkSync(logoFile);
+    unlinkSync(primitivesFile);
   }
 }
 
@@ -174,6 +191,17 @@ describe('PlatformSelector availability comes from the registry', () => {
     expect(threadsIndex).toBeGreaterThan(-1);
     expect(html.slice(Math.max(0, threadsIndex - 200), threadsIndex + 60)).toContain('checked');
   });
+
+  it('each platform row renders its real brand mark, not a generic icon', () => {
+    // PlatformLogo inlines the simple-icons brand path on a
+    // brand-colour tile — no Lucide, no generic icon.
+    const html = renderSelector('text');
+    expect(html).toContain('<svg');
+    expect(html).toContain('#0866FF'); // Facebook tile
+    expect(html).toContain('#FF0069'); // Instagram tile
+    expect(html).toContain('#FF0000'); // YouTube tile
+    expect(html).toContain('#0A66C2'); // LinkedIn tile
+  });
 });
 
 describe('AvailabilityBadge', () => {
@@ -185,5 +213,86 @@ describe('AvailabilityBadge', () => {
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'operational' }))).toContain('Operational');
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'gated' }))).toContain('Coming Soon');
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'unavailable' }))).toContain('Not available');
+  });
+});
+
+describe('redesign motion + platform logos (source pins)', () => {
+  const readSrc = (rel: string): string =>
+    readFileSync(path.resolve(process.cwd(), 'src', rel), 'utf8');
+
+  it('PublishModule tab panels fade-slide on switch via AnimatePresence', () => {
+    const src = readSrc('components/publish/PublishModule.tsx');
+    expect(src).toContain('import { motion, AnimatePresence } from \'motion/react\'');
+    expect(src).toContain('import { pageVariants } from \'@/lib/motion/presets\'');
+    expect(src).toContain('<AnimatePresence mode="wait">');
+    expect(src).toContain('key={tab}');
+    expect(src).toContain('variants={pageVariants}');
+  });
+
+  it('PlatformSelector rows stagger in on mount', () => {
+    const src = readSrc('components/publish/PlatformSelector.tsx');
+    expect(src).toContain(
+      "import { Stagger, StaggerItem } from '@/components/motion/primitives'",
+    );
+    expect(src).toContain('<Stagger className="space-y-2">');
+    expect(src).toContain('<StaggerItem key={def.id}>');
+  });
+
+  it('AccountsTab animates connect-state changes and shows real logos', () => {
+    const src = readSrc('components/publish/AccountsTab.tsx');
+    expect(src).toContain("import { motion, AnimatePresence } from 'motion/react'");
+    expect(src).toContain("import { EASE_OUT } from '@/lib/motion/presets'");
+    // Disconnect warning fades in/out; account rows fade in on load
+    // and out on disconnect.
+    expect(src).toContain('<AnimatePresence>');
+    expect(src).toContain('exit={{ opacity: 0 }}');
+    // Platform cards stagger in; every card header carries the logo.
+    expect(src).toContain('<Stagger className="space-y-4">');
+    expect(src).toContain('<PlatformLogo platform={def.id} size={24} />');
+    expect(src).toContain('<PlatformLogo platform={account.platform} size={28} />');
+  });
+
+  it('PlatformPreview fades in on mount and shows the platform logo', () => {
+    const src = readSrc('components/publish/PlatformPreview.tsx');
+    expect(src).toContain("import { FadeIn } from '@/components/motion/primitives'");
+    expect(src).toContain('<FadeIn>');
+    expect(src).toContain('<PlatformLogo platform={platform} size={16} />');
+  });
+
+  it('ComposeTab per-platform editors fade in and show the platform logo', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain("import { FadeIn } from '@/components/motion/primitives'");
+    expect(src).toContain('<FadeIn>');
+    expect(src).toContain('<PlatformLogo platform={platform} size={22} />');
+  });
+
+  it('target rows in the classic publisher, Posts and Activity show the logo', () => {
+    expect(readSrc('components/publish/PublishClient.tsx')).toContain(
+      '<PlatformLogo platform={target.platform} size={20} />',
+    );
+    expect(readSrc('components/publish/PostsTab.tsx')).toContain(
+      '<PlatformLogo platform={target.platform} size={20} />',
+    );
+    expect(readSrc('components/publish/ActivityTab.tsx')).toContain(
+      '<PlatformLogo platform={item.platform} size={20} />',
+    );
+  });
+
+  it('no new animation dependency — motion/react only', () => {
+    // The redesign uses the repo's existing motion system (shared
+    // presets + primitives, root MotionConfig reducedMotion="user").
+    // No framer-motion, no other animation package is imported.
+    for (const rel of [
+      'components/automations/new-flow/steps/ConfigureStep.tsx',
+      'components/publish/PublishModule.tsx',
+      'components/publish/PlatformSelector.tsx',
+      'components/publish/AccountsTab.tsx',
+      'components/publish/PlatformPreview.tsx',
+      'components/publish/ComposeTab.tsx',
+    ]) {
+      const src = readSrc(rel);
+      expect(src).not.toContain('framer-motion');
+      expect(src).not.toContain('react-spring');
+    }
   });
 });

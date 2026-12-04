@@ -1,5 +1,7 @@
 import { cn } from '@/lib/utils';
 import { previewAspectFor, previewKindLabel, type PlatformPreviewData } from '@/lib/publish/preview';
+import { PlatformLogo } from './PlatformLogo';
+import { FadeIn } from '@/components/motion/primitives';
 
 export interface PlatformPreviewProps {
   platform: string;
@@ -30,7 +32,12 @@ export function PlatformPreview({
 }: PlatformPreviewProps) {
   const aspect = previewAspectFor(platform, postKind);
   const initial = (accountLabel ?? platformName).trim().charAt(0).toUpperCase() || '?';
+  // Motion (2026-12-04 redesign): the card fades in on mount
+  // (shared FadeIn — static render under prefers-reduced-motion).
+  // It re-renders on every keystroke but does not remount, so the
+  // entrance runs once per platform selection.
   return (
+    <FadeIn>
     <div className="overflow-hidden rounded-lg border border-border bg-background">
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
         {accountAvatarUrl ? (
@@ -43,7 +50,8 @@ export function PlatformPreview({
         )}
         <div className="min-w-0">
           <p className="truncate text-[13px] font-semibold">{accountLabel ?? platformName}</p>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <PlatformLogo platform={platform} size={16} />
             {platformName} · {previewKindLabel(platform, postKind)}
           </p>
         </div>
@@ -75,5 +83,6 @@ export function PlatformPreview({
         </p>
       </div>
     </div>
+    </FadeIn>
   );
 }

@@ -14,6 +14,7 @@ import { platformDef } from '@/lib/publish/platforms';
 import { isMissedSchedule } from '@/lib/publish/missedSchedule';
 import { cn } from '@/lib/utils';
 import { formatBytes, inputClass, secondaryButtonClass, statusPillClass } from './publishStyles';
+import { PlatformLogo } from './PlatformLogo';
 import { CancelDraftButton, DraftEditor } from './DraftEditor';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -180,6 +181,7 @@ export function PostsTab() {
                 key={target.id}
                 className="flex flex-wrap items-center gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0"
               >
+                <PlatformLogo platform={target.platform} size={20} />
                 <span className="text-sm font-medium">{platformDef(target.platform)?.name ?? target.platform}</span>
                 <span className={statusPillClass(target.status)}>{TARGET_STATUS_LABEL[target.status]}</span>
                 {target.status === 'published' && target.platform_post_url && (

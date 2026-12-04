@@ -1,12 +1,14 @@
 /**
- * Stepped editor sections (2026-11-22, owner).
+ * Stepped editor sections (2026-11-22, owner) — wizard rewrite
+ * (2026-12-04, owner).
  *
- * The automation editor (ConfigureStep) shows its form as an accordion —
- * Post → Keyword → Follow required → DM message, one section open at a
- * time — because the old single long form felt cluttered. Only the
- * wrapping changed: every field, default, validation rule and save
- * payload is exactly as before. If these pins break, a field was lost
- * in the re-wrap or a type shows the wrong sections.
+ * The automation editor (ConfigureStep) shows its form as a step-by-step
+ * wizard — Name → Post → Keyword → Follow required → DM message, one
+ * step visible at a time with Next/Back and a step indicator — because
+ * the accordion sections looked bad. Only the wrapping changed: every
+ * field, default, validation rule and save payload is exactly as before.
+ * If these pins break, a field was lost in the re-wrap or a type shows
+ * the wrong sections.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -149,40 +151,52 @@ describe('getEditorSections: done states', () => {
   });
 });
 
-describe('accordion mechanics (source pins)', () => {
+describe('wizard mechanics (source pins)', () => {
   const step = readSrc('components/automations/new-flow/steps/ConfigureStep.tsx');
 
-  it('one open section at a time, driven by a single openSection state', () => {
-    expect(step).toContain('const [openSection, setOpenSection] = useState<EditorSectionId>');
-    // The header opens its own section; the body only renders when open.
-    expect(step).toContain('onToggle={() => setOpenSection(section.id)}');
-    expect(step).toContain('open={openSection === section.id}');
-    expect(step).toContain('{open && (');
-  });
-
-  it('the first visible section opens first (post in edit mode, keyword where there is no post)', () => {
-    expect(step).toContain('useState<EditorSectionId>(sections[0]?.id ?? "dm")');
-  });
-
-  it('Continue only opens the next section — it never validates or saves', () => {
-    expect(step).toContain('onContinue={goToNextSection}');
-    expect(step).toContain('setOpenSection(sections[openIndex + 1]!.id)');
-    expect(step).toContain('Continue');
-    // No validation gate on the Continue path.
-    expect(step).not.toContain('onContinue={() =>');
-  });
-
-  it('the Name field stays above the accordion, always visible', () => {
-    expect(step.indexOf('title="Name"')).toBeLessThan(step.indexOf('Stepped sections — one open'));
-    expect(step.indexOf('Stepped sections — one open')).toBeLessThan(
-      step.indexOf('Right - phones'),
+  it('one step visible at a time, driven by a single activeWizardStep state', () => {
+    expect(step).toContain('const [activeWizardStep, setActiveWizardStep] = useState(0)');
+    expect(step).toContain(
+      'const safeWizardStep = Math.min(activeWizardStep, wizardSteps.length - 1)',
     );
+    expect(step).toContain('goToWizardStep');
   });
 
-  it('headers carry the section summary and a done state', () => {
-    expect(step).toContain('summary={section.summary}');
-    expect(step).toContain('done={section.done}');
-    expect(step).toContain('<Check className="w-3 h-3" />');
+  it('Name is the first wizard step, before the editor sections', () => {
+    expect(step).toContain('id: "name", title: "Name"');
+    // wizardSteps = Name + the sections from getEditorSections, in order.
+    expect(step.indexOf('id: "name"')).toBeLessThan(step.indexOf('...sections.map'));
+    expect(step.indexOf('const wizardSteps')).toBeLessThan(step.indexOf('Right - phones'));
+  });
+
+  it('steps stay mounted while hidden, so in-progress input is kept', () => {
+    // display:none, not a conditional unmount — a typed-but-unadded
+    // keyword or an AI prompt survives switching steps.
+    expect(step).toContain('style={{ display: isActive ? "block" : "none" }}');
+    expect(step).not.toContain('{isActive && (');
+  });
+
+  it('Next only advances the step — it never validates or saves', () => {
+    expect(step).toContain('onClick={() => goToWizardStep(safeWizardStep + 1)}');
+    expect(step).toContain('Next');
+    // No validation gate on the Next path, and the accordion's
+    // "Continue" label is gone.
+    expect(step).not.toContain('Continue');
+  });
+
+  it('Back returns to the previous step, disabled on the first step', () => {
+    expect(step).toContain('onClick={() => goToWizardStep(safeWizardStep - 1)}');
+    expect(step).toContain('disabled={safeWizardStep === 0}');
+    expect(step).toContain('Back');
+  });
+
+  it('the step indicator shows number, title and done state with aria-current="step"', () => {
+    expect(step).toContain('aria-label="Automation setup steps"');
+    expect(step).toContain('aria-current={i === safeWizardStep ? "step" : undefined}');
+    expect(step).toContain('<Check className="h-3.5 w-3.5" />');
+    // The active step is brand-primary, done steps show a check.
+    expect(step).toContain('bg-primary text-primary-foreground');
+    expect(step).toContain('bg-primary/15 text-primary');
   });
 
   it('the scheduled follow-up lives inside the DM section, below the responses', () => {
@@ -201,6 +215,27 @@ describe('accordion mechanics (source pins)', () => {
   it('the require-follow card lives in its own follow section, not inside Auto DM', () => {
     expect(step.indexOf('Require follow')).toBeGreaterThan(step.indexOf('const followContent'));
     expect(step.indexOf('Require follow')).toBeLessThan(step.indexOf('const dmContent'));
+  });
+});
+
+describe('wizard motion (source pins)', () => {
+  const step = readSrc('components/automations/new-flow/steps/ConfigureStep.tsx');
+
+  it('step changes slide + fade via motion, with the shared ease', () => {
+    expect(step).toContain(
+      'import { motion, AnimatePresence, useReducedMotion } from "motion/react"',
+    );
+    expect(step).toContain('import { EASE_OUT } from "@/lib/motion/presets"');
+    expect(step).toContain('initial={false}');
+    expect(step).toContain(
+      'animate={isActive ? { opacity: 1, x: 0 } : { opacity: 0, x: reduced ? 0 : 16 }}',
+    );
+    expect(step).toContain('transition={{ duration: 0.22, ease: EASE_OUT }}');
+  });
+
+  it('reduced motion drops the slide — no hover animation anywhere', () => {
+    expect(step).toContain('const reduced = useReducedMotion()');
+    expect(step).toContain('x: reduced ? 0 : 16');
   });
 });
 

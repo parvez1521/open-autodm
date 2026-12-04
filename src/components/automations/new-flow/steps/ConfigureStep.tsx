@@ -1,5 +1,5 @@
 "use client";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import {
     X, Trash, Plus, Check,
@@ -12,6 +12,7 @@ import { PostThumb } from "@/components/automations/PostThumb";
 import { getEditorSections, type EditorSectionId } from "@/lib/automation/editorSections";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { AutomationFlowData, DMResponse, CardButton } from "../NewAutomationModal";
+import { EASE_OUT } from "@/lib/motion/presets";
 import { CommentsPhone, DMConversationPhone, StoryPhone } from "./PhoneComponents";
 import { MAX_DM_RESPONSES, MAX_DM_OPENING_VARIATIONS } from "@/lib/api/schemas";
 
@@ -134,85 +135,15 @@ function SectionHeader({ title, action }: { title: string; action?: React.ReactN
     );
 }
 
-/* ─── Accordion section ───
- * Stepped editor (2026-11-22, owner): the configure form shows one
- * section at a time — Post → Keyword → Follow required → DM message.
- * The header always shows a short summary of what is set, so progress
- * is visible at a glance without opening the section. "Continue" only
- * opens the next section — it never validates or saves; validation
- * still happens at Save in the modal footer, exactly as before. */
-function AccordionSection({ index, title, summary, summaryTitle, done, open, onToggle, onContinue, isLast, children }: {
-    index: number;
-    title: string;
-    summary: string;
-    /** Full text behind a truncated summary — header tooltip. Falls back to the summary itself. */
-    summaryTitle?: string;
-    done: boolean;
-    open: boolean;
-    onToggle: () => void;
-    onContinue: () => void;
-    isLast: boolean;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="border border-border rounded-lg overflow-hidden">
-            <button
-                type="button"
-                onClick={onToggle}
-                aria-expanded={open}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-muted/50 hover:bg-muted/70 transition-colors text-left"
-            >
-                <span className={cn(
-                    "w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0",
-                    done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                )}>
-                    {done ? <Check className="w-3 h-3" /> : index}
-                </span>
-                <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold text-foreground">{title}</span>
-                    <span className="block text-[11px] text-muted-foreground truncate" title={summaryTitle ?? summary}>{summary}</span>
-                </span>
-                <CaretDown className={cn("w-4 h-4 text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
-            </button>
-            {/* Audit fix (2026-11-22): the open/close animation used
-                to be a motion.div animating height 0 -> "auto" with
-                overflow-hidden — motion measures "auto" once, when
-                the animation starts, so content that appears AFTER
-                the section opens (the Any-mode DM warning, toggled on
-                later; the AI-reply note below it) was vertically
-                clipped by the stale measured height, cut off
-                mid-sentence with no ellipsis. The grid-rows technique
-                sizes intrinsically instead: the row is 1fr of the
-                content's own height, so later-appearing content
-                grows the section and is never clipped. Sections stay
-                mounted while closed (rows 0fr + invisible), so
-                in-progress input is kept, not reset, on reopen. */}
-            <div
-                className={cn(
-                    "grid transition-[grid-template-rows] duration-200 ease-out",
-                    open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                )}
-            >
-                <div className={cn("overflow-hidden min-h-0 transition-opacity duration-200", open ? "opacity-100" : "opacity-0 invisible")} aria-hidden={!open}>
-                    <div className="p-3 space-y-3">
-                        {children}
-                        {!isLast && (
-                            <div className="flex justify-end pt-1">
-                                <button
-                                    type="button"
-                                    onClick={onContinue}
-                                    className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-[13px] font-semibold hover:bg-primary/90 transition-colors"
-                                >
-                                    Continue
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-}
+/* ─── Step wizard (2026-12-04, owner) ───
+ * The configure form is a wizard — Name → Post → Keyword → Follow
+ * required → DM message, one step visible at a time, with a step
+ * indicator and Next/Back navigation. It replaces the accordion
+ * (2026-11-22), which showed every section header at once. The
+ * "Next" button only advances — it never validates or saves;
+ * validation still happens at Save in the modal footer, exactly as
+ * before. Steps stay mounted while hidden, so in-progress input is
+ * kept, not reset, when moving between steps. */
 
 /* ─── AI drafting control (Phase 7, owner-approved mixed scope) ───
  * One owner-only drafting call to POST /api/ai/generate. Sends only the
@@ -581,6 +512,11 @@ function ResponseBlock({ res, idx, onUpdate, onDelete }: {
 /* ═══════════════════════ Main ConfigureStep ═══════════════════════ */
 export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePost, freshThumbnailUrl }: ConfigureStepProps) {
     const [phonePhase, setPhonePhase] = useState<"initial" | "clicked" | "followed">("initial");
+    // Motion (2026-12-04 redesign): wizard steps slide + fade on
+    // change. Under prefers-reduced-motion the slide drops to a
+    // still render (root MotionConfig reducedMotion="user" + this
+    // check, same as src/components/motion/primitives.tsx).
+    const reduced = useReducedMotion();
     const [repliesSaved, setRepliesSaved] = useState(data.customReplies.length > 0);
     const [commentInput, setCommentInput] = useState("");
     // AI-drafted opening variations offered as a picker (transient, never persisted).
@@ -676,18 +612,19 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
         data.dmResponses.length < MAX_DM_RESPONSES &&
         (data.dmOpeningMessageEnabled ? true : data.dmResponses.length < 1);
 
-    // Stepped sections (2026-11-22, owner): the configure form is an
-    // accordion — Post → Keyword → Follow required → DM message, one
-    // open at a time. Only the wrapping changed: every block below is
-    // the same JSX, moved unchanged, and the save payload is untouched.
+    // Step wizard (2026-12-04, owner): Name + the editor sections,
+    // one visible at a time with a step indicator and Next/Back.
+    // Only the wrapping changed: every block below is the same JSX,
+    // moved unchanged, and the save payload is untouched.
     const sections = getEditorSections(data);
-    const [openSection, setOpenSection] = useState<EditorSectionId>(sections[0]?.id ?? "dm");
-    const openIndex = sections.findIndex((s) => s.id === openSection);
-    const goToNextSection = () => {
-        if (openIndex >= 0 && openIndex < sections.length - 1) {
-            setOpenSection(sections[openIndex + 1]!.id);
-        }
-    };
+    const wizardSteps = [
+        { id: "name", title: "Name", summary: data.name.trim() || "Untitled automation", done: data.name.trim().length > 0 },
+        ...sections.map((s) => ({ id: s.id, title: s.title, summary: s.summary, done: s.done })),
+    ];
+    const [activeWizardStep, setActiveWizardStep] = useState(0);
+    const safeWizardStep = Math.min(activeWizardStep, wizardSteps.length - 1);
+    const goToWizardStep = (i: number) =>
+        setActiveWizardStep(Math.max(0, Math.min(i, wizardSteps.length - 1)));
 
     // Section 1 — Post. The selected-post box (with Change post) from
     // the old flat form. reel_dm keeps its "share is the trigger" note
@@ -1202,11 +1139,27 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
         </div>
     );
 
+    // Wizard step 1 — Name. The step panel header already shows the
+    // step title + summary, so the field needs no second heading.
+    const nameContent = (
+        <input
+            value={data.name}
+            onChange={e => onUpdate({ name: e.target.value })}
+            placeholder="e.g. Diet guide funnel"
+            className={inputCls}
+        />
+    );
+
     const sectionContent: Record<EditorSectionId, React.ReactNode> = {
         post: postContent,
         keyword: keywordContent,
         follow: followContent,
         dm: dmContent,
+    };
+
+    const wizardContent: Record<string, React.ReactNode> = {
+        name: nameContent,
+        ...sectionContent,
     };
 
     return (
@@ -1233,35 +1186,95 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
             {/* ── Left - form ── (overflow-x-clip: this column must never scroll sideways — see note on inputCls) */}
             <div className={cn("flex-1 min-w-0 overflow-y-auto overflow-x-clip p-5 space-y-6 custom-scrollbar", mobileTab === "preview" && "hidden xl:block")}>
 
-                {/* Name */}
-                <section className="space-y-2">
-                    <SectionHeader title="Name" />
-                    <input
-                        value={data.name}
-                        onChange={e => onUpdate({ name: e.target.value })}
-                        placeholder="e.g. Diet guide funnel"
-                        className={inputCls}
-                    />
-                </section>
+                {/* Step wizard — one step visible at a time. */}
+                <div className="space-y-4">
+                    <nav aria-label="Automation setup steps" className="flex items-start overflow-x-auto pb-1">
+                        {wizardSteps.map((step, i) => (
+                            <div key={step.id} className="flex min-w-0 flex-1 items-start">
+                                <button
+                                    type="button"
+                                    onClick={() => goToWizardStep(i)}
+                                    aria-current={i === safeWizardStep ? "step" : undefined}
+                                    className="flex min-w-0 flex-col items-center gap-1.5 px-1"
+                                >
+                                    <span className={cn(
+                                        "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold",
+                                        i === safeWizardStep
+                                            ? "bg-primary text-primary-foreground"
+                                            : step.done
+                                                ? "bg-primary/15 text-primary"
+                                                : "bg-muted text-muted-foreground"
+                                    )}>
+                                        {step.done && i !== safeWizardStep ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                                    </span>
+                                    <span className={cn(
+                                        "max-w-[88px] truncate text-[11px] font-semibold",
+                                        i === safeWizardStep ? "text-foreground" : "text-muted-foreground"
+                                    )}>
+                                        {step.title}
+                                    </span>
+                                </button>
+                                {i < wizardSteps.length - 1 && (
+                                    <span aria-hidden="true" className={cn("mt-3.5 h-px flex-1", i < safeWizardStep ? "bg-primary/50" : "bg-border")} />
+                                )}
+                            </div>
+                        ))}
+                    </nav>
 
-                {/* Stepped sections — one open at a time, in order. */}
-                <div className="space-y-2.5">
-                    {sections.map((section, i) => (
-                        <AccordionSection
-                            key={section.id}
-                            index={i + 1}
-                            title={section.title}
-                            summary={section.summary}
-                            summaryTitle={section.summaryTitle}
-                            done={section.done}
-                            open={openSection === section.id}
-                            onToggle={() => setOpenSection(section.id)}
-                            onContinue={goToNextSection}
-                            isLast={i === sections.length - 1}
-                        >
-                            {sectionContent[section.id]}
-                        </AccordionSection>
-                    ))}
+                    <div className="rounded-xl border border-border bg-card">
+                        {wizardSteps.map((step, i) => {
+                            const isActive = i === safeWizardStep;
+                            return (
+                                // Motion (2026-12-04 redesign): the active step slides
+                                // + fades in (slide drops to a still render under
+                                // prefers-reduced-motion). Steps stay mounted with
+                                // display:none — NOT AnimatePresence — so in-progress
+                                // input (typed-but-unadded keyword, AI prompt text)
+                                // is kept when switching steps; AnimatePresence would
+                                // unmount inactive steps and reset that input.
+                                <motion.div
+                                    key={step.id}
+                                    initial={false}
+                                    animate={isActive ? { opacity: 1, x: 0 } : { opacity: 0, x: reduced ? 0 : 16 }}
+                                    transition={{ duration: 0.22, ease: EASE_OUT }}
+                                    style={{ display: isActive ? "block" : "none" }}
+                                    className="p-4"
+                                >
+                                <div className="mb-3 flex items-center gap-2.5">
+                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-primary-foreground">
+                                        {i + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                        <p className="text-[13px] font-semibold text-foreground">{step.title}</p>
+                                        <p className="truncate text-[11px] text-muted-foreground" title={step.summary}>{step.summary}</p>
+                                    </div>
+                                </div>
+                                {wizardContent[step.id]}
+                                <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => goToWizardStep(safeWizardStep - 1)}
+                                        disabled={safeWizardStep === 0}
+                                        className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-[13px] font-medium text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                        Back
+                                    </button>
+                                    {safeWizardStep < wizardSteps.length - 1 ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => goToWizardStep(safeWizardStep + 1)}
+                                            className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
+                                        >
+                                            Next
+                                        </button>
+                                    ) : (
+                                        <p className="text-[12px] text-muted-foreground">Save or Activate above to finish.</p>
+                                    )}
+                                </div>
+                                </motion.div>
+                            );
+                        })}
+                    </div>
                 </div>
 
             </div>

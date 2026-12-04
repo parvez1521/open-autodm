@@ -10,6 +10,10 @@ import {
 } from '@/lib/tenancy/clientRequest';
 import { usePublishAccounts, usePublishConfiguredPlatforms } from '@/hooks/usePublish';
 import { PLATFORMS, platformDef } from '@/lib/publish/platforms';
+import { motion, AnimatePresence } from 'motion/react';
+import { EASE_OUT } from '@/lib/motion/presets';
+import { Stagger, StaggerItem } from '@/components/motion/primitives';
+import { PlatformLogo } from './PlatformLogo';
 import { cn } from '@/lib/utils';
 import { secondaryButtonClass, statusPillClass } from './publishStyles';
 import { AvailabilityBadge } from './PlatformSelector';
@@ -149,8 +153,18 @@ export function AccountsTab() {
       {formSuccess && <p className="text-[13px] text-emerald-600">{formSuccess}</p>}
       {formError && <p className="text-[13px] text-red-600">{formError}</p>}
       {oauthError && <p className="text-[13px] text-red-600">{oauthError}</p>}
+      {/* Motion (2026-12-04 redesign): the warning fades + rises in
+          when a disconnect would strand scheduled posts, and fades
+          out when dismissed — AnimatePresence, no state inside. */}
+      <AnimatePresence>
       {disconnectWarning && (
-        <div className="space-y-3 rounded-xl border border-amber-600/50 bg-card p-4">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: EASE_OUT }}
+          className="space-y-3 rounded-xl border border-amber-600/50 bg-card p-4"
+        >
           <p className="text-[13px] leading-relaxed text-amber-600">
             Disconnecting {disconnectWarning.accountName} will strand {disconnectWarning.affected.length} scheduled
             post{disconnectWarning.affected.length === 1 ? '' : 's'} — their queued jobs would fail when their time
@@ -187,8 +201,9 @@ export function AccountsTab() {
               Keep account
             </button>
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <div className="space-y-4">
         <h2 className="text-[15px] font-semibold">Connected accounts</h2>
@@ -206,8 +221,19 @@ export function AccountsTab() {
             No social accounts connected yet. Connect one below — Facebook Pages and Instagram accounts connect through Settings instead.
           </p>
         ) : (
-          accounts.map((account) => (
-            <div key={account.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
+          // Motion (2026-12-04 redesign): rows fade in on load and
+          // fade out on disconnect — AnimatePresence around the list.
+          <AnimatePresence>
+          {accounts.map((account) => (
+            <motion.div
+              key={account.id}
+              initial={{ opacity: 0.3, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: EASE_OUT }}
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4"
+            >
+              <PlatformLogo platform={account.platform} size={28} />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   <span>{platformDef(account.platform)?.name ?? account.platform}</span>
@@ -242,19 +268,24 @@ export function AccountsTab() {
                   {busyPlatform === account.platform ? 'Connecting…' : 'Reconnect'}
                 </button>
               )}
-            </div>
-          ))
+            </motion.div>
+          ))}
+          </AnimatePresence>
         )}
       </div>
 
-      <div className="space-y-4">
+      {/* Motion (2026-12-04 redesign): platform cards stagger in on
+          mount (shared Stagger/StaggerItem — static render under
+          prefers-reduced-motion). */}
+      <Stagger className="space-y-4">
         <h2 className="text-[15px] font-semibold">Connect a platform</h2>
         {PLATFORMS.map((def) => {
           if (def.id === 'facebook' || def.id === 'instagram') {
             return (
-              <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
+              <StaggerItem key={def.id}>
+              <div className="rounded-xl border border-border bg-card p-4 space-y-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  {def.name} <AvailabilityBadge availability={def.availability} />
+                  <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} />
                 </p>
                 <p className="text-[13px] leading-relaxed text-muted-foreground">
                   {def.name} connects through the dashboard, not here.
@@ -263,15 +294,18 @@ export function AccountsTab() {
                   Connect in Settings
                 </Link>
               </div>
+              </StaggerItem>
             );
           }
           if (def.availability === 'unavailable') {
             return (
-              <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
+              <StaggerItem key={def.id}>
+              <div className="rounded-xl border border-border bg-card p-4 space-y-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  {def.name} <AvailabilityBadge availability={def.availability} />
+                  <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} />
                 </p>
               </div>
+              </StaggerItem>
             );
           }
           // Gated platforms are Coming Soon: no Connect button is
@@ -288,9 +322,10 @@ export function AccountsTab() {
             const isOAuthPlatform = (OAUTH_PLATFORMS as readonly string[]).includes(def.id);
             if (isOAuthPlatform && configured[def.id] === true) {
               return (
-                <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
+                <StaggerItem key={def.id}>
+                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {def.name}
+                    <PlatformLogo platform={def.id} size={24} /> {def.name}
                   </p>
                   <p className="text-[13px] leading-relaxed text-muted-foreground">
                     Ready to connect — your app is set up.
@@ -304,23 +339,27 @@ export function AccountsTab() {
                     {busyPlatform === def.id ? 'Connecting…' : `Connect ${def.name}`}
                   </button>
                 </div>
+                </StaggerItem>
               );
             }
             return (
-              <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
+              <StaggerItem key={def.id}>
+              <div className="rounded-xl border border-border bg-card p-4 space-y-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  {def.name} <AvailabilityBadge availability={def.availability} />
+                  <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} />
                 </p>
               </div>
+              </StaggerItem>
             );
           }
           // OAuth platforms. Gated platforms never reach this branch
           // (handled above) — only an operational OAuth platform
           // offers a Connect button here.
           return (
-            <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
+            <StaggerItem key={def.id}>
+            <div className="rounded-xl border border-border bg-card p-4 space-y-2">
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                {def.name} <AvailabilityBadge availability={def.availability} />
+                <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} />
               </p>
               <button
                 type="button"
@@ -331,9 +370,10 @@ export function AccountsTab() {
                 {busyPlatform === def.id ? 'Connecting…' : `Connect ${def.name}`}
               </button>
             </div>
+            </StaggerItem>
           );
         })}
-      </div>
+      </Stagger>
     </div>
   );
 }
