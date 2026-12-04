@@ -24,6 +24,11 @@
  *     existed but could not be verified — expired or revoked — so
  *     the redirect carries ?session=expired and the login form says
  *     so instead of silently treating it as never-signed-in.
+ *  6. Security headers on redirects (SiteOne recheck, 2026-12-04):
+ *     every redirect this middleware returns goes through
+ *     redirectWithSecurityHeaders() — a bare NextResponse.redirect()
+ *     carries none of the next.config.ts header set, so the 307s
+ *     used to go out headerless.
  *
  * /api/* is fully excluded: the webhook and cron endpoints must never be
  * touched by session logic, and app API routes authenticate via Bearer JWT.
@@ -32,6 +37,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { isIdentityAllowed } from '@/lib/signupProtection';
+import { applySecurityHeaders } from '@/lib/securityHeaders';
 import { GEO_CURRENCY_COOKIE, currencyForCountry } from '@/lib/billing/geo';
 import { VERIFIED_USER_EMAIL_HEADER } from '@/lib/verifiedUserEmailHeader';
 
@@ -50,6 +56,22 @@ const SUPABASE_ANON_KEY = process.env['NEXT_PUBLIC_SUPABASE_ANON_KEY']!;
  */
 function hasSupabaseSessionCookie(request: NextRequest): boolean {
   return request.cookies.getAll().some((cookie) => cookie.name.includes('auth-token'));
+}
+
+/**
+ * Redirect with the site-wide security headers stamped on it.
+ * Next.js `headers()` (next.config.ts) applies to page and route
+ * responses but NOT to middleware redirect responses — a bare
+ * NextResponse.redirect() goes out with no HSTS/CSP/nosniff/DENY
+ * at all (SiteOne recheck 2026-12-04: the 307s from /studio,
+ * /billing, … to /login carried none, while the /login target had
+ * the full set). Every redirect this middleware returns goes
+ * through here, never a bare NextResponse.redirect().
+ */
+function redirectWithSecurityHeaders(url: URL, status?: number): NextResponse {
+  const response = NextResponse.redirect(url, status);
+  applySecurityHeaders(response);
+  return response;
 }
 
 export async function middleware(request: NextRequest) {
@@ -80,7 +102,7 @@ export async function middleware(request: NextRequest) {
   // console traffic still targets it.
   if (request.nextUrl.hostname === 'app.opendm.in') {
     const redirectUrl = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://opendm.in');
-    return NextResponse.redirect(redirectUrl, 301);
+    return redirectWithSecurityHeaders(redirectUrl, 301);
   }
 
   let supabaseResponse = NextResponse.next({ request });
@@ -154,7 +176,7 @@ export async function middleware(request: NextRequest) {
     if (!verifiedUser && hasSupabaseSessionCookie(request)) {
       redirectUrl.searchParams.set('session', 'expired');
     }
-    return NextResponse.redirect(redirectUrl);
+    return redirectWithSecurityHeaders(redirectUrl);
   }
 
   // Thumbnail Editor paused (owner decision, 2026-11-07): the tool is
@@ -168,7 +190,7 @@ export async function middleware(request: NextRequest) {
   ) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/studio';
-    return NextResponse.redirect(redirectUrl);
+    return redirectWithSecurityHeaders(redirectUrl);
   }
 
   // Homepage bounce REMOVED (owner directive, 2026-11-10, Task F):
@@ -183,7 +205,7 @@ export async function middleware(request: NextRequest) {
   if (pathname === '/login' && user) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/dashboard';
-    return NextResponse.redirect(redirectUrl);
+    return redirectWithSecurityHeaders(redirectUrl);
   }
 
   // Geo display currency (see header note 3): read the edge country
