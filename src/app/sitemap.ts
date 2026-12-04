@@ -16,7 +16,10 @@ import { SITE_URL } from "@/lib/seo/schema";
  * LinkDM and ReplyKaro alternatives. Batch 5 added
  * 2026-12-05: the /alternatives index, Coaches, Agencies
  * (DM automation), Real Estate, Fitness, Restaurants and
- * Course Creators. Console/auth routes are
+ * Course Creators. Batch 6 added 2026-12-05: the Waitlist
+ * Automation, DM Share Trigger, Instagram DM Analytics and
+ * Manage Multiple Instagram Accounts feature pages.
+ * Console/auth routes are
  * excluded (and disallowed in robots.ts besides). Use-case
  * child pages join this list as they ship (phase 2).
  */
@@ -87,6 +90,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/for-fitness", 0.9, "weekly"),
     entry("/for-restaurants", 0.9, "weekly"),
     entry("/for-course-creators", 0.9, "weekly"),
+    entry("/features/waitlist-automation", 0.9, "weekly"),
+    entry("/features/dm-share-trigger", 0.9, "weekly"),
+    entry("/features/instagram-dm-analytics", 0.9, "weekly"),
+    entry("/features/manage-multiple-instagram-accounts", 0.9, "weekly"),
     entry("/pricing", 0.8, "weekly"),
     entry("/brand-kit", 0.5, "monthly"),
     entry("/get-started", 0.7, "monthly"),

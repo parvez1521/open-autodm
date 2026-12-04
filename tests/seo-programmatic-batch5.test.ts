@@ -7,7 +7,7 @@
  *    self-canonical, and the plan's JSON-LD components (next-seo v7).
  *  - Every page states the Free plan's 1,000 DMs/month cap and
  *    never claims "Meta Verified".
- *  - sitemap.ts lists all 7 new URLs (65 total).
+ *  - sitemap.ts lists all 7 new URLs (69 total).
  *  - /alternatives links to all 7 live alternatives pages.
  *  - /instagram-dm-automation-for-agencies is distinct from
  *    /for-agencies: per-client automations, per-account pricing
@@ -133,9 +133,9 @@ describe("programmatic SEO batch 5 — Tier 3 first 7 pages", () => {
     });
   }
 
-  it("sitemap lists all 7 new URLs (65 total)", () => {
+  it("sitemap lists all 7 new URLs (69 total)", () => {
     const urls = sitemap().map((entry) => entry.url);
-    expect(urls).toHaveLength(65);
+    expect(urls).toHaveLength(69);
     for (const page of PAGES) {
       expect(urls).toContain(`https://opendm.in/${page.slug}`);
     }

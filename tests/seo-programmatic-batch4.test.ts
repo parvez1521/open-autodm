@@ -7,7 +7,7 @@
  *    self-canonical, and the plan's JSON-LD components (next-seo v7).
  *  - Every page states the Free plan's 1,000 DMs/month cap and
  *    never claims "Meta Verified".
- *  - sitemap.ts lists all 7 new URLs (65 total).
+ *  - sitemap.ts lists all 7 new URLs (69 total).
  *  - /for-influencers frames giveaways honestly: OpenDM does not
  *    pick the winner — the creator runs the draw.
  *  - /alternatives/mobilemonkey claims NO Customers.ai price:
@@ -132,9 +132,9 @@ describe("programmatic SEO batch 4 — Tier 2 rest pages", () => {
     });
   }
 
-  it("sitemap lists all 7 new URLs (65 total)", () => {
+  it("sitemap lists all 7 new URLs (69 total)", () => {
     const urls = sitemap().map((entry) => entry.url);
-    expect(urls).toHaveLength(65);
+    expect(urls).toHaveLength(69);
     for (const page of PAGES) {
       expect(urls).toContain(`https://opendm.in/${page.slug}`);
     }
