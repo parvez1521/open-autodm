@@ -11,9 +11,11 @@ import { SITE_URL } from "@/lib/seo/schema";
  * and the legal pages. Batch 2 added 2026-12-02: Instagram Auto DM,
  * Instagram DM Automation, Instagram Automation, Instagram Comment
  * to DM, Auto Reply Instagram Comments and Instagram Lead
- * Generation. Console/auth routes are excluded (and disallowed in
- * robots.ts besides). Use-case child pages join this list as they
- * ship (phase 2).
+ * Generation. Batch 4 added 2026-12-05: Small Business,
+ * Influencers, and the MobileMonkey, Chatfuel, InstaChamp,
+ * LinkDM and ReplyKaro alternatives. Console/auth routes are
+ * excluded (and disallowed in robots.ts besides). Use-case
+ * child pages join this list as they ship (phase 2).
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
@@ -68,6 +70,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/cross-post-instagram-to-facebook", 0.9, "weekly"),
     entry("/instagram-dm-templates", 0.9, "weekly"),
     entry("/for-ecommerce", 0.9, "weekly"),
+    entry("/for-small-business", 0.9, "weekly"),
+    entry("/for-influencers", 0.9, "weekly"),
+    entry("/alternatives/mobilemonkey", 0.9, "weekly"),
+    entry("/alternatives/chatfuel", 0.9, "weekly"),
+    entry("/alternatives/instachamp", 0.9, "weekly"),
+    entry("/alternatives/linkdm", 0.9, "weekly"),
+    entry("/alternatives/replykaro", 0.9, "weekly"),
     entry("/pricing", 0.8, "weekly"),
     entry("/brand-kit", 0.5, "monthly"),
     entry("/get-started", 0.7, "monthly"),

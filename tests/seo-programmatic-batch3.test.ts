@@ -130,9 +130,9 @@ describe("programmatic SEO batch 3 — Tier 2 first pages", () => {
     });
   }
 
-  it("sitemap lists all 7 new URLs (51 total)", () => {
+  it("sitemap lists all 7 new URLs (58 total — batch 4 added 7 more)", () => {
     const urls = sitemap().map((entry) => entry.url);
-    expect(urls).toHaveLength(51);
+    expect(urls).toHaveLength(58);
     for (const page of PAGES) {
       expect(urls).toContain(`https://opendm.in/${page.slug}`);
     }
