@@ -26,7 +26,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Deliver a Lead Magnet Through Instagram DMs";
 const DESCRIPTION =
-  "Deliver your free guide, checklist or template through Instagram DMs: the manual way, the automated way, the DM that works, what it costs, and how to measure it.";
+  "Deliver your free guide, checklist or template through Instagram DMs: the manual way, the automated way, the DM that works, what it costs.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -228,11 +228,15 @@ export default function LeadMagnetDeliveryPage() {
           </Reveal>
 
           <Reveal className="mt-10 max-w-3xl">
-            <img
-              src="/images/hero-comments.webp"
-              alt="Instagram comments on a post"
-              className="w-full rounded-xl border border-border"
-            />
+            <picture className="contents">
+              <source srcSet="/images/hero-comments.avif" type="image/avif" />
+              <source srcSet="/images/hero-comments.webp" type="image/webp" />
+              <img
+                src="/images/hero-comments.webp"
+                alt="Instagram comments on a post"
+                className="w-full rounded-xl border border-border"
+              />
+            </picture>
             <p className="mt-3 text-sm text-muted-foreground">
               Comments on a post are where delivery starts: each one is a person asking for the link.
             </p>

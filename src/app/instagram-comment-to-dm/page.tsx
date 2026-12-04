@@ -165,11 +165,15 @@ export default function InstagramCommentToDmPage() {
           </Reveal>
           <Reveal className="mt-12 max-w-3xl">
             <figure>
-              <img
-                src="/images/hero-comments.webp"
-                alt="Comments on an Instagram post asking for the link"
-                className="w-full rounded-xl border border-border"
-              />
+              <picture className="contents">
+                <source srcSet="/images/hero-comments.avif" type="image/avif" />
+                <source srcSet="/images/hero-comments.webp" type="image/webp" />
+                <img
+                  src="/images/hero-comments.webp"
+                  alt="Comments on an Instagram post asking for the link"
+                  className="w-full rounded-xl border border-border"
+                />
+              </picture>
               <figcaption className="mt-3 text-sm text-muted-foreground">
                 The comment is the whole trigger: the keyword is the ask, the DM is the answer.
               </figcaption>

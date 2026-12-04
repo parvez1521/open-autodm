@@ -262,12 +262,16 @@ export default function FreeInstagramDmAutomationPage() {
                 </p>
               </div>
               <figure className="mt-8">
-                <img
-                  src="/images/hero-comments.webp"
-                  alt="Comments on an Instagram post, each answered with a DM"
-                  className="w-full max-w-2xl rounded-xl border border-border"
-                  loading="lazy"
-                />
+                <picture className="contents">
+                  <source srcSet="/images/hero-comments.avif" type="image/avif" />
+                  <source srcSet="/images/hero-comments.webp" type="image/webp" />
+                  <img
+                    src="/images/hero-comments.webp"
+                    alt="Comments on an Instagram post, each answered with a DM"
+                    className="w-full max-w-2xl rounded-xl border border-border"
+                    loading="lazy"
+                  />
+                </picture>
                 <figcaption className="mt-3 text-[13px] text-muted-foreground">
                   Comments on a post, each answered with a DM carrying the link.
                 </figcaption>

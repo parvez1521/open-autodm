@@ -23,7 +23,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  */
 const TITLE = "Instagram DM Automation for Creators";
 const DESCRIPTION =
-  "When someone comments your keyword, OpenDM sends them your guide, preset or link in a DM, automatically. Free plan: 1 account, 1,000 DMs a month and unlimited automations.";
+  "When someone comments your keyword, OpenDM sends them your guide, preset or link in a DM. Free plan: 1 account, 1,000 DMs a month and unlimited automations.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -202,11 +202,15 @@ export default function ForCreatorsPage() {
           </Reveal>
           <Reveal className="mt-12 max-w-3xl">
             <figure>
-              <img
-                src="/images/hero-comments.webp"
-                alt="Comments on an Instagram post asking for the link"
-                className="w-full rounded-xl border border-border"
-              />
+              <picture className="contents">
+                <source srcSet="/images/hero-comments.avif" type="image/avif" />
+                <source srcSet="/images/hero-comments.webp" type="image/webp" />
+                <img
+                  src="/images/hero-comments.webp"
+                  alt="Comments on an Instagram post asking for the link"
+                  className="w-full rounded-xl border border-border"
+                />
+              </picture>
               <figcaption className="mt-3 text-sm text-muted-foreground">
                 The comments are the trigger: one keyword, one DM each.
               </figcaption>

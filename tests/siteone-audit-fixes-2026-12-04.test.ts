@@ -115,9 +115,15 @@ describe("SiteOne 2026-12-04 — cookies carry Secure", () => {
     expect(middleware).toContain("secure: true");
   });
 
-  it("documents why HttpOnly is not set on either cookie", () => {
+  it("geo display cookie is Secure AND HttpOnly (client falls back to timezone)", () => {
+    expect(middleware).toContain("httpOnly: true");
+  });
+
+  it("documents why HttpOnly is not set on the Supabase session cookie", () => {
+    // The browser client reads the session from document.cookie,
+    // so the Supabase cookie can never be HttpOnly — only the
+    // display-only geo cookie carries the flag.
     expect(middleware).toContain("HttpOnly is deliberately NOT set");
-    expect(middleware).toContain("HttpOnly is NOT set on purpose");
   });
 });
 
@@ -178,5 +184,61 @@ describe("SiteOne 2026-12-04 — modern image formats", () => {
       fs.existsSync(path.join(process.cwd(), "public", "logo-1024.png")),
       "logo-1024.png",
     ).toBe(true);
+  });
+
+  it("hero has an AVIF variant and every usage serves it first via <picture>", () => {
+    expect(
+      fs.existsSync(path.join(process.cwd(), "public/images", "hero-comments.avif")),
+      "hero-comments.avif",
+    ).toBe(true);
+    const srcFiles = fs
+      .readdirSync(path.join(process.cwd(), "src"), { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => path.join(e.parentPath, e.name));
+    for (const f of srcFiles) {
+      const content = fs.readFileSync(f, "utf8");
+      if (!content.includes("hero-comments.webp") && !content.includes("HERO_CREATOR_IMG")) continue;
+      if (f.endsWith("landing-images.ts")) continue;
+      expect(content, f).toContain("<picture");
+      expect(content, f).toContain('type="image/avif"');
+      expect(content, f).toContain('type="image/webp"');
+    }
+  });
+});
+
+describe("SiteOne 2026-12-04 — recheck round 2: FAQ aria-controls", () => {
+  it("a closed FAQ item does not reference a panel that does not exist", () => {
+    // The recheck bisect isolated the structural issue to the
+    // homepage: the panel renders only when open, but every
+    // button carried aria-controls — 4 dangling references.
+    const faq = read("src/components/home/FaqSection.tsx");
+    expect(faq).toContain("aria-controls={isOpen ? `faq-panel-${i}` : undefined}");
+  });
+});
+
+describe("SiteOne 2026-12-04 — recheck round 2: remaining long descriptions", () => {
+  it("the 4 descriptions the first round missed are all within 50-160 chars", () => {
+    const descs = [
+      read("src/app/features/comment-to-dm/page.tsx"),
+      read("src/app/for-creators/page.tsx"),
+      read("src/app/instagram-dm-lead-magnet-delivery/page.tsx"),
+      read("src/app/templates/page.tsx"),
+    ];
+    for (const content of descs) {
+      const m = content.match(/const DESCRIPTION =\n\s*"([^"]+)";/);
+      expect(m, "DESCRIPTION const").not.toBeNull();
+      expect(m![1]!.length).toBeLessThanOrEqual(160);
+      expect(m![1]!.length).toBeGreaterThanOrEqual(50);
+    }
+  });
+});
+
+describe("SiteOne 2026-12-04 — recheck round 2: public image caching", () => {
+  it("unhashed public images get a 7-day cache (not immutable)", () => {
+    const headers = read("public/_headers");
+    expect(headers).toContain("/images/*");
+    expect(headers).toContain("/logo.svg");
+    expect(headers).toContain("/logo-1024.png");
+    expect(headers).toContain("Cache-Control: public, max-age=604800");
   });
 });

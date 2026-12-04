@@ -27,7 +27,7 @@ import {
  */
 const TITLE = "Comment-to-DM Automation: How It Works";
 const DESCRIPTION =
-  "Comment-to-DM automation in four steps: connect Instagram, pick a post, choose a keyword, write the DM. Works on Reels and posts, with safety caps on every plan.";
+  "Comment-to-DM automation in four steps: connect Instagram, pick a post, choose a keyword, write the DM. Works on Reels and posts, with safety caps.";
 
 export const metadata: Metadata = {
   title: TITLE,

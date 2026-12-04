@@ -94,7 +94,13 @@ export function FaqSection({ checkoutLive }: { checkoutLive: boolean }) {
                 type="button"
                 onClick={() => setOpen(isOpen ? null : i)}
                 aria-expanded={isOpen}
-                aria-controls={`faq-panel-${i}`}
+                // SiteOne audit 2026-12-04: the panel is rendered
+                // only when open (AnimatePresence), so a closed
+                // item's aria-controls pointed at a panel id that
+                // does not exist in the DOM — 4 broken ARIA
+                // references on the homepage. Only reference the
+                // panel while it exists.
+                aria-controls={isOpen ? `faq-panel-${i}` : undefined}
                 className="flex w-full items-center justify-between gap-4 py-5 text-left"
               >
                 <span className="font-heading text-[15px] font-semibold text-foreground">

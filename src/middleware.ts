@@ -201,15 +201,18 @@ export async function middleware(request: NextRequest) {
       request.headers.get('x-vercel-ip-country') ?? request.headers.get('cf-ipcountry');
     if (country) {
       // SiteOne audit 2026-12-04: this display-only cookie was set
-      // with SameSite=lax and nothing else. Secure is safe (HTTPS
-      // only). HttpOnly is NOT set on purpose: the pricing surfaces
-      // read it client-side via document.cookie
-      // (src/lib/billing/useDisplayCurrency.ts).
+      // with SameSite=lax and nothing else. Secure + HttpOnly are
+      // now both set. HttpOnly is safe here: the browser still
+      // SENDS the cookie to the server (so SSR keeps rendering
+      // the right currency), and the client pricing surfaces
+      // already fall back to timezone, then INR, when they cannot
+      // read it (src/lib/billing/useDisplayCurrency.ts).
       supabaseResponse.cookies.set(GEO_CURRENCY_COOKIE, currencyForCountry(country), {
         path: '/',
         maxAge: 60 * 60 * 24 * 30,
         sameSite: 'lax',
         secure: true,
+        httpOnly: true,
       });
     }
   }

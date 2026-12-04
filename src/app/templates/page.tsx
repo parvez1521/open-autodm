@@ -24,7 +24,7 @@ import {
  */
 const TITLE = "Instagram DM Automation Templates";
 const DESCRIPTION =
-  "Three ready-made Instagram DM automation templates: Giveaway, Free guide and Waitlist. Each prefills the builder with its keyword, opening message and link response.";
+  "Three Instagram DM automation templates: Giveaway, Free guide and Waitlist. Each prefills the builder with its keyword, opening message and link response.";
 
 export const metadata: Metadata = {
   title: TITLE,

@@ -33,7 +33,11 @@ import { FaqSection, getFaqs } from "@/components/home/FaqSection";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/seo/schema";
 import { Reveal, RevealRule, Parallax } from "@/components/home/Reveal";
-import { HERO_CREATOR_IMG, STUDIO_DESK_IMG } from "@/lib/landing-images";
+import {
+  HERO_CREATOR_AVIF,
+  HERO_CREATOR_IMG,
+  STUDIO_DESK_IMG,
+} from "@/lib/landing-images";
 import { ScrollProgress } from "@/components/motion/primitives";
 import { LIFT_HOVER, PRESS_HOVER, PRESS_TAP, SPRING_PRESS, SPRING_SNAPPY } from "@/lib/motion/presets";
 import { PLANS, TRIAL_DAYS } from "@/lib/billing/catalogue";
@@ -382,12 +386,16 @@ export default function LandingPage({
                             motion (rise + settle, then a subtle float) via
                             data-hero="stream" — see globals.css. */}
                         <figure data-hero="stream" className="hidden lg:block">
-                            <img
-                                src={HERO_CREATOR_IMG}
-                                alt="A creator recording a short video on a phone mounted on a tripod"
-                                className="aspect-[4/5] w-full rounded-xl border border-border object-cover"
-                                loading="lazy"
-                            />
+                            <picture className="contents">
+                              <source srcSet={HERO_CREATOR_AVIF} type="image/avif" />
+                              <source srcSet={HERO_CREATOR_IMG} type="image/webp" />
+                              <img
+                                  src={HERO_CREATOR_IMG}
+                                  alt="A creator recording a short video on a phone mounted on a tripod"
+                                  className="aspect-[4/5] w-full rounded-xl border border-border object-cover"
+                                  loading="lazy"
+                              />
+                            </picture>
                         </figure>
                     </div>
 
