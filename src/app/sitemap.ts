@@ -13,7 +13,10 @@ import { SITE_URL } from "@/lib/seo/schema";
  * to DM, Auto Reply Instagram Comments and Instagram Lead
  * Generation. Batch 4 added 2026-12-05: Small Business,
  * Influencers, and the MobileMonkey, Chatfuel, InstaChamp,
- * LinkDM and ReplyKaro alternatives. Console/auth routes are
+ * LinkDM and ReplyKaro alternatives. Batch 5 added
+ * 2026-12-05: the /alternatives index, Coaches, Agencies
+ * (DM automation), Real Estate, Fitness, Restaurants and
+ * Course Creators. Console/auth routes are
  * excluded (and disallowed in robots.ts besides). Use-case
  * child pages join this list as they ship (phase 2).
  */
@@ -77,6 +80,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/alternatives/instachamp", 0.9, "weekly"),
     entry("/alternatives/linkdm", 0.9, "weekly"),
     entry("/alternatives/replykaro", 0.9, "weekly"),
+    entry("/alternatives", 0.9, "weekly"),
+    entry("/for-coaches", 0.9, "weekly"),
+    entry("/instagram-dm-automation-for-agencies", 0.9, "weekly"),
+    entry("/for-real-estate", 0.9, "weekly"),
+    entry("/for-fitness", 0.9, "weekly"),
+    entry("/for-restaurants", 0.9, "weekly"),
+    entry("/for-course-creators", 0.9, "weekly"),
     entry("/pricing", 0.8, "weekly"),
     entry("/brand-kit", 0.5, "monthly"),
     entry("/get-started", 0.7, "monthly"),
