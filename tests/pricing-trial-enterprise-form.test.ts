@@ -10,10 +10,11 @@
  *  - The Enterprise inquiry form validates, posts to
  *    /api/enterprise-inquiry, and carries the owner's mail + WhatsApp
  *    contact buttons.
- *  - Text-to-speech and Cross Posting (Coming Soon) are visible in
- *    the plan columns and the homepage pricing section, not only in
- *    the comparison table — and the table says "Coming Soon" for
- *    Cross Posting (owner order, 2026-12-04).
+ *  - Text-to-speech and Cross platform posting (Coming Soon) are
+ *    visible in the paid plan columns and the homepage pricing
+ *    section, not only in the comparison table — and the table says
+ *    "Coming Soon" for Cross platform posting on paid plans and "—"
+ *    on Free (owner orders, 2026-12-04 + 2026-12-05).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
@@ -136,47 +137,53 @@ describe('Growth is ₹499', () => {
   });
 });
 
-describe('text-to-speech + Cross Posting Coming Soon in pricing (owner order, 2026-12-04)', () => {
-  it('the comparison table says Cross Posting is "Coming Soon" — never "Facebook live now"', () => {
+describe('text-to-speech + Cross platform posting in pricing (owner orders, 2026-12-04 + 2026-12-05)', () => {
+  it('the comparison table says Cross platform posting is "Coming Soon" on paid plans and "—" on Free — never "Facebook live now"', () => {
     const src = fs.readFileSync(
       path.resolve(process.cwd(), 'src/components/pricing/PricingClient.tsx'),
       'utf8',
     );
-    expect(src).toContain('label: "Cross Posting"');
-    expect(src).toContain('value: () => "Coming Soon"');
+    expect(src).toContain('label: "Cross platform posting"');
+    expect(src).toContain('value: (p) => (p.id === "free" ? "—" : "Coming Soon")');
     expect(src).not.toContain('"Included — Facebook live now');
   });
 
-  it('every plan column shows "Text-to-speech included" and "Cross Posting — Coming Soon"', async () => {
-    for (const planId of ['free', 'starter', 'creator-pro', 'agency']) {
+  it('paid plan columns show "Cross platform posting — Coming Soon"; the Free column shows no cross platform posting line at all', async () => {
+    for (const planId of ['starter', 'creator-pro', 'agency']) {
       const html = await planColumnHtml(planId, true);
       expect(html).toContain('Text-to-speech included');
-      expect(html).toContain('Cross Posting — Coming Soon');
+      expect(html).toContain('Cross platform posting — Coming Soon');
     }
+    const freeHtml = await planColumnHtml('free', true);
+    expect(freeHtml).toContain('Text-to-speech included');
+    expect(freeHtml).not.toContain('Cross platform posting');
   });
 
-  it('the homepage pricing section shows both lines on every plan card', () => {
+  it('the homepage pricing section shows the line on paid plan cards only, never on Free', () => {
     const src = fs.readFileSync(
       path.resolve(process.cwd(), 'src/components/home/LandingPage.tsx'),
       'utf8',
     );
     expect(src).toContain('<span>Text-to-speech included</span>');
-    expect(src).toContain('<span>Cross Posting — Coming Soon</span>');
+    expect(src).toContain('<span>Cross platform posting — Coming Soon</span>');
+    // The line renders only when the plan is not Free.
+    expect(src).toContain('{plan.id !== "free" && (');
     // The Enterprise blurb wraps across JSX lines — normalise
     // whitespace before matching the sentence.
     const flat = src.replace(/\s+/g, ' ');
-    expect(flat).toContain('Creator Studio and text-to-speech included, Cross Posting coming soon.');
+    expect(flat).toContain('Creator Studio and text-to-speech included, Cross platform posting coming soon.');
   });
 
-  it('the catalogue capability notes say Cross posting is Coming Soon on every paid plan', () => {
+  it('the catalogue capability notes say Cross platform posting is Coming Soon on every paid plan and never mention it on Free', () => {
     for (const plan of PLANS) {
       for (const note of plan.capabilityNotes) {
         expect(note).not.toContain('Facebook live now');
       }
-      // Free lists cross posting inside its (limited) Studio line
-      // instead of a standalone note.
       if (plan.id !== 'free') {
-        expect(plan.capabilityNotes).toContain('Cross posting — Coming Soon');
+        expect(plan.capabilityNotes).toContain('Cross platform posting — Coming Soon');
+      } else {
+        expect(plan.capabilityNotes.join(' ')).not.toContain('Cross platform');
+        expect(plan.capabilityNotes.join(' ')).not.toContain('cross posting');
       }
     }
   });

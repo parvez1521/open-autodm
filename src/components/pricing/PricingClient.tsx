@@ -202,12 +202,15 @@ const DIMENSIONS: { label: string; value: (plan: Plan, trialAvailable: boolean) 
     value: (p) => (p.id === "free" ? "Included (limited)" : "Included"),
   },
   {
-    label: "Cross Posting",
+    label: "Cross platform posting",
     // Owner order, 2026-12-04: the public pricing page says
     // "Coming Soon" — the section is admin-only gated for
     // non-owners, so Coming Soon is the honest public wording
     // (supersedes the 2026-12-02 "Facebook live now" line).
-    value: () => "Coming Soon",
+    // Owner order, 2026-12-05: the feature reads "Cross platform
+    // posting" (not "Cross Posting") and is paid-only — Free shows
+    // "—", like the other not-included cells.
+    value: (p) => (p.id === "free" ? "—" : "Coming Soon"),
   },
   {
     label: "Voiceover (text-to-speech)",
@@ -239,13 +242,15 @@ function studioFact(plan: Plan): string {
  * The column's SHORT key-facts list (owner de-clutter instruction,
  * 2026-11-08 ~19:38 IST): accounts, auto DMs, automations, Studio
  * — one short line per feature. Owner order, 2026-12-04: text-to-
- * speech and Cross Posting (Coming Soon) join the list — a visitor
- * reads the column first, so both belong here, not only in the
- * comparison table below. Everything else lives in that table.
+ * speech and cross platform posting (Coming Soon) join the list — a
+ * visitor reads the column first, so both belong here, not only in
+ * the comparison table below. Everything else lives in that table.
+ * Owner order, 2026-12-05: cross platform posting is paid-only —
+ * the Free column carries no line for it at all.
  */
 function keyFacts(plan: Plan): string[] {
   const accounts = plan.limits.instagramAccounts;
-  return [
+  const facts = [
     `${accounts} Instagram account${accounts === 1 ? "" : "s"}`,
     plan.limits.dmsPerMonth === null
       ? "Unlimited auto DMs / month"
@@ -255,8 +260,11 @@ function keyFacts(plan: Plan): string[] {
       : `${plan.limits.activeAutomations} active automations`,
     studioFact(plan),
     "Text-to-speech included",
-    "Cross Posting — Coming Soon",
   ];
+  if (plan.id !== "free") {
+    facts.push("Cross platform posting — Coming Soon");
+  }
+  return facts;
 }
 
 /** Enterprise keeps five short facts of its own (all limits custom). */
@@ -264,7 +272,7 @@ const ENTERPRISE_FACTS: readonly string[] = [
   "Custom accounts, seats and volumes",
   "Creator Studio included",
   "Text-to-speech included",
-  "Cross Posting — Coming Soon",
+  "Cross platform posting — Coming Soon",
   "Priority support",
 ];
 
