@@ -27,6 +27,12 @@
  *    itself, not product UI copy. The English-only rule governs UI
  *    labels and buttons; this page's Hindi section is the content
  *    the keyword asks for.
+ *  - src/app/what-is-instagram-automation/page.tsx — the
+ *    programmatic-SEO explainer page for the Roman-Hindi query
+ *    "automation tool kya hai" (batch 3, 2026-12-05): its FAQ
+ *    answer is Roman-Hindi article CONTENT explaining the query
+ *    itself, not product UI copy (same precedent as
+ *    /comment-dm-meaning).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -62,6 +68,7 @@ const ALLOWLISTED_FILES = new Set([
   'lib/owner.ts',
   'components/home/IntroWorkflow.tsx',
   'app/comment-dm-meaning/page.tsx',
+  'app/what-is-instagram-automation/page.tsx',
 ]);
 
 function* walk(dir: string): Generator<string> {
