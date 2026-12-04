@@ -146,6 +146,17 @@ describe("SiteOne 2026-12-04 — headings", () => {
   });
 });
 
+describe("SiteOne 2026-12-04 — unnamed controls", () => {
+  it("the homepage 'Also like the comment' switch has an accessible name", () => {
+    // The audit flagged 1 page with an unnamed link/button: the
+    // FlowBuilder demo switch on the (dynamic, so not prerendered)
+    // homepage had role="switch" + aria-checked but no name. The
+    // aria-label matches the visible label beside it.
+    const flow = read("src/components/home/FlowBuilder.tsx");
+    expect(flow).toContain('aria-label="Also like the comment"');
+  });
+});
+
 describe("SiteOne 2026-12-04 — modern image formats", () => {
   it("hero is WebP and nothing in src still points at the JPEG", () => {
     expect(

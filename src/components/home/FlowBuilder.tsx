@@ -153,6 +153,7 @@ export function FlowBuilder() {
               type="button"
               role="switch"
               aria-checked={like}
+              aria-label="Also like the comment"
               onClick={() => setLike((v) => !v)}
               className={cn(
                 "relative h-6 w-11 shrink-0 rounded-full transition-colors",
