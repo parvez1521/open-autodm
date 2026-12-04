@@ -8,7 +8,7 @@ import {
   sendWorkspaceRequest,
   workspaceRequestScopeFromSelection,
 } from '@/lib/tenancy/clientRequest';
-import { usePublishAccounts } from '@/hooks/usePublish';
+import { usePublishAccounts, usePublishConfiguredPlatforms } from '@/hooks/usePublish';
 import { PLATFORMS, platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
 import { secondaryButtonClass, statusPillClass } from './publishStyles';
@@ -30,6 +30,10 @@ export function AccountsTab() {
   });
   const accountsQuery = usePublishAccounts();
   const accounts = accountsQuery.data ?? [];
+  // OAuth setup readiness (worker vars present?) — a gated platform
+  // only offers its Connect button once its app is set up.
+  const configuredQuery = usePublishConfiguredPlatforms();
+  const configured = configuredQuery.data ?? {};
 
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
@@ -271,10 +275,37 @@ export function AccountsTab() {
             );
           }
           // Gated platforms are Coming Soon: no Connect button is
-          // offered — the OAuth route would only 409 with
-          // *_not_configured until the gate lifts. Name + badge only;
-          // the registry reason stays internal (see platforms.ts).
+          // offered while the platform app is not set up — the OAuth
+          // route would only 409 with *_not_configured until the gate
+          // lifts. Name + badge only; the registry reason stays
+          // internal (see platforms.ts). Once the OAuth client vars
+          // ARE set (configured), the Connect button appears: the
+          // platform is past "coming soon" and ready to connect. No
+          // badge on that card — "Coming Soon" next to a working
+          // Connect button would contradict it, and "Operational" is
+          // only honest once an account is connected and a post lands.
           if (def.availability === 'gated') {
+            const isOAuthPlatform = (OAUTH_PLATFORMS as readonly string[]).includes(def.id);
+            if (isOAuthPlatform && configured[def.id] === true) {
+              return (
+                <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    {def.name}
+                  </p>
+                  <p className="text-[13px] leading-relaxed text-muted-foreground">
+                    Ready to connect — your app is set up.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onConnectOAuth(def.id)}
+                    disabled={busyPlatform === def.id}
+                    className={secondaryButtonClass}
+                  >
+                    {busyPlatform === def.id ? 'Connecting…' : `Connect ${def.name}`}
+                  </button>
+                </div>
+              );
+            }
             return (
               <div key={def.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">

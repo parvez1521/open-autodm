@@ -180,6 +180,33 @@ export function usePublishAccounts() {
   });
 }
 
+/** OAuth setup readiness per platform (GET /api/publish/accounts —
+ * the `configured` map: true when the platform's OAuth client id/key
+ * + secret are set as worker vars). Booleans only, never a secret.
+ * The Accounts tab uses this to offer a Connect button for a gated
+ * platform once its app is set up — before that the button would
+ * only 409 with *_not_configured. */
+export function usePublishConfiguredPlatforms() {
+  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
+  const requestScope = workspaceRequestScopeFromSelection({
+    workspaceRuntimeEnabled,
+    selectedWorkspaceId,
+  });
+  return useQuery({
+    queryKey:
+      requestScope.kind === 'workspace'
+        ? ['publish-configured', requestScope.workspaceId]
+        : ['publish-configured'],
+    queryFn: () =>
+      sendWorkspaceRequest<{ configured: Record<string, boolean> }>(
+        requestScope,
+        '/publish/accounts'
+      ).then((r) => r.configured ?? {}),
+    enabled: requestScope.kind !== 'unavailable',
+    staleTime: 30 * 1000,
+  });
+}
+
 /** One media library item as GET /api/publish/media returns it. */
 export interface PublishMediaItem {
   bucket: string;

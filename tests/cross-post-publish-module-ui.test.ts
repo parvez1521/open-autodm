@@ -129,12 +129,13 @@ describe('PlatformSelector availability comes from the registry', () => {
     }
   });
 
-  it('AccountsTab offers no Connect button for gated platforms', () => {
+  it('AccountsTab offers no Connect button for an unconfigured gated platform', () => {
     // Source-level pin: a gated branch renders badge only (name +
-    // badge, no internal reason) with no connect action and sits
-    // before the OAuth branch, so a gated platform never reaches the
-    // live "Connect" button (the OAuth
-    // route would only 409 with *_not_configured until the gate lifts).
+    // badge, no internal reason) while the platform app is not set
+    // up — the OAuth route would only 409 with *_not_configured
+    // until the gate lifts. The Connect button inside the gated
+    // block sits strictly behind the configured check, so an
+    // unconfigured gated platform never reaches it.
     const src = readFileSync(
       path.resolve(process.cwd(), 'src/components/publish/AccountsTab.tsx'),
       'utf8'
@@ -145,7 +146,11 @@ describe('PlatformSelector availability comes from the registry', () => {
     expect(oauthIdx).toBeGreaterThan(gatedIdx);
     const gatedBlock = src.slice(gatedIdx, oauthIdx);
     expect(gatedBlock).toContain('AvailabilityBadge');
-    expect(gatedBlock).not.toContain('onConnectOAuth');
+    expect(gatedBlock).toContain('configured[def.id] === true');
+    const configuredIdx = gatedBlock.indexOf('configured[def.id] === true');
+    const connectIdx = gatedBlock.indexOf('onConnectOAuth');
+    expect(connectIdx).toBeGreaterThan(-1);
+    expect(connectIdx).toBeGreaterThan(configuredIdx);
   });
 
   it('a platform that cannot take the post kind is disabled with the reason', () => {

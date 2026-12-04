@@ -192,4 +192,58 @@ describe('GET /api/publish/accounts', () => {
     expect(body.accounts[0]).not.toHaveProperty('user_id');
     expect(body.accounts[0]).toMatchObject({ platform: 'tiktok', display_name: '@open-1' });
   });
+
+  it('reports OAuth setup readiness as booleans only, never secret values', async () => {
+    const vars = [
+      'GOOGLE_CLIENT_ID',
+      'GOOGLE_CLIENT_SECRET',
+      'LINKEDIN_CLIENT_ID',
+      'LINKEDIN_CLIENT_SECRET',
+      'PINTEREST_CLIENT_ID',
+      'PINTEREST_CLIENT_SECRET',
+      'TIKTOK_CLIENT_KEY',
+      'TIKTOK_CLIENT_SECRET',
+      'THREADS_CLIENT_ID',
+      'THREADS_CLIENT_SECRET',
+    ] as const;
+    const saved = new Map<string, string | undefined>();
+    for (const v of vars) {
+      saved.set(v, process.env[v]);
+      delete process.env[v];
+    }
+    try {
+      setupDb(null, []);
+      const unset = await GET(new Request('https://opendm.test/api/publish/accounts'));
+      const unsetBody = (await unset.json()) as { configured: Record<string, boolean> };
+      expect(unsetBody.configured).toEqual({
+        youtube: false,
+        linkedin: false,
+        pinterest: false,
+        tiktok: false,
+        threads: false,
+      });
+
+      process.env['GOOGLE_CLIENT_ID'] = 'google-id';
+      process.env['GOOGLE_CLIENT_SECRET'] = 'google-secret-value';
+      process.env['LINKEDIN_CLIENT_ID'] = 'li-id';
+      process.env['LINKEDIN_CLIENT_SECRET'] = 'li-secret-value';
+      const set = await GET(new Request('https://opendm.test/api/publish/accounts'));
+      const setBody = (await set.json()) as { configured: Record<string, boolean> };
+      expect(setBody.configured).toEqual({
+        youtube: true,
+        linkedin: true,
+        pinterest: false,
+        tiktok: false,
+        threads: false,
+      });
+      // No secret value ever leaves the server in this response.
+      expect(JSON.stringify(setBody)).not.toContain('google-secret-value');
+      expect(JSON.stringify(setBody)).not.toContain('li-secret-value');
+    } finally {
+      for (const v of vars) {
+        if (saved.get(v) === undefined) delete process.env[v];
+        else process.env[v] = saved.get(v)!;
+      }
+    }
+  });
 });

@@ -61,6 +61,33 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** OAuth client presence per platform (booleans only — never a secret
+ * value). Read straight from process.env, not getEnv(): this route
+ * must answer in the test env too, and getEnv() throws when unrelated
+ * required vars are missing. A platform is "configured" when both its
+ * client id/key and its client secret are set as worker vars — the
+ * connect route still 409s until then, and the Accounts tab only
+ * offers a Connect button for a gated platform once it is configured
+ * (otherwise the button would lead nowhere). */
+const OAUTH_CLIENT_VARS: Record<string, [string, string]> = {
+  youtube: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+  linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
+  pinterest: ['PINTEREST_CLIENT_ID', 'PINTEREST_CLIENT_SECRET'],
+  tiktok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
+  threads: ['THREADS_CLIENT_ID', 'THREADS_CLIENT_SECRET'],
+};
+
+export type PublishConfiguredPlatforms = Record<string, boolean>;
+
+function configuredOAuthPlatforms(): PublishConfiguredPlatforms {
+  const out: PublishConfiguredPlatforms = {};
+  for (const [platform, [idVar, secretVar]] of Object.entries(OAUTH_CLIENT_VARS)) {
+    out[platform] =
+      Boolean(process.env[idVar]?.trim()) && Boolean(process.env[secretVar]?.trim());
+  }
+  return out;
+}
+
 export async function GET(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
@@ -75,7 +102,10 @@ export async function GET(request: Request): Promise<Response> {
     logger.error({ err: error, userId: user.id }, 'Failed to list social accounts');
     return Response.json({ error: 'Failed to load connected accounts' }, { status: 500 });
   }
-  return Response.json({ accounts: (data as SocialAccountRow[]).map(publicAccount) });
+  return Response.json({
+    accounts: (data as SocialAccountRow[]).map(publicAccount),
+    configured: configuredOAuthPlatforms(),
+  });
 }
 
 export async function POST(request: Request): Promise<Response> {
