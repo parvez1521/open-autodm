@@ -233,15 +233,18 @@ describe('Enterprise contact buttons', () => {
   });
 });
 
-describe('enterprise inquiry mail (MailChannels, keyless)', () => {
+describe('enterprise inquiry mail (MailChannels, API key)', () => {
+  const TEST_API_KEY = 'test-mailchannels-key';
   beforeEach(() => {
+    process.env.MAILCHANNELS_API_KEY = TEST_API_KEY;
     vi.stubGlobal('fetch', vi.fn());
   });
   afterEach(() => {
+    delete process.env.MAILCHANNELS_API_KEY;
     vi.unstubAllGlobals();
   });
 
-  it('posts one MailChannels send from noreply@opendm.in, reply-to the visitor', async () => {
+  it('posts one MailChannels send from noreply@opendm.in, reply-to the visitor, with the X-Api-Key header', async () => {
     const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
     fetchMock.mockResolvedValue({ ok: true, status: 200, text: async () => '' });
     const sent = await sendEnterpriseInquiryMail(validInquiry);
@@ -249,6 +252,10 @@ describe('enterprise inquiry mail (MailChannels, keyless)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
     expect(url).toBe('https://api.mailchannels.net/tx/v1/send');
+    expect(init.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      'X-Api-Key': TEST_API_KEY,
+    });
     const body = JSON.parse(init.body as string) as {
       from: { email: string };
       personalizations: { to: { email: string }[]; dkim_domain?: string }[];
@@ -266,6 +273,15 @@ describe('enterprise inquiry mail (MailChannels, keyless)', () => {
     expect((await sendEnterpriseInquiryMail(validInquiry)).ok).toBe(false);
     fetchMock.mockRejectedValue(new Error('network down'));
     expect((await sendEnterpriseInquiryMail(validInquiry)).ok).toBe(false);
+  });
+
+  it('refuses to send without the API key — clear not-configured failure, no fetch (the old 401 path)', async () => {
+    delete process.env.MAILCHANNELS_API_KEY;
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    const result = await sendEnterpriseInquiryMail(validInquiry);
+    expect(result).toMatchObject({ ok: false, status: 0 });
+    expect(result.error).toContain('MailChannels API key not configured');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

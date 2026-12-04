@@ -6,19 +6,21 @@
  * a dead mailto: link. Submitting saves the inquiry to Supabase and
  * emails the details to the owner.
  *
- * MAIL PATH — Cloudflare Workers + MailChannels (free, keyless):
- * the app already runs on a Cloudflare Worker, and MailChannels
- * accepts sends from Workers with no API key once the domain is
- * configured. The send is attempted from the API route; the row
- * records mail_status ('sent' | 'failed') so a failed send is never
- * silent — the owner-only admin page surfaces it.
+ * MAIL PATH — Cloudflare Workers + MailChannels (free plan, API key):
+ * the app already runs on a Cloudflare Worker; the send is attempted
+ * from the API route with the MAILCHANNELS_API_KEY worker secret as
+ * the `X-Api-Key` header. The tx API rejects sends without a key
+ * (HTTP 401 — proven live 2026-12-04: the first keyless attempt
+ * failed exactly that way). The row records mail_status
+ * ('sent' | 'failed') so a failed send is never silent — the
+ * owner-only admin page surfaces it.
  *
- * DNS NEEDED (owner's step, Cloudflare dashboard — NOT done here):
- *   1. TXT `_mailchannels.opendm.in` → `v=mc1 cfid=opendm.in`
+ * DNS (done 2026-12-04, Cloudflare dashboard/API):
+ *   1. TXT `_mailchannels.opendm.in` → `v=mc1 auth=bukeda3x`
  *      (domain lockdown — MailChannels only accepts mail from this
- *      Worker account for opendm.in)
- *   2. Merge into the existing SPF record on opendm.in (currently
- *      `v=spf1 include:_spf.mx.cloudflare.net ~all`):
+ *      Worker account for opendm.in. The old `cfid=` format was
+ *      retired by MailChannels on 2024-08-31 and authorizes nobody.)
+ *   2. SPF on opendm.in merged:
  *      `v=spf1 include:_spf.mx.cloudflare.net include:relay.mailchannels.net ~all`
  *      (do NOT create a second SPF record — one SPF record per domain)
  *   3. Optional hardening — DKIM: generate a key pair, publish the
@@ -26,7 +28,8 @@
  *      the private key as the MAILCHANNELS_DKIM_PRIVATE_KEY worker
  *      secret. The send below includes the DKIM signature only when
  *      that secret is set; without it the mail still sends unsigned.
- * Until (1) + (2) exist, MailChannels rejects the send (HTTP 400)
+ * Without the key secret set, the send below returns a clear
+ * not-configured failure (never throws, never sends without the key)
  * and the inquiry is saved with mail_status 'failed' — nothing is
  * lost, and the admin page shows it.
  */
@@ -210,14 +213,24 @@ function mailBody(inquiry: EnterpriseInquiryInput): string {
 }
 
 /**
- * Send the inquiry to the owner via MailChannels (free, keyless from
- * a Cloudflare Worker once the DNS records in the header exist).
- * Never throws — a failure is a value, so the caller can record it
- * on the row and still tell the visitor the inquiry was saved.
+ * Send the inquiry to the owner via MailChannels (free plan, API key
+ * in the MAILCHANNELS_API_KEY worker secret, sent as `X-Api-Key`).
+ * Without the key the send is refused outright — a keyless call is
+ * the old 401 path, so it is never attempted. Never throws — a
+ * failure is a value, so the caller can record it on the row and
+ * still tell the visitor the inquiry was saved.
  */
 export async function sendEnterpriseInquiryMail(
   inquiry: EnterpriseInquiryInput,
 ): Promise<{ ok: boolean; status: number; error?: string }> {
+  const apiKey = process.env.MAILCHANNELS_API_KEY;
+  if (!apiKey) {
+    logger.error(
+      { error: 'MailChannels API key not configured' },
+      'enterprise inquiry mail failed',
+    );
+    return { ok: false, status: 0, error: 'MailChannels API key not configured' };
+  }
   const dkimKey = process.env.MAILCHANNELS_DKIM_PRIVATE_KEY;
   const payload: Record<string, unknown> = {
     personalizations: [{ to: [{ email: ENTERPRISE_SUPPORT_EMAIL }] }],
@@ -234,7 +247,7 @@ export async function sendEnterpriseInquiryMail(
   try {
     const res = await fetch(MAILCHANNELS_SEND_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
