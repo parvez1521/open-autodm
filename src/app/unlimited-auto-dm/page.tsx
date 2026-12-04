@@ -24,9 +24,16 @@ import { PLANS } from "@/lib/billing/catalogue";
  * 2026-12-01 and the catalogue carries no contacts field, so no
  * contacts claim of any kind appears anywhere on this page.
  * Rival figures are the verified 1 Dec 2026 list from the brief,
- * dated on the page with links to each pricing page. No
+ * dated on the page with links to each pricing page. ManyChat's
+ * figures were re-checked 5 Dec 2026 and are unchanged. No
  * testimonials, no ratings, no invented numbers. Checkout is live,
  * so trial mentions state the live 15-day trial (Starter only), no card needed.
+ * 2026-12-05 fix: the "DMs, unlimited on paid plans" card listed
+ * "story replies" as a trigger — Story auto-reply is NOT a feature
+ * (removed; the card now lists comment replies, DM-share answers
+ * and DM keywords only). The page otherwise already states the
+ * honest limits (Free 1,000 DMs/month, paid unlimited DMs,
+ * automations unlimited everywhere) in its title, H1 and FAQ.
  */
 const TITLE = "Unlimited Auto DM: No DM Caps on Paid Plans, 1,000 DMs a Month Free";
 const DESCRIPTION =
@@ -251,7 +258,7 @@ export default function UnlimitedAutoDmPage() {
                 <h3 className="font-heading text-lg font-semibold">DMs, unlimited on paid plans</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   Every DM an automation sends, on every paid plan. Comment
-                  replies, DM-share answers, story replies and DM keywords
+                  replies, DM-share answers and DM keywords
                   all draw from the same unlimited pool. There is no monthly
                   count to watch and no paid tier where the DMs stop. The
                   Free plan draws from a 1,000-DM monthly allowance instead.
@@ -423,7 +430,8 @@ export default function UnlimitedAutoDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 The free plans of the best-known DM tools all cap the thing
-                that matters most. Prices checked 1 Dec 2026. Verify each
+                that matters most. Prices checked 1 Dec 2026; ManyChat
+                re-checked 5 Dec 2026 and unchanged. Verify each
                 figure on the linked pricing page before you decide.
               </p>
               <RevealRule className="mt-6 max-w-24" />

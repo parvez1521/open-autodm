@@ -20,6 +20,13 @@
  *    (the feature-6 demo, not a UI label).
  *  - src/lib/owner.ts, src/components/home/IntroWorkflow.tsx — code
  *    comments quoting the owner's own words (never rendered).
+ *  - src/app/comment-dm-meaning/page.tsx — the programmatic-SEO
+ *    explainer page for the Roman-Hindi query "comment dm ka matlab"
+ *    (batch 1, 2026-12-05): its "Comment DM ka matlab" section and
+ *    FAQ are Roman-Hindi article CONTENT explaining the query
+ *    itself, not product UI copy. The English-only rule governs UI
+ *    labels and buttons; this page's Hindi section is the content
+ *    the keyword asks for.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -54,6 +61,7 @@ const ALLOWLISTED_FILES = new Set([
   'components/home/FlowBuilder.tsx',
   'lib/owner.ts',
   'components/home/IntroWorkflow.tsx',
+  'app/comment-dm-meaning/page.tsx',
 ]);
 
 function* walk(dir: string): Generator<string> {
