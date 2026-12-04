@@ -8,9 +8,13 @@
  *     currency pricing surfaces render (IN → INR, Eurozone → EUR,
  *     GB → GBP, … — never two at once). DISPLAY ONLY — the cookie
  *     is never a charge currency; checkout bills INR (India) or USD
- *     (everywhere else) regardless of what it holds. Set once, only
- *     when absent, on the final pass-through response so the
- *     Supabase cookie rebuild above cannot drop it.
+ *     (everywhere else) regardless of what it holds. Re-set on
+ *     every visit when the edge country header is present, so a
+ *     stale value self-heals (2026-12-05) — the cookie used to be
+ *     set only when absent, which left a stale pre-Dec-4 USD value
+ *     in place forever once it became HttpOnly and the client could
+ *     no longer read it. Set on the final pass-through response so
+ *     the Supabase cookie rebuild above cannot drop it.
  *  4. Stamps the verified user's email onto the request headers
  *     forwarded to the page (2026-11-23, slow-load fix — see
  *     src/lib/verifiedUserEmailHeader.ts): the (main) layout used to
@@ -218,25 +222,32 @@ export async function middleware(request: NextRequest) {
   // charge currency (lib/billing/geo serverCurrencyForRequest).
   // No header (local dev, tests) → no cookie; the client falls back
   // to timezone, then INR.
-  if (!request.cookies.has(GEO_CURRENCY_COOKIE)) {
-    const country =
-      request.headers.get('x-vercel-ip-country') ?? request.headers.get('cf-ipcountry');
-    if (country) {
-      // SiteOne audit 2026-12-04: this display-only cookie was set
-      // with SameSite=lax and nothing else. Secure + HttpOnly are
-      // now both set. HttpOnly is safe here: the browser still
-      // SENDS the cookie to the server (so SSR keeps rendering
-      // the right currency), and the client pricing surfaces
-      // already fall back to timezone, then INR, when they cannot
-      // read it (src/lib/billing/useDisplayCurrency.ts).
-      supabaseResponse.cookies.set(GEO_CURRENCY_COOKIE, currencyForCountry(country), {
-        path: '/',
-        maxAge: 60 * 60 * 24 * 30,
-        sameSite: 'lax',
-        secure: true,
-        httpOnly: true,
-      });
-    }
+  //
+  // Refresh (2026-12-05, currency bug): the cookie became HttpOnly
+  // on 2026-12-04, so the client can never read it — and a stale
+  // pre-Dec-4 value (USD for a visitor in India) persisted forever
+  // because the cookie was only set when absent. When the edge
+  // country header IS present the cookie is now (re)set on every
+  // visit, even when one already exists, so a stale value is
+  // overwritten on the next request. No header → leave any existing
+  // cookie untouched and set none.
+  const country =
+    request.headers.get('x-vercel-ip-country') ?? request.headers.get('cf-ipcountry');
+  if (country) {
+    // SiteOne audit 2026-12-04: this display-only cookie was set
+    // with SameSite=lax and nothing else. Secure + HttpOnly are
+    // now both set. HttpOnly is safe here: the browser still
+    // SENDS the cookie to the server (so SSR keeps rendering
+    // the right currency), and the client pricing surfaces
+    // already fall back to timezone, then INR, when they cannot
+    // read it (src/lib/billing/useDisplayCurrency.ts).
+    supabaseResponse.cookies.set(GEO_CURRENCY_COOKIE, currencyForCountry(country), {
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30,
+      sameSite: 'lax',
+      secure: true,
+      httpOnly: true,
+    });
   }
 
   // Verified-user email header (see header note 4): the (main)
