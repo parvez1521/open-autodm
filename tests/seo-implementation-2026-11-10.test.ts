@@ -122,7 +122,7 @@ describe("SEO P1/P3 — metadata foundation and schema entities", () => {
     const prices = app.offers
       .filter((o) => o.price !== undefined)
       .map((o) => o.price);
-    expect(prices).toEqual([0, 299, 500, 799]);
+    expect(prices).toEqual([0, 299, 499, 799]);
     for (const o of app.offers) {
       if (o.price !== undefined) expect(o.priceCurrency).toBe("INR");
     }
@@ -169,7 +169,7 @@ describe("SEO P2 — the /auto-dm flagship page", () => {
 
   it("states the unlimited facts and the plan table", () => {
     expect(page).toContain("Unlimited on every plan");
-    expect(page).toContain("30-day free trial");
+    expect(page).toContain("15-day free trial");
     expect(page).toContain("official Meta API");
   });
 });

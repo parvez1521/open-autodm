@@ -21,7 +21,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * ManyChat model is primary, legacy terms are a footnote.
  * No ratings, no testimonials, no invented numbers, and no
  * "cheapest" claim. Checkout is live, so trial mentions state
- * the live 30-day trial, no card needed.
+ * the live 15-day trial (Starter only), no card needed.
  */
 
 const PAGE_TITLE = "Manychat Alternative: OpenDM vs Manychat (2026)";
@@ -46,11 +46,11 @@ export const metadata: Metadata = {
 const FAQS: readonly FaqEntry[] = [
   {
     q: "Is OpenDM cheaper than ManyChat?",
-    a: "It depends on how you count. ManyChat bills per Active Contact — Free covers 25 contacts a month, Essential $17 a month covers 250, and Pro $39 a month covers 2,500. OpenDM bills per Instagram account — Free covers 1 account with 1,000 DMs a month (unlimited on paid plans), Starter ₹299 a month covers 1 account, Growth ₹500 a month covers 3, and Pro ₹799 a month covers 5. If your cost is the number of people you message, compare your own monthly contact count against both price lists before you decide.",
+    a: "It depends on how you count. ManyChat bills per Active Contact — Free covers 25 contacts a month, Essential $17 a month covers 250, and Pro $39 a month covers 2,500. OpenDM bills per Instagram account — Free covers 1 account with 1,000 DMs a month (unlimited on paid plans), Starter ₹299 a month covers 1 account, Growth ₹499 a month covers 3, and Pro ₹799 a month covers 5. If your cost is the number of people you message, compare your own monthly contact count against both price lists before you decide.",
   },
   {
     q: "Does OpenDM have a free plan?",
-    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, 1,000 DMs a month and unlimited automations, with AI drafting 20 per month, Script Writer 10 per month and follow-ups 100 per month. Every paid plan also starts with a 30-day free trial, no card upfront.",
+    a: "Yes. The Free plan costs ₹0 and needs no card: comment-to-DM automations for one Instagram account, 1,000 DMs a month and unlimited automations, with AI drafting 20 per month, Script Writer 10 per month and follow-ups 100 per month. The Starter plan also starts with a 15-day free trial, no card upfront.",
   },
   {
     q: "Can I migrate my ManyChat flows?",
@@ -70,7 +70,7 @@ const KEY_FACTS: [string, string][] = [
   ["Billing", "Per contact (ManyChat) vs per account (OpenDM)"],
   ["Comment trigger", "Pro-only on ManyChat Free; included on OpenDM Free"],
   ["WhatsApp", "ManyChat yes; OpenDM Instagram only"],
-  ["Trial", "30 days free on OpenDM paid plans, no card"],
+  ["Trial", "15 days free on the Starter plan, no card"],
 ];
 
 const MANYCHAT_ONLY: { title: string; body: string }[] = [
@@ -95,7 +95,7 @@ const OPENDM_DIFFERS: { title: string; body: string }[] = [
   },
   {
     title: "Rupee pricing for India",
-    body: "OpenDM plans are priced in rupees — ₹299, ₹500 and ₹799 a month — with a 30-day free trial and no card asked upfront. ManyChat prices in dollars, which is a real difference on an Indian creator's card statement.",
+    body: "OpenDM plans are priced in rupees — ₹299, ₹499 and ₹799 a month — with a 15-day free trial on Starter and no card asked upfront. ManyChat prices in dollars, which is a real difference on an Indian creator's card statement.",
   },
   {
     title: "Creator Studio in the same console",
@@ -241,7 +241,7 @@ export default function ManychatAlternativePage() {
                 <p>
                   open-autoDM charges per Instagram account instead. Free
                   covers 1 account, Starter ₹299 a month covers 1, Growth
-                  ₹500 a month covers 3, and Pro ₹799 a month covers 5.
+                  ₹499 a month covers 3, and Pro ₹799 a month covers 5.
                   Automations are unlimited on every plan and DMs are
                   unlimited on paid plans (1,000 a month on Free), so the
                   number of people you message is never the thing you pay
@@ -418,7 +418,7 @@ export default function ManychatAlternativePage() {
                 prices come from its own billing catalogue.
               </p>
               <p>
-                Every open-autoDM paid plan starts with a 30-day free trial,
+                The Starter plan starts with a 15-day free trial,
                 no card asked upfront — and when
                 the trial ends the account auto-downgrades to Free instead of
                 charging you. OpenDM&rsquo;s paid tiers also raise the metered

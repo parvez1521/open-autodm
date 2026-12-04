@@ -1,16 +1,18 @@
 /**
  * Trial flow — SaaS subscription wiring (2026-11-08).
  *
- * Owner policy (catalogue.ts, decided 2026-11-08): every self-serve
- * paid plan starts with a 30-day free trial, NO card upfront; at expiry
- * the workspace drops back to Free limitations unless its owner checks
- * out. Nobody is ever silently charged.
+ * Owner policy (catalogue.ts, decided 2026-12-04 — supersedes the
+ * 2026-11-30 30-day trial on every paid plan): the Starter plan
+ * ONLY starts with a 15-day free trial, NO card upfront; at expiry
+ * the workspace drops back to Free limitations unless its owner
+ * checks out. Growth and Pro have no trial — paid checkout only.
+ * Nobody is ever silently charged.
  *
  * This module is the pure domain logic for that flow:
  *  - the trial window (start = now, end = now + TRIAL_DAYS),
  *  - whether a workspace may start a trial (one trial per workspace —
  *    a workspace whose trial already ran does not get a second one;
- *    that is the conservative reading of the owner's "a 30-day free
+ *    that is the conservative reading of the owner's "a 15-day free
  *    trial" offer and is flagged in the wiring status doc),
  *  - days remaining for the billing UI,
  *  - lapse evaluation: a `trialing` subscription whose trial_ends_at
@@ -25,7 +27,7 @@
  * before. This module only computes subscription STATE.
  */
 
-import { TRIAL_DAYS, isSelfServePaidPlan, getPlan, type PlanId } from './catalogue';
+import { TRIAL_DAYS, TRIAL_PLAN_ID, isSelfServePaidPlan, getPlan, type PlanId } from './catalogue';
 import type { SubscriptionStatus } from './lifecycle';
 
 /** The subscription fields the trial logic reads (subset of the subscriptions row). */
@@ -61,8 +63,8 @@ export type TrialStartDecision =
 
 /**
  * May this workspace start a trial of `planId`?
- *  - the plan must be a self-serve paid plan (Free needs no trial;
- *    Enterprise is sales-led),
+ *  - only the Starter plan offers a trial (owner order, 2026-12-04:
+ *    Growth and Pro go straight to paid checkout),
  *  - an active paid subscription blocks a trial (it is already paid),
  *  - a running trial blocks a second concurrent trial,
  *  - a workspace whose subscription row carries a trial end in the
@@ -75,23 +77,27 @@ export type TrialStartDecision =
  */
 export function evaluateTrialStart(existing: TrialSubscriptionView | null, planId: PlanId): TrialStartDecision {
   const plan = getPlan(planId);
-  if (!isSelfServePaidPlan(plan)) {
-    return { ok: false, code: 'TRIAL_NOT_AVAILABLE', message: 'This plan does not offer a self-serve free trial.' };
-  }
-  if (!existing || existing.status === null || existing.status === 'free') {
-    return { ok: true };
-  }
-  if (existing.status === 'active') {
+  // State refusals first (one trial per workspace): an already-paid
+  // or already-trialing workspace is refused on its state, whatever
+  // plan it asked for. The plan-availability refusal below only
+  // applies to a workspace that could otherwise start a trial.
+  if (existing?.status === 'active') {
     return { ok: false, code: 'ALREADY_SUBSCRIBED', message: 'This workspace already has an active paid subscription.' };
   }
-  if (existing.status === 'trialing') {
+  if (existing?.status === 'trialing') {
     return { ok: false, code: 'ALREADY_TRIALING', message: 'This workspace already has a trial running.' };
   }
-  if (existing.trialEndsAt) {
+  if (existing?.trialEndsAt) {
     return { ok: false, code: 'TRIAL_ALREADY_USED', message: 'This workspace has already used its free trial.' };
   }
+  // Owner order, 2026-12-04: the free trial lives on the Starter
+  // plan only. Free needs no trial, Enterprise is sales-led, and
+  // Growth / Pro go straight to paid checkout.
+  if (planId !== TRIAL_PLAN_ID || !isSelfServePaidPlan(plan)) {
+    return { ok: false, code: 'TRIAL_NOT_AVAILABLE', message: 'Free trials are available on the Starter plan only.' };
+  }
   // cancelled / expired / past_due / paused / incomplete without a
-  // recorded trial: a trial may start.
+  // recorded trial (and a fresh or Free workspace): a trial may start.
   return { ok: true };
 }
 

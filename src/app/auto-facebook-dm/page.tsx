@@ -29,7 +29,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * not approved: no Meta-approval wording appears in any
  * Facebook context on this page. No testimonials, no ratings, no
  * invented numbers. Checkout is live, so the trial mention
- * states the live 30-day trial, no card needed.
+ * states the live 15-day trial (Starter only), no card needed.
  */
 const TITLE = "Auto Facebook DM: Comment-to-DM for Facebook Pages";
 const DESCRIPTION =
@@ -449,7 +449,7 @@ export default function AutoFacebookDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Start Free and put a comment-to-DM automation on your Page
-                today. Move up when you add accounts or teammates. Automations stay unlimited on every tier and DMs are unlimited on paid plans (1,000 a month on Free). Every paid plan starts with a 30-day free trial, no card needed.
+                today. Move up when you add accounts or teammates. Automations stay unlimited on every tier and DMs are unlimited on paid plans (1,000 a month on Free). The Starter plan starts with a 15-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

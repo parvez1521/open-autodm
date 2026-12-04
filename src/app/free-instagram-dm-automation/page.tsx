@@ -20,7 +20,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * Only shipped product facts and the verified rival figures
  * from the build brief. No ratings, no testimonials, no
  * invented numbers. Checkout is live, so trial mentions state
- * the live 30-day trial, no card needed.
+ * the live 15-day trial (Starter only), no card needed.
  */
 
 const PAGE_TITLE =
@@ -54,11 +54,11 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "Is a card required for the free trial?",
-    a: "No. Every paid plan starts with a 30-day free trial and no card is asked upfront. When the trial ends you are never silently charged: the account auto-downgrades to the Free plan and your settings and automations are kept.",
+    a: "No. The Starter plan starts with a 15-day free trial and no card is asked upfront. When the trial ends you are never silently charged: the account auto-downgrades to the Free plan and your settings and automations are kept.",
   },
   {
     q: "Can I use it on more than one Instagram account for free?",
-    a: "No. The Free plan connects one Instagram account. If you run a second account you need Growth at ₹500 per month, which connects 3 accounts, or Pro at ₹799 per month for 5 accounts.",
+    a: "No. The Free plan connects one Instagram account. If you run a second account you need Growth at ₹499 per month, which connects 3 accounts, or Pro at ₹799 per month for 5 accounts.",
   },
   {
     q: "What happens when my trial ends?",
@@ -78,7 +78,7 @@ const KEY_FACTS: [string, string][] = [
   ["AI drafting", "20 per month on Free"],
   ["Follow-ups", "100 per month on Free"],
   ["Data retention", "30 days on Free"],
-  ["Trial", "30 days free on paid plans, no card"],
+  ["Trial", "15 days free on the Starter plan, no card"],
 ];
 
 const FREE_BOUNDS: { title: string; body: string }[] = [
@@ -298,7 +298,7 @@ export default function FreeInstagramDmAutomationPage() {
                 </p>
                 <p>
                   Free is the starting tier, and it is also where every
-                  paid trial lands: when a 30-day free trial ends, the
+                  paid trial lands: when a 15-day free trial ends, the
                   account auto-downgrades to Free instead of charging you,
                   and your settings and automations are kept. Billing only starts if you choose a paid plan.
                 </p>
@@ -620,7 +620,7 @@ export default function FreeInstagramDmAutomationPage() {
               </table>
             </Reveal>
             <p className="mt-5 text-sm text-muted-foreground">
-              Every paid plan starts with a 30-day free trial, no card
+              The Starter plan starts with a 15-day free trial, no card
               needed. Full comparison,
               including Creator Studio and team seats, on the{" "}
               <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">

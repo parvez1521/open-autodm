@@ -26,7 +26,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * Rival figures are the verified 1 Dec 2026 list from the brief,
  * dated on the page with links to each pricing page. No
  * testimonials, no ratings, no invented numbers. Checkout is live,
- * so trial mentions state the live 30-day trial, no card needed.
+ * so trial mentions state the live 15-day trial (Starter only), no card needed.
  */
 const TITLE = "Unlimited Auto DM: No DM Caps on Paid Plans, 1,000 DMs a Month Free";
 const DESCRIPTION =
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
 const FAQS: readonly FaqEntry[] = [
   {
     q: "Are DMs really unlimited on Free?",
-    a: "No — the Free plan includes 1,000 DMs a month, and automations are unlimited. DMs are unlimited on paid plans (Starter ₹299, Growth ₹500, Pro ₹799 a month). The catalogue carries a per-month DM limit of 1,000 on Free only; paid plans carry no DM limit, and no plan carries an active-automation limit.",
+    a: "No — the Free plan includes 1,000 DMs a month, and automations are unlimited. DMs are unlimited on paid plans (Starter ₹299, Growth ₹499, Pro ₹799 a month). The catalogue carries a per-month DM limit of 1,000 on Free only; paid plans carry no DM limit, and no plan carries an active-automation limit.",
   },
   {
     q: "Is there a catch?",
@@ -532,9 +532,8 @@ export default function UnlimitedAutoDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Paid plans add unlimited DMs, accounts and higher allowances:
-                Starter ₹299 a month for 1 account, Growth ₹500 for 3,
-                Pro ₹799 for 5, Enterprise custom for 25. Every paid plan
-                starts with a 30-day free trial, no card needed, and drops back to Free at expiry without
+                Starter ₹299 a month for 1 account, Growth ₹499 for 3,
+                Pro ₹799 for 5, Enterprise custom for 25. The Starter plan starts with a 15-day free trial, no card needed, and drops back to Free at expiry without
                 ever charging silently. Full comparison on the{" "}
                 <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">
                   pricing page

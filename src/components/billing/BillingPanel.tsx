@@ -6,7 +6,7 @@
  * Rendered by src/app/(main)/billing/page.tsx when BILLING_ENABLED is
  * on (the page keeps its inert state while the flag is off). All state
  * comes from GET /api/billing/status (the billing read model); actions
- * go to POST /api/billing/trial (30-day no-card trial) and
+ * go to POST /api/billing/trial (15-day no-card trial, Starter only) and
  * POST /api/billing/checkout (provider order → provider checkout).
  *
  * Provider (owner decision 2026-11-08 ~20:34 IST): Cashfree is the
@@ -58,6 +58,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
+import dynamic from "next/dynamic";
 import { staggerChild, staggerParent } from "@/lib/motion/presets";
 import {
   PLANS,
@@ -70,7 +71,11 @@ import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import { WORKSPACE_SELECTION_STORAGE_KEY } from "@/components/workspace/WorkspaceProvider";
 import { ForbiddenState } from "@/components/ui/ForbiddenState";
 
-const CONTACT_HREF = "mailto:support@opendm.in";
+// Lazily loaded like the billing page loads this panel itself —
+// the inquiry form is only needed when Enterprise is tapped.
+const EnterpriseInquiryModal = dynamic(() =>
+  import("@/components/enterprise/EnterpriseInquiryModal").then((m) => m.EnterpriseInquiryModal),
+);
 const RAZORPAY_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
 const CASHFREE_SCRIPT = "https://sdk.cashfree.com/js/v3/cashfree.js";
 
@@ -197,6 +202,10 @@ export default function BillingPanel() {
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Enterprise inquiry modal (owner order, 2026-12-04): the
+  // Enterprise card's Contact us opens the same form as pricing —
+  // the old mailto: link did nothing on devices without a mail client.
+  const [enterpriseOpen, setEnterpriseOpen] = useState(false);
   const pollTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const fetchStatus = useCallback(async (wsId: string | null): Promise<StatusPayload | "needs-workspace" | "stale-workspace" | null> => {
@@ -505,8 +514,47 @@ export default function BillingPanel() {
   const hasPaidSubscriptionHistory = !!sub && sub.planId !== "free";
   const trialOffered = !paidActive && !trialing && !hasPaidSubscriptionHistory && !status.trial.lapsed;
 
+  // Direct-checkout deep link (owner order, 2026-12-04): the pricing
+  // page's paid CTAs land here as /billing?plan=<id>&direct=checkout
+  // so Growth / Pro go straight to paid checkout with no trial step.
+  // Runs once, only after the status has loaded, only for a self-serve
+  // paid plan the workspace does not already hold, and only when the
+  // caller can manage billing. subscribe() below is the existing paid
+  // path: with no phone on file it stops at the inline phone field
+  // instead of opening the payment window, and a failed start surfaces
+  // its error — nothing here invents a checkout flow. The param is
+  // stripped from the URL first, so a reload cannot re-fire checkout.
+  const directCheckoutFired = useRef(false);
+  useEffect(() => {
+    if (directCheckoutFired.current || loading || !status) return;
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return;
+    }
+    if (params.get("direct") !== "checkout") return;
+    const plan = PLANS.find((p) => p.id === params.get("plan"));
+    if (!plan || !isSelfServePaidPlan(plan)) return;
+    if (!status.canManageBilling) return;
+    if (status.entitlement.planId === plan.id && (paidActive || trialing)) return;
+    directCheckoutFired.current = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("direct");
+      url.searchParams.delete("plan");
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      /* URL cleanup is best-effort — the fired flag already guards re-entry */
+    }
+    void subscribe(plan);
+    // subscribe is intentionally not a dep: the fired flag makes this one-shot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, status, paidActive, trialing]);
+
   return (
     <div className="space-y-6" data-testid="billing-panel">
+      <EnterpriseInquiryModal isOpen={enterpriseOpen} onClose={() => setEnterpriseOpen(false)} />
       <div>
         <h1 className="font-heading text-2xl font-semibold">Billing</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -689,9 +737,13 @@ export default function BillingPanel() {
                 </div>
                 <div className="flex flex-col items-stretch gap-2">
                   {plan.customPricing ? (
-                    <a href={CONTACT_HREF} className="inline-flex h-9 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background">
+                    <button
+                      type="button"
+                      onClick={() => setEnterpriseOpen(true)}
+                      className="inline-flex h-9 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background"
+                    >
                       Contact us
-                    </a>
+                    </button>
                   ) : isCurrent ? (
                     <span className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm font-medium text-muted-foreground">
                       Current plan
@@ -710,7 +762,7 @@ export default function BillingPanel() {
                       >
                         {busyPlan === plan.id ? "Working…" : paidActive || trialing ? `Switch to ${plan.name}` : `Subscribe — ${formatPriceMinor(plan.prices[currency].monthlyMinor, currency)} / mo`}
                       </button>
-                      {trialOffered && (
+                      {trialOffered && plan.id === "starter" && (
                         <button
                           type="button"
                           disabled={!status.canManageBilling || busyPlan !== null}

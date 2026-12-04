@@ -13,14 +13,14 @@
  *    USD_CONVERSION_RATES (owner decision, 2026-11-29)
  *  - Free costs exactly 0; Enterprise is custom-priced — it carries
  *    NO price figure (zeros) and can never be self-serve purchased
- *  - approved tiers: ₹299/1 account, ₹500/3, ₹799/5, Enterprise custom
+ *  - approved tiers: ₹299/1 account, ₹499/3, ₹799/5, Enterprise custom
  *  - Creator Studio is included on every plan — full on paid
  *    plans, LIMITED on Free (owner instruction, 2026-11-08
  *    ~19:38 IST); auto DMs are unlimited on paid plans, and the
  *    Free plan is capped at 1,000 DMs/month (owner decision,
  *    2026-12-02 — reverses the 2026-11-09 removal of all DM caps
  *    for the Free plan only; the old Free cap was exactly 1,000/mo)
- *  - the 30-day no-card trial is the selected option; no trial
+ *  - the 15-day no-card trial on the Starter plan only is the selected option; no trial
  *    option ever permits a silent auto-charge
  *  - annual totals are internally consistent (annualMonthly × 12)
  */
@@ -95,7 +95,7 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
     expect(starter.limits.instagramAccounts).toBe(1);
 
     const growth = getPlan('creator-pro');
-    expect(growth.prices.INR.monthlyMinor).toBe(50000); // ₹500
+    expect(growth.prices.INR.monthlyMinor).toBe(49900); // ₹499
     expect(growth.prices.USD.monthlyMinor).toBe(900); // $9
     expect(growth.limits.instagramAccounts).toBe(3);
 
@@ -226,16 +226,16 @@ describe('billing catalogue (owner-approved 2026-11-08)', () => {
     }
   });
 
-  it('selects the owner-decided 30-day no-card trial, and never allows a silent auto-charge', () => {
+  it('selects the owner-decided 15-day no-card trial on Starter only, and never allows a silent auto-charge', () => {
     expect(TRIAL_OPTIONS.length).toBeGreaterThan(0);
     for (const option of TRIAL_OPTIONS) {
       expect(option.silentAutoChargeAllowed).toBe(false);
       expect([7, 14, 15, 30]).toContain(option.days);
     }
-    // Owner decision 2026-11-30 (supersedes 2026-11-08; was: no trial selected under the
-    // draft catalogue): 30 days, no card upfront, auto-downgrade to
+    // Owner decision 2026-12-04 (supersedes 2026-11-30; was: 30 days on every paid plan):
+    // 15 days, no card upfront, Starter plan only, auto-downgrade to
     // Free at expiry.
-    expect(SELECTED_TRIAL_OPTION_ID).toBe('30d-no-card-then-checkout-auto-downgrade-to-free');
-    expect(TRIAL_DAYS).toBe(30);
+    expect(SELECTED_TRIAL_OPTION_ID).toBe('15d-no-card-then-checkout-auto-downgrade-to-free');
+    expect(TRIAL_DAYS).toBe(15);
   });
 });

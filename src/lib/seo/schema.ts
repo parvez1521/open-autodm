@@ -27,9 +27,9 @@ export const AUTO_DM_TITLE =
 export const AUTO_DM_DESCRIPTION =
   "Set a keyword and open-autoDM sends an automatic DM to everyone who comments it on your Reels and posts — with a public reply, follow check and your link. Free plan available; paid plans from ₹299/mo with unlimited DMs.";
 
-export const PRICING_TITLE = "Pricing — Free, ₹299, ₹500 & ₹799 Plans";
+export const PRICING_TITLE = "Pricing — Free, ₹299, ₹499 & ₹799 Plans";
 export const PRICING_DESCRIPTION =
-  "open-autoDM pricing: start free, or go Starter ₹299/mo, Growth ₹500/mo (3 Instagram accounts) or Pro ₹799/mo (5 accounts). Every paid plan has unlimited DMs and a 30-day free trial, no card needed.";
+  "open-autoDM pricing: start free, or go Starter ₹299/mo, Growth ₹499/mo (3 Instagram accounts) or Pro ₹799/mo (5 accounts). Paid plans have unlimited DMs; the Starter plan has a 15-day free trial, no card needed.";
 
 export const GET_STARTED_TITLE = "Get Started Free — Instagram Auto DM";
 export const GET_STARTED_DESCRIPTION =

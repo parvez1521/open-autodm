@@ -28,16 +28,16 @@ import { EASE_OUT, SPRING_SNAPPY } from "@/lib/motion/presets";
  *
  * Billing-copy audit (2026-12-02, P2): the "Is open-autoDM
  * really free?" answer is gated on checkoutLive — checkout is
- * LIVE, so the list below carries the live wording (30-day free
+ * LIVE, so the list below carries the live wording (15-day free
  * trial, no card upfront, no qualifier). getFaqs(false) restores
  * the billing-closed variant for the only state where it is
  * true (billing off); the visible section and the JSON-LD both
  * render from getFaqs, so they can never drift apart.
  */
 const FREE_FAQ_ANSWER_LIVE =
-  "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront.";
+  "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and the Starter plan starts with a 15-day free trial, no card upfront.";
 const FREE_FAQ_ANSWER_GATED =
-  "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and every paid plan starts with a 30-day free trial, no card upfront, once billing is switched on.";
+  "Yes — the Free plan costs nothing and needs no card, with comment-to-DM automations and the limited Creator Studio. Paid plans add more Instagram accounts and higher allowances, and the Starter plan starts with a 15-day free trial, no card upfront, once billing is switched on.";
 
 export const FAQS = [
   {

@@ -170,7 +170,7 @@ describe('prototype pages under default flags (signup open since 2026-11-30)', (
     expect(html).toContain('Custom pricing');
     expect(html).toContain('For Business / Agency');
     expect(html).toContain('Contact us');
-    expect(html).toContain('30-day free trial');
+    expect(html).toContain('15-day free trial');
     // While checkout is closed, the header says so (the sentence is
     // gated on the server-side billing state — see the next test).
     expect(html).toContain('Checkout is being switched on');
@@ -208,7 +208,7 @@ describe('prototype pages under default flags (signup open since 2026-11-30)', (
       checkoutLive: false,
       trialAvailable: false,
     });
-    expect(html).not.toContain('Starts with a 30-day free trial');
+    expect(html).not.toContain('Starts with a 15-day free trial');
     expect(html).not.toContain('Start free trial');
     expect(html).toContain('Free trial opens once billing is switched on');
     expect(html).toContain('Opens with billing');

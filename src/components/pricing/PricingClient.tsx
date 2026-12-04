@@ -17,11 +17,13 @@
  * server-side state and cannot go stale again.
  *
  * Prices are OWNER-APPROVED (2026-11-08, design pass round 5):
- * Free ₹0 · Starter ₹299/mo (1 account) · Growth ₹500/mo (3) ·
+ * Free ₹0 · Starter ₹299/mo (1 account) · Growth ₹499/mo (3) ·
  * Pro ₹799/mo (5) · Enterprise custom — "For Business / Agency",
  * Contact Us instead of a price. Creator Studio is included on
- * every plan; self-serve paid plans start with a 30-day free
- * trial, no card needed.
+ * every plan; the Starter plan starts with a 15-day free trial, no
+ * card needed (owner order, 2026-12-04 — supersedes the 30-day
+ * trial on every paid plan; Growth and Pro go straight to paid
+ * checkout).
  *
  * Layout: tall VERTICAL plan columns standing side by side,
  * like a classic pricing table (owner screenshot reference,
@@ -82,11 +84,11 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
+import dynamic from "next/dynamic";
 import { fadeUp, staggerChild, staggerParent } from "@/lib/motion/presets";
 import {
   PLANS,
   TRIAL_DAYS,
-  isSelfServePaidPlan,
   type Plan,
   type SupportLevel,
 } from "@/lib/billing/catalogue";
@@ -94,8 +96,13 @@ import { formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import type { CurrencyCode } from "@/lib/billing/catalogue";
 
-/** The contact address the legal pages already publish. */
-const CONTACT_HREF = "mailto:support@opendm.in";
+// The inquiry modal is a statically imported JSX subcomponent away
+// from breaking the customer-journey render harness (see the
+// single-file note below): it loads lazily, exactly like the billing
+// page loads BillingPanel.
+const EnterpriseInquiryModal = dynamic(() =>
+  import("@/components/enterprise/EnterpriseInquiryModal").then((m) => m.EnterpriseInquiryModal),
+);
 
 /**
  * Plan-choice recording (owner directive, 2026-11-10): in welcome
@@ -176,11 +183,13 @@ const DIMENSIONS: { label: string; value: (plan: Plan, trialAvailable: boolean) 
     // P0 review C2 (2026-11-30): the trial line must follow the
     // same BILLING_ENABLED state the trial route enforces — when
     // billing is off the trial route answers 503, so the table
-    // must not promise a trial that cannot start.
+    // must not promise a trial that cannot start. Owner order
+    // 2026-12-04: the trial lives on the Starter plan only —
+    // Growth and Pro show "—" here, like Free.
     value: (p, trialAvailable) =>
       p.customPricing
         ? "Talk to us"
-        : isSelfServePaidPlan(p)
+        : p.id === "starter"
           ? trialAvailable
             ? `${TRIAL_DAYS} days, no card needed`
             : "Opens with billing"
@@ -260,7 +269,10 @@ const ENTERPRISE_FACTS: readonly string[] = [
  * ~18:36 IST) is the highlighted pick: a flat brand "Best value"
  * banner across the top of its column and a stronger outline.
  */
-function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean; trialAvailable: boolean }) {
+/** Exported for tests: the per-plan column (incl. its CTA split) renders
+ *  from props alone, so the trial-only-on-Starter rule is pinnable
+ *  without a signed-in browser session. */
+export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable, onEnterpriseContact }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean; trialAvailable: boolean; onEnterpriseContact: () => void }) {
   const highlighted = plan.id === "creator-pro";
   const columnClassName = `flex h-full flex-col p-6 ${
     highlighted ? "border-2 border-primary" : "border border-border"
@@ -269,7 +281,9 @@ function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable 
   if (plan.customPricing) {
     // Enterprise (owner instruction, 2026-11-08): positioned
     // "For Business / Agency", Contact Us instead of any price,
-    // figure or checkout action.
+    // figure or checkout action. Owner order 2026-12-04: the button
+    // opens the inquiry form — the old mailto: link did nothing on
+    // devices without a mail client.
     return (
       <motion.div
         layout
@@ -284,13 +298,16 @@ function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable 
             For Business / Agency — tell us how many accounts you run and we will put a
             number on it, no checkout, no card.
           </p>
-          <a
-            href={CONTACT_HREF}
-            onClick={welcome && signedIn ? recordPlanChoice : undefined}
+          <button
+            type="button"
+            onClick={() => {
+              if (welcome && signedIn) recordPlanChoice();
+              onEnterpriseContact();
+            }}
             className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
           >
             Contact us
-          </a>
+          </button>
         </div>
         <div className="mt-6 border-t border-border pt-6">
           <ul className="space-y-2.5 text-[13px]">
@@ -324,7 +341,10 @@ function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable 
           {formatPriceMinor(plan.prices[currency].monthlyMinor, currency)}
           <span className="text-sm font-normal text-muted-foreground"> / mo</span>
         </p>
-        {isSelfServePaidPlan(plan) && (
+        {/* Owner order, 2026-12-04: the trial line lives on the
+            Starter column only — Growth and Pro go straight to
+            paid checkout, so no trial line under their price. */}
+        {plan.id === "starter" && (
           <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
             {trialAvailable
               ? `Starts with a ${TRIAL_DAYS}-day free trial — no card needed.`
@@ -360,19 +380,28 @@ function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable 
             </span>
             )
           ) : trialAvailable ? (
-            // P0 review C2 (2026-11-30): the trial CTA must follow
-            // the same BILLING_ENABLED state the trial route
-            // enforces — when billing is off the route answers 503
-            // BILLING_DISABLED, so the button must not send a
-            // signed-in user to a dead end. It points at signup
-            // instead, where the Free plan is available now.
-            <a
-              href={`/billing?plan=${plan.id}`}
-              onClick={welcome ? recordPlanChoice : undefined}
-              className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-            >
-              Start free trial
-            </a>
+            // Owner order, 2026-12-04: "Start free trial" lives on
+            // the Starter plan only. Growth and Pro get a direct
+            // paid CTA — /billing?plan=<id>&direct=checkout opens
+            // the existing paid checkout for that plan (BillingPanel
+            // fires its subscribe path once, no trial step).
+            plan.id === "starter" ? (
+              <a
+                href={`/billing?plan=${plan.id}`}
+                onClick={welcome ? recordPlanChoice : undefined}
+                className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+              >
+                Start free trial
+              </a>
+            ) : (
+              <a
+                href={`/billing?plan=${plan.id}&direct=checkout`}
+                onClick={welcome ? recordPlanChoice : undefined}
+                className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+              >
+                Subscribe — {formatPriceMinor(plan.prices[currency].monthlyMinor, currency)} / mo
+              </a>
+            )
           ) : (
             <a
               href="/get-started"
@@ -413,6 +442,7 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
   // this page honest when billing is off (P0 review C2).
   const currency = useDisplayCurrency();
   const [signedIn, setSignedIn] = useState(false);
+  const [enterpriseOpen, setEnterpriseOpen] = useState(false);
 
   // Session probe (client-only; static renders stay signed-out):
   // GET /api/workspaces authenticates first — 401 means signed out,
@@ -485,10 +515,11 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
           animate="show"
         >
           {PLANS.map((plan) => (
-            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} trialAvailable={trialAvailable} />
+            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} trialAvailable={trialAvailable} onEnterpriseContact={() => setEnterpriseOpen(true)} />
           ))}
         </motion.div>
       </div>
+      <EnterpriseInquiryModal isOpen={enterpriseOpen} onClose={() => setEnterpriseOpen(false)} />
 
       <motion.div
         className="overflow-x-auto"

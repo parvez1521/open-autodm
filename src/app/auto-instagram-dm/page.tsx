@@ -23,7 +23,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * (processWebhook.ts). Works on Reels and regular posts; only the
  * DM-share trigger is Reel-specific. No testimonials, no ratings,
  * no invented numbers. Checkout is live, so the trial mention
- * states the live 30-day trial, no card needed.
+ * states the live 15-day trial (Starter only), no card needed.
  */
 const TITLE = "Auto Insta DM: Automatic DMs from Instagram Comments";
 const DESCRIPTION =
@@ -458,8 +458,7 @@ export default function AutoInstagramDmPage() {
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 Start Free if you run one account and want the loop working
-                today. Move up when you add accounts or teammates. Automations stay unlimited on every tier and DMs are unlimited on paid plans (1,000 a month on Free), so a Reel that goes viral is a good day, not a bigger bill. Every paid plan
-                starts with a 30-day free trial, no card needed.
+                today. Move up when you add accounts or teammates. Automations stay unlimited on every tier and DMs are unlimited on paid plans (1,000 a month on Free), so a Reel that goes viral is a good day, not a bigger bill. The Starter plan starts with a 15-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

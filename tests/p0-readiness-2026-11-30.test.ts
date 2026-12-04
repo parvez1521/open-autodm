@@ -145,15 +145,15 @@ describe('P0-5 support email LIVE (mailbox verified 2026-12-03)', () => {
   });
 });
 
-describe('30-day trial', () => {
-  it('TRIAL_DAYS is 30 with the no-card auto-downgrade option', () => {
-    expect(TRIAL_DAYS).toBe(30);
-    expect(SELECTED_TRIAL_OPTION_ID).toBe('30d-no-card-then-checkout-auto-downgrade-to-free');
+describe('15-day trial', () => {
+  it('TRIAL_DAYS is 15 with the no-card auto-downgrade option', () => {
+    expect(TRIAL_DAYS).toBe(15);
+    expect(SELECTED_TRIAL_OPTION_ID).toBe('15d-no-card-then-checkout-auto-downgrade-to-free');
   });
-  it('no 15-day trial copy remains in src', () => {
+  it('no 30-day trial copy remains in src', () => {
     for (const file of collectSrcFiles(SRC)) {
       const src = fs.readFileSync(file, 'utf8');
-      expect(src).not.toMatch(/15-day|15 days free/);
+      expect(src).not.toMatch(/30-day free trial|30 days free/);
     }
   });
 });
@@ -215,7 +215,7 @@ describe('P0 review fixes (2026-11-30)', () => {
   it('H1: Terms has a billing/trial/refund section and no MIT boilerplate', () => {
     const terms = read('src/app/terms/page.tsx');
     expect(terms).toContain('6. Plans, Free Trial, Billing');
-    expect(terms).toContain('30-day free trial');
+    expect(terms).toContain('15-day free trial');
     expect(terms).toContain('never charged');
     expect(terms).toContain('November 30, 2026');
     expect(terms).not.toContain('THE SOFTWARE IS PROVIDED');

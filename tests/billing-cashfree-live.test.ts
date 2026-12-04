@@ -414,7 +414,7 @@ describe('POST /api/billing/checkout — Cashfree', () => {
     expect(orders).toHaveLength(1);
     expect(orders[0]).toMatchObject({
       workspace_id: WS1, provider: 'cashfree', plan_id: 'creator-pro',
-      amount_minor: 50000, currency: 'INR', status: 'created',
+      amount_minor: 49900, currency: 'INR', status: 'created',
     });
     expect(JSON.stringify(body)).not.toContain(CF_SECRET);
   });

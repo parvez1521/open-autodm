@@ -3,7 +3,7 @@
  *
  * STATUS: approved. The owner set the prices, the account counts, the
  * Enterprise shape and the trial policy himself on 2026-11-08:
- *   Free ₹0 · Starter ₹299/mo (1 Instagram account) · Growth ₹500/mo
+ *   Free ₹0 · Starter ₹299/mo (1 Instagram account) · Growth ₹499/mo
  *   (3 accounts) · Pro ₹799/mo (5 accounts) · Enterprise — custom
  *   pricing for Business / Agency, sold by conversation (Contact Us),
  *   never by self-serve checkout.
@@ -15,10 +15,12 @@
  * only; paid plans keep `dmsPerMonth: null`). Active automations
  * are likewise UNLIMITED on every plan (owner decision, 2026-11-10:
  * the 3 / 10 / 50 / 200 / 500 per-plan caps removed;
- * `activeAutomations: null` in the catalogue below). Every
- * self-serve paid plan starts with a 30-day free trial, no card
- * upfront; at expiry the workspace drops back to Free unless its
- * owner checks out — nobody is ever silently charged.
+ * `activeAutomations: null` in the catalogue below). The Starter
+ * plan starts with a 15-day free trial, no card upfront (owner
+ * order, 2026-12-04 — supersedes the 2026-11-30 30-day trial);
+ * Growth and Pro go straight to paid checkout, no trial. At expiry
+ * the workspace drops back to Free unless its owner checks out —
+ * nobody is ever silently charged.
  *
  * Display rules (owner instruction, 2026-11-08 ~19:38 IST, extended
  * 2026-11-29 to per-country display): pricing surfaces render
@@ -287,8 +289,8 @@ export const PLANS: readonly Plan[] = [
     name: 'Growth',
     status: CATALOGUE_STATUS,
     prices: {
-      // ₹500/mo monthly; ₹400/mo billed annually (₹4,800/yr) — owner-approved 2026-11-08
-      INR: { monthlyMinor: 50000, annualMonthlyMinor: 40000, annualTotalMinor: 480000 },
+      // ₹499/mo monthly; ₹400/mo billed annually (₹4,800/yr) — owner order 2026-12-04 (was ₹500)
+      INR: { monthlyMinor: 49900, annualMonthlyMinor: 40000, annualTotalMinor: 480000 },
       // $9/mo monthly; $7/mo billed annually ($84/yr)
       USD: GROWTH_USD,
       // Display-only, converted from USD at the fixed rates above:
@@ -414,12 +416,13 @@ export function isSelfServePaidPlan(plan: Plan): boolean {
   return isPaidPlan(plan) && !plan.customPricing;
 }
 
-// ── Trial policy — owner decision 2026-11-30 (supersedes 2026-11-08) ─────
-// Every self-serve paid plan starts with a 30-day free trial. No card
+// ── Trial policy — owner decision 2026-12-04 (supersedes 2026-11-30) ─────
+// The Starter plan ONLY starts with a 15-day free trial. No card
 // is taken upfront (the signup flow captures no payment details); at
 // expiry the workspace drops back to Free unless its owner checks
-// out. The option list stays as data so the policy remains a
-// configuration choice; the selected option is the owner's decision.
+// out. Growth and Pro have no trial — paid checkout only. The option
+// list stays as data so the policy remains a configuration choice;
+// the selected option is the owner's decision.
 
 export type TrialCardModel =
   | 'card-upfront'
@@ -474,13 +477,16 @@ export const TRIAL_OPTIONS: readonly TrialOption[] = [
   trialOption(30, 'authorized-mandate', 'payment-authorization-required'),
 ] as const;
 
-/** Selected by the owner on 2026-11-30 (P0 readiness): 30 days, no card, downgrade to Free. Supersedes the 2026-11-08 selection of 15 days. */
+/** Selected by the owner on 2026-12-04 (owner order): 15 days, no card, downgrade to Free, Starter only. Supersedes the 2026-11-30 selection of 30 days on every self-serve paid plan. */
 export const SELECTED_TRIAL_OPTION_ID: string | null =
-  '30d-no-card-then-checkout-auto-downgrade-to-free';
+  '15d-no-card-then-checkout-auto-downgrade-to-free';
 
 export const SELECTED_TRIAL_OPTION: TrialOption | undefined = TRIAL_OPTIONS.find(
   (o) => o.id === SELECTED_TRIAL_OPTION_ID,
 );
 
-/** Trial length in days for every self-serve paid plan (owner-set: 30, decided 2026-11-30). */
+/** Trial length in days for the Starter plan (owner-set: 15, decided 2026-12-04). */
 export const TRIAL_DAYS: number = SELECTED_TRIAL_OPTION?.days ?? 0;
+
+/** The one plan a free trial is offered on (owner order, 2026-12-04). */
+export const TRIAL_PLAN_ID: PlanId = 'starter';

@@ -145,7 +145,7 @@ describe("new-user window", () => {
 describe("30% commission math", () => {
   it("takes 30% of the order amount", () => {
     expect(computeCommissionMinor(29900)).toBe(8970); // Starter ₹299
-    expect(computeCommissionMinor(50000)).toBe(15000); // Growth ₹500
+    expect(computeCommissionMinor(49900)).toBe(14970); // Growth ₹499
     expect(computeCommissionMinor(79900)).toBe(23970); // Pro ₹799
     expect(computeCommissionMinor(500)).toBe(150); // Starter $5
   });

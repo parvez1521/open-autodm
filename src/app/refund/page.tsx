@@ -79,7 +79,7 @@ export default function RefundPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-heading font-bold text-foreground">2. What happens when a free trial ends</h2>
         <p>
-          Every paid plan starts with a 30-day free trial, and no card is needed to start it. If you do
+          The Starter plan starts with a 15-day free trial, and no card is needed to start it. If you do
           nothing when the trial ends, the workspace returns to the Free plan automatically. Your
           automations and settings are kept, and anything above the Free plan&apos;s limits is paused
           until you choose a paid plan.

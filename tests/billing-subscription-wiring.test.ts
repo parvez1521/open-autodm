@@ -222,14 +222,14 @@ async function doCheckout(planId: string, workspaceId: string): Promise<{ res: R
 describe('trial domain logic', () => {
   const now = new Date('2026-11-08T06:00:00.000Z');
 
-  it('window is exactly TRIAL_DAYS (30) long', () => {
+  it('window is exactly TRIAL_DAYS (15) long', () => {
     const w = trialWindow(now);
     expect(w.startsAt.toISOString()).toBe(now.toISOString());
-    expect((w.endsAt.getTime() - w.startsAt.getTime()) / 86_400_000).toBe(30);
+    expect((w.endsAt.getTime() - w.startsAt.getTime()) / 86_400_000).toBe(15);
   });
 
   it('days remaining ceils partial days and floors at 0', () => {
-    expect(trialDaysRemaining(new Date(now.getTime() + 30 * 86_400_000).toISOString(), now)).toBe(30);
+    expect(trialDaysRemaining(new Date(now.getTime() + 15 * 86_400_000).toISOString(), now)).toBe(15);
     expect(trialDaysRemaining(new Date(now.getTime() + 36 * 3_600_000).toISOString(), now)).toBe(2);
     expect(trialDaysRemaining(new Date(now.getTime() - 1000).toISOString(), now)).toBe(0);
     expect(trialDaysRemaining(null, now)).toBe(0);
@@ -240,6 +240,11 @@ describe('trial domain logic', () => {
     expect(evaluateTrialStart({ planId: 'free', status: 'free', trialEndsAt: null }, 'starter').ok).toBe(true);
     expect(evaluateTrialStart(null, 'free')).toMatchObject({ ok: false, code: 'TRIAL_NOT_AVAILABLE' });
     expect(evaluateTrialStart(null, 'enterprise')).toMatchObject({ ok: false, code: 'TRIAL_NOT_AVAILABLE' });
+    // Owner order, 2026-12-04: Growth and Pro go straight to paid
+    // checkout — no trial, even for a workspace that never trialed.
+    // (Growth's catalogue id is 'creator-pro'; 'agency' is Pro.)
+    expect(evaluateTrialStart(null, 'creator-pro')).toMatchObject({ ok: false, code: 'TRIAL_NOT_AVAILABLE' });
+    expect(evaluateTrialStart(null, 'agency')).toMatchObject({ ok: false, code: 'TRIAL_NOT_AVAILABLE' });
     expect(evaluateTrialStart({ planId: 'starter', status: 'active', trialEndsAt: null }, 'agency'))
       .toMatchObject({ ok: false, code: 'ALREADY_SUBSCRIBED' });
     expect(evaluateTrialStart({ planId: 'starter', status: 'trialing', trialEndsAt: '2026-11-20T00:00:00Z' }, 'agency'))
@@ -337,7 +342,7 @@ describe('POST /api/billing/checkout — workspace binding', () => {
     expect(fake.rows('billing_orders')).toHaveLength(0);
   });
 
-  it('owner checkout persists the order against the workspace (₹500 Growth = 50000)', async () => {
+  it('owner checkout persists the order against the workspace (₹499 Growth = 49900)', async () => {
     const { res, body } = await doCheckout('creator-pro', WS1);
     expect(res.status).toBe(200);
     expect(body).toMatchObject({ ok: true, workspaceId: WS1, planId: 'creator-pro' });
@@ -345,7 +350,7 @@ describe('POST /api/billing/checkout — workspace binding', () => {
     expect(orders).toHaveLength(1);
     expect(orders[0]).toMatchObject({
       workspace_id: WS1, provider: 'razorpay', provider_order_id: 'order_test_1',
-      plan_id: 'creator-pro', amount_minor: 50000, currency: 'INR', status: 'created',
+      plan_id: 'creator-pro', amount_minor: 49900, currency: 'INR', status: 'created',
     });
     expect(JSON.stringify(body)).not.toContain(KEY_SECRET);
     expect(JSON.stringify(body)).not.toContain(WH_SECRET);
@@ -386,23 +391,23 @@ describe('POST /api/billing/trial + status read model', () => {
     expect(res.status).toBe(200);
   });
 
-  it('starts a trial: row goes trialing with a 30-day window; status shows the plan + its IG limit', async () => {
-    const res = await trialPOST(trialReq({ planId: 'creator-pro', workspaceId: WS1 }));
+  it('starts a trial: row goes trialing with a 15-day window; status shows the plan + its IG limit', async () => {
+    const res = await trialPOST(trialReq({ planId: 'starter', workspaceId: WS1 }));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { subscription: { status: string; trialDaysRemaining: number } };
     expect(body.subscription.status).toBe('trialing');
-    expect(body.subscription.trialDaysRemaining).toBe(30);
+    expect(body.subscription.trialDaysRemaining).toBe(15);
     const row = fake.rows('subscriptions')[0]!;
-    expect(row).toMatchObject({ workspace_id: WS1, plan_id: 'creator-pro', lifecycle_status: 'trialing', amount_minor: 0 });
+    expect(row).toMatchObject({ workspace_id: WS1, plan_id: 'starter', lifecycle_status: 'trialing', amount_minor: 0 });
 
     const sres = await statusGET(statusReq(WS1));
     const sbody = (await sres.json()) as {
       entitlement: { planId: string; limits: { instagramAccounts: number } };
       trial: { active: boolean; daysRemaining: number };
     };
-    expect(sbody.entitlement.planId).toBe('creator-pro');
-    expect(sbody.entitlement.limits.instagramAccounts).toBe(3);
-    expect(sbody.trial).toMatchObject({ active: true, daysRemaining: 30 });
+    expect(sbody.entitlement.planId).toBe('starter');
+    expect(sbody.entitlement.limits.instagramAccounts).toBe(1);
+    expect(sbody.trial).toMatchObject({ active: true, daysRemaining: 15 });
   });
 
   it('re-posting the same trial is idempotent; a different plan conflicts (409)', async () => {
@@ -719,7 +724,7 @@ describe('POST /api/billing/webhook', () => {
     const sub = fake.rows('subscriptions')[0]!;
     expect(sub).toMatchObject({
       workspace_id: WS1, plan_id: 'creator-pro', lifecycle_status: 'active',
-      provider_subscription_id: orderId, billing_period: 'monthly', amount_minor: 50000,
+      provider_subscription_id: orderId, billing_period: 'monthly', amount_minor: 49900,
     });
     const start = Date.parse(sub['current_period_start'] as string);
     const end = Date.parse(sub['current_period_end'] as string);
@@ -882,7 +887,7 @@ describe('period lapse — status read + renewal (Bug 1, 2026-11-09)', () => {
   it('trial start: a period-lapsed paid subscription that never trialed may start one', async () => {
     holder.user = OWNER2;
     seedLapsed(); // trial_ends_at: null — never trialed
-    const res = await trialPOST(trialReq({ planId: 'agency', workspaceId: LAPSED_WS }));
+    const res = await trialPOST(trialReq({ planId: 'starter', workspaceId: LAPSED_WS }));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { subscription: { status: string } };
     expect(body.subscription.status).toBe('trialing');

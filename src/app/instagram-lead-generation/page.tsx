@@ -26,7 +26,7 @@ import { PLANS } from "@/lib/billing/catalogue";
  * Waitlist; analytics show DMs sent per automation; caps 180
  * DMs/hour, 24-hour window, 1 DM per person per automation per day.
  * No testimonials, no ratings, no invented numbers. Checkout is
- * live, so trial mentions state the live 30-day trial, no card needed.
+ * live, so trial mentions state the live 15-day trial (Starter only), no card needed.
  */
 const TITLE = "Instagram Lead Generation: Turn Comments into Leads with Auto DM";
 const DESCRIPTION =
@@ -70,7 +70,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "How much does Instagram lead generation cost?",
-    a: "The Free plan is ₹0 and includes 1,000 DMs a month and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹500 and Pro ₹799 per month, for more accounts, unlimited DMs and more AI drafting and follow-ups. Every paid plan starts with a 30-day free trial, no card needed.",
+    a: "The Free plan is ₹0 and includes 1,000 DMs a month and unlimited automations for one Instagram account. Paid plans are Starter ₹299, Growth ₹499 and Pro ₹799 per month, for more accounts, unlimited DMs and more AI drafting and follow-ups. The Starter plan starts with a 15-day free trial, no card needed.",
   },
 ];
 
@@ -409,8 +409,7 @@ export default function InstagramLeadGenerationPage() {
                 today. Move up when you add accounts or teammates. Automations
                 stay unlimited on every tier and DMs are unlimited on paid
                 plans (1,000 a month on Free), so a Reel that goes viral is
-                a good day, not a bigger bill. Every paid plan
-                starts with a 30-day free trial, no card needed.
+                a good day, not a bigger bill. The Starter plan starts with a 15-day free trial, no card needed.
               </p>
               <RevealRule className="mt-6 max-w-24" />
             </Reveal>

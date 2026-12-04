@@ -297,11 +297,11 @@ describe('POST /api/billing/checkout — configured', () => {
 
   it('defaults to INR monthly when currency/period are omitted', async () => {
     setEnv(fullEnv);
-    stubOrderFetch(50000, 'INR');
+    stubOrderFetch(49900, 'INR');
     const res = await POST(checkoutRequest({ planId: 'creator-pro' }));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { order: { amount: number; currency: string } };
-    expect(body.order.amount).toBe(50000);
+    expect(body.order.amount).toBe(49900);
     expect(body.order.currency).toBe('INR');
   });
 

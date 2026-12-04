@@ -13,10 +13,10 @@ import { PLANS } from "@/lib/billing/catalogue";
 
 /**
  * /for-agencies — landing page for agencies (SEO pass, 2026-12-01).
- * Only shipped product facts: Free ₹0 / Starter ₹299 / Growth ₹500 /
+ * Only shipped product facts: Free ₹0 / Starter ₹299 / Growth ₹499 /
  * Pro ₹799, Enterprise custom; accounts 1/1/3/5, Enterprise custom
  * (25 in the catalogue); DMs unlimited on paid plans (1,000 a month
- * on Free) and unlimited automations on every plan; 30-day no-card trial on paid plans; official Meta API,
+ * on Free) and unlimited automations on every plan; 15-day no-card trial on the Starter plan; official Meta API,
  * exactly three permissions, approved
  * by Meta for Instagram. Workspace isolation is verified in
  * src/lib/tenancy (reads filtered by workspace_id, cross-workspace
@@ -84,7 +84,7 @@ const ONBOARDING_STEPS: { n: string; title: string; body: string }[] = [
   {
     n: "04",
     title: "Move up when the second client arrives",
-    body: "Growth connects 3 accounts at ₹500 a month and Pro connects 5 at ₹799 a month. Move up when the account count demands it, not before. Every paid plan starts with a 30-day free trial, no card upfront.",
+    body: "Growth connects 3 accounts at ₹499 a month and Pro connects 5 at ₹799 a month. Move up when the account count demands it, not before. The Starter plan starts with a 15-day free trial, no card upfront.",
   },
 ];
 
@@ -239,7 +239,7 @@ export default function ForAgenciesPage() {
                 accounts are live? The plan price follows that number, and
                 nothing else. DMs are unlimited on paid plans (1,000 a month on Free) and automations are unlimited on every plan, so a client whose Reel goes viral does not raise the
                 bill, and there is no per-seat pricing to negotiate as the
-                team grows. Every paid plan starts with a 30-day free trial,
+                team grows. The Starter plan starts with a 15-day free trial,
                 no card upfront.
               </p>
             </Reveal>
@@ -287,7 +287,7 @@ export default function ForAgenciesPage() {
             </Reveal>
             <p className="mt-5 text-sm text-muted-foreground">
               The practical shape: one client fits on Free, three clients fit
-              on Growth at ₹500 a month, five on Pro at ₹799 a month. The
+              on Growth at ₹499 a month, five on Pro at ₹799 a month. The
               full comparison, including AI drafting limits and retention, is
               on the{" "}
               <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">

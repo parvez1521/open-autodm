@@ -144,12 +144,12 @@ describe('Phase 15 — launch acceptance (18 scenarios, mock only)', () => {
     expect(customers[0]!.workspaceId).toBe('ws-new-1');
     expect(customers[0]!.subscriptionStatus).toBeNull(); // no subscription yet — signup alone grants nothing paid
 
-    // No silent auto-charge, ever: the owner selected the 30-day
-    // no-card trial on 2026-11-30 (superseding the 2026-11-08
-    // 15-day selection and the draft state where
-    // no option was selected), and every option still forbids
+    // No silent auto-charge, ever: the owner selected the 15-day
+    // no-card trial on the Starter plan only on 2026-12-04
+    // (superseding the 2026-11-30 30-day selection on every paid
+    // plan), and every option still forbids
     // silent charging.
-    expect(SELECTED_TRIAL_OPTION_ID).toBe('30d-no-card-then-checkout-auto-downgrade-to-free');
+    expect(SELECTED_TRIAL_OPTION_ID).toBe('15d-no-card-then-checkout-auto-downgrade-to-free');
     for (const o of TRIAL_OPTIONS) expect(o.silentAutoChargeAllowed).toBe(false);
     // A fresh workspace with no subscription resolves to Free.
     expect(resolveEntitlement(null).plan.id).toBe('free');

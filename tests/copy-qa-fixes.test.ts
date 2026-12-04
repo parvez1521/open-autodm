@@ -93,7 +93,7 @@ describe('QA fix 2 — /pricing: one catalogue source, honest Free action', () =
     const byId = new Map(PLANS.map((p) => [p.id, p]));
     expect(byId.get('starter')!.prices.INR.monthlyMinor).toBe(29900);
     expect(byId.get('starter')!.prices.USD.monthlyMinor).toBe(500);
-    expect(byId.get('creator-pro')!.prices.INR.monthlyMinor).toBe(50000);
+    expect(byId.get('creator-pro')!.prices.INR.monthlyMinor).toBe(49900);
     expect(byId.get('creator-pro')!.prices.USD.monthlyMinor).toBe(900);
     expect(byId.get('agency')!.prices.INR.monthlyMinor).toBe(79900);
     expect(byId.get('agency')!.prices.USD.monthlyMinor).toBe(1500);

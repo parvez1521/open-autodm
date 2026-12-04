@@ -144,8 +144,7 @@ export default function TermsOfServicePage() {
           pricing page.
         </p>
         <p>
-          <strong className="text-foreground">Free trial.</strong> Every paid plan starts with a
-          30-day free trial. No card and no payment method is needed to start a trial, and no payment
+          <strong className="text-foreground">Free trial.</strong> The Starter plan starts with a 15-day free trial. No card and no payment method is needed to start a trial, and no payment
           method is collected until you choose to start a paid plan. A trial is limited to one per
           workspace and one per user.
         </p>

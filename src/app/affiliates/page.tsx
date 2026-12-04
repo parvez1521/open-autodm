@@ -41,7 +41,7 @@ const FAQS: readonly FaqEntry[] = [
   },
   {
     q: "What do I earn?",
-    a: "30% of every payment a referred user makes, for as long as they stay subscribed. A Starter plan at ₹299 a month earns ₹89.70 a month; a Growth plan at ₹500 earns ₹150. Renewals pay again, because every renewal is a new payment.",
+    a: "30% of every payment a referred user makes, for as long as they stay subscribed. A Starter plan at ₹299 a month earns ₹89.70 a month; a Growth plan at ₹499 earns ₹149.70. Renewals pay again, because every renewal is a new payment.",
   },
   {
     q: "How does tracking work?",
@@ -211,8 +211,8 @@ export default function AffiliatesPage() {
             </div>
             <p className="mt-10 max-w-3xl text-sm leading-relaxed text-muted-foreground">
               The math is public: Starter is ₹299 a month, so one Starter
-              referral pays ₹89.70 a month. Growth is ₹500, so one Growth
-              referral pays ₹150. Pro is ₹799, so one Pro referral pays
+              referral pays ₹89.70 a month. Growth is ₹499, so one Growth
+              referral pays ₹149.70. Pro is ₹799, so one Pro referral pays
               ₹239.70. The full price list is on the{" "}
               <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">
                 pricing page

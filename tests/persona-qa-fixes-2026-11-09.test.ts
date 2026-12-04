@@ -129,7 +129,7 @@ describe('PQ-7 — plan dates on the dashboard; trial offered only to the never-
 
   it('the trial CTA keys off trialOffered, not merely not-active', () => {
     expect(billingPanel).toContain('const trialOffered = !paidActive && !trialing && !hasPaidSubscriptionHistory && !status.trial.lapsed;');
-    expect(billingPanel).toContain('{trialOffered && (');
+    expect(billingPanel).toContain('{trialOffered && plan.id === "starter" && (');
     expect(billingPanel).not.toContain('{!paidActive && (\n                        <button\n                          type="button"\n                          disabled={!status.canManageBilling || busyPlan !== null}\n                          onClick={() => void startTrial(plan)}');
   });
 });

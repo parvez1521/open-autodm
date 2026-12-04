@@ -23,7 +23,7 @@ import {
  * checked before every send, 1 DM per person per automation per
  * day, Private Replies within 7 days. No testimonials, no
  * ratings, no invented numbers. Checkout is live, so the trial
- * mention states the live 30-day trial, no card needed.
+ * mention states the live 15-day trial (Starter only), no card needed.
  */
 const TITLE = "Comment-to-DM Automation: How It Works";
 const DESCRIPTION =
@@ -387,8 +387,7 @@ export default function CommentToDmFeaturePage() {
                   Comment-to-DM runs on the Free plan at ₹0: one Instagram
                   account, 1,000 DMs a month and unlimited automations, no card
                   needed. Paid plans add accounts, from ₹299 a month, and
-                  more AI drafting, Script Writer and follow-ups. Every paid
-                  plan begins with a 30-day free trial, no card upfront. See the full comparison on the{" "}
+                  more AI drafting, Script Writer and follow-ups. The Starter plan begins with a 15-day free trial, no card upfront. See the full comparison on the{" "}
                   <a href="/pricing" className="font-medium text-foreground underline underline-offset-4">
                     pricing page
                   </a>
@@ -402,7 +401,7 @@ export default function CommentToDmFeaturePage() {
               <ul className="mt-8 space-y-3">
                 {[
                   "Free ₹0: 1 account, 1,000 DMs a month and unlimited automations",
-                  "Growth ₹500 a month: 3 accounts",
+                  "Growth ₹499 a month: 3 accounts",
                   "Pro ₹799 a month: 5 accounts",
                 ].map((line) => (
                   <li key={line} className="flex gap-3 text-[15px] leading-relaxed">

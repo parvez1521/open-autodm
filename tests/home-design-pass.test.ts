@@ -66,10 +66,12 @@ describe("design pass — FaqSection", () => {
   // tokens encrypted at rest — and must carry NO self-hosted /
   // open-source / MIT wording.
   // Updated 2026-11-30 (owner decision, P0 readiness): the Meta app
-  // is OpenDM's own, not the customer's; the trial is 30 days.
+  // is OpenDM's own, not the customer's; the trial is 15 days on the
+  // Starter plan only (owner decision 2026-12-04, superseding the
+  // 30-day trial on every paid plan).
   it("answers stay product-truthful: Free plan, OpenDM's own Meta app, three permissions, shipped caps — hosted framing (owner, 2026-11-10)", () => {
     expect(src).toContain("Free plan costs nothing");
-    expect(src).toContain("30-day free trial");
+    expect(src).toContain("15-day free trial");
     expect(src).toContain("AES-256-GCM");
     expect(src).toContain("exactly three Instagram permissions");
     expect(src).toContain("180 DMs per hour");
@@ -244,12 +246,13 @@ describe("design pass round 4 — KeywordTicker, images, pricing band", () => {
  * motion-graphics pass.
  *
  * Two owner decisions land here:
- *  1. PRICING (2026-11-08, final): ₹299/mo = 1 account, ₹500/mo = 3,
+ *  1. PRICING (2026-11-08, final): ₹299/mo = 1 account, ₹499/mo = 3,
  *     ₹799/mo = 5, Enterprise custom — positioned "For Business /
  *     Agency" with a Contact Us action instead of any price figure;
  *     Free stays with its limits; Creator Studio is included on
- *     every plan; paid plans start with a 30-day free trial (owner
- *     decision 2026-11-30, superseding the 15-day trial).
+ *     every plan; the Starter plan starts with a 15-day free trial
+ *     (owner decision 2026-12-04, superseding the 30-day trial on
+ *     every paid plan).
  *     Prices are approved (DRAFT labels removed) but checkout is
  *     genuinely not live yet, and the copy says so.
  *  2. MOTION (2026-11-08): the owner said the landing's motion was
@@ -404,9 +407,12 @@ describe("design pass round 5 — approved pricing on the landing band", () => {
       expect(src).toContain("Contact us");
       expect(src).toContain("customPricing");
     }
-    expect(page).toContain("CONTACT_HREF");
+    // Owner order, 2026-12-04: Contact Us opens the Enterprise
+    // inquiry form (modal) instead of a mailto: link, which did
+    // nothing on devices without a mail client.
+    expect(page).toContain("EnterpriseInquiryModal");
     expect(pricing).toContain("Custom pricing");
-    expect(pricing).toContain("mailto:support@opendm.in");
+    expect(pricing).toContain("EnterpriseInquiryModal");
   });
 
   it("the pricing page states the trial and keeps checkout honesty", () => {

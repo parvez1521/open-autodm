@@ -29,7 +29,7 @@ export default function OnboardingPage() {
     },
     {
       title: "Choose a plan",
-      body: "Start on the Free plan, or start a 30-day free trial of a paid plan — no card needed. You can change plans any time in Billing. Paid plans are monthly only: Starter ₹299, Growth ₹500 (3 Instagram accounts), Pro ₹799 (5 accounts).",
+      body: "Start on the Free plan, or start a 15-day free trial of the Starter plan — no card needed. You can change plans any time in Billing. Paid plans are monthly only: Starter ₹299, Growth ₹499 (3 Instagram accounts), Pro ₹799 (5 accounts).",
     },
     {
       title: "Connect Instagram",

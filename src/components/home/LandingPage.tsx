@@ -41,6 +41,7 @@ import { formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import { ScriptSampleShowcase } from "@/components/home/ScriptSampleShowcase";
 import { BrandIntro } from "@/components/home/BrandIntro";
+import { EnterpriseInquiryModal } from "@/components/enterprise/EnterpriseInquiryModal";
 
 const FEATURES = [
     {
@@ -213,10 +214,6 @@ function HeroLoopChip() {
  *  2026-11-29 to per-country display: India → INR, Eurozone → EUR,
  *  UK → GBP, …; never two currencies together). */
 
-/** The contact address the legal pages already publish — the
- *  Enterprise tier's Contact Us target. */
-const CONTACT_HREF = "mailto:support@opendm.in";
-
 /**
  * Hero entrance choreography — the reference [data-hero] CSS
  * system (Open Caption animation concepts, adopted 2026-11-09 by
@@ -254,6 +251,11 @@ export default function LandingPage({
     // served HTML said "being switched on" while visitors saw
     // "Checkout is live" once the fetch resolved.
     const [siteState, setSiteState] = useState<{ checkoutLive: boolean; trialAvailable: boolean }>({ checkoutLive, trialAvailable });
+    // Enterprise inquiry modal (owner order, 2026-12-04): the
+    // homepage Enterprise card's Contact us opens the same form as
+    // the pricing page — the old mailto: link did nothing on
+    // devices without a mail client.
+    const [enterpriseOpen, setEnterpriseOpen] = useState(false);
     useEffect(() => {
         let cancelled = false;
         fetch("/api/public/site-state")
@@ -753,13 +755,13 @@ export default function LandingPage({
                                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                                     {siteState.checkoutLive ? (
                                         <>
-                                            Checkout is live — paid plans start with a {TRIAL_DAYS}-day
+                                            Checkout is live — the Starter plan starts with a {TRIAL_DAYS}-day
                                             free trial — no card needed. No per-seat pricing and no
                                             per-message charges.
                                         </>
                                     ) : siteState.trialAvailable ? (
                                         <>
-                                            Checkout is being switched on — paid plans open with a{" "}
+                                            Checkout is being switched on — the Starter plan opens with a{" "}
                                             {TRIAL_DAYS}-day free trial, no card needed.
                                         </>
                                     ) : (
@@ -818,13 +820,14 @@ export default function LandingPage({
                                                 More accounts, custom limits and priority
                                                 support — Creator Studio included.
                                             </span>
-                                            <a
-                                                href={CONTACT_HREF}
-                                                className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-medium text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+                                            <button
+                                                type="button"
+                                                onClick={() => setEnterpriseOpen(true)}
+                                                className="mt-auto inline-flex cursor-pointer items-center gap-1.5 pt-4 text-sm font-medium text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
                                             >
                                                 Contact us
                                                 <ArrowRight className="h-3.5 w-3.5" />
-                                            </a>
+                                            </button>
                                         </motion.div>
                                     </Reveal>
                                 ) : (
@@ -998,6 +1001,7 @@ export default function LandingPage({
                 </footer>
             </main>
         </div>
+        <EnterpriseInquiryModal isOpen={enterpriseOpen} onClose={() => setEnterpriseOpen(false)} />
         </MotionConfig>
     );
 }
