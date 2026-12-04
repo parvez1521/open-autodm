@@ -9,7 +9,7 @@ import {
   workspaceRequestScopeFromSelection,
 } from '@/lib/tenancy/clientRequest';
 import { createBrowserClient } from '@/lib/supabase/clients';
-import { useFacebookPageOptions, useInstagramAccountOptions, useLinkedInAccountOptions, usePublishDrafts, useYouTubeAccountOptions } from '@/hooks/usePublish';
+import { useFacebookPageOptions, useInstagramAccountOptions, usePublishDrafts, useYouTubeAccountOptions } from '@/hooks/usePublish';
 import {
   CROSS_POST_BUCKET,
   DEFAULT_YOUTUBE_CATEGORY_ID,
@@ -18,7 +18,6 @@ import {
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_FACEBOOK_TITLE_CHARS,
   MAX_INSTAGRAM_CAPTION_CHARS,
-  MAX_LINKEDIN_COMMENTARY_CHARS,
   MAX_YOUTUBE_DESCRIPTION_CHARS,
   MAX_YOUTUBE_TITLE_CHARS,
   YOUTUBE_CATEGORIES,
@@ -87,11 +86,8 @@ const PLATFORM_LABEL: Record<CrossPostTargetRow['platform'], string> = {
   facebook: 'Facebook',
   instagram: 'Instagram',
   youtube: 'YouTube',
-  linkedin: 'LinkedIn',
   tiktok: 'TikTok',
-  x: 'X',
   threads: 'Threads',
-  pinterest: 'Pinterest',
 };
 
 function TargetStatus({ target, onRetry, retrying }: { target: CrossPostTargetRow; onRetry: () => void; retrying: boolean }) {
@@ -141,13 +137,11 @@ export function PublishClient() {
   const pagesQuery = useFacebookPageOptions();
   const instagramQuery = useInstagramAccountOptions();
   const youtubeQuery = useYouTubeAccountOptions();
-  const linkedinQuery = useLinkedInAccountOptions();
   const draftsQuery = usePublishDrafts();
 
   const [pageId, setPageId] = useState('');
   const [instagramAccountId, setInstagramAccountId] = useState('');
   const [youtubeAccountId, setYoutubeAccountId] = useState('');
-  const [linkedinAccountId, setLinkedinAccountId] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -160,10 +154,6 @@ export function PublishClient() {
   const [youtubeCategoryId, setYoutubeCategoryId] = useState(DEFAULT_YOUTUBE_CATEGORY_ID);
   const [youtubePrivacy, setYoutubePrivacy] = useState<'public' | 'unlisted' | 'private'>('public');
   const [youtubeConnectError, setYoutubeConnectError] = useState<string | null>(null);
-  const [linkedinCommentary, setLinkedinCommentary] = useState('');
-  const [linkedinHashtags, setLinkedinHashtags] = useState('');
-  const [linkedinVisibility, setLinkedinVisibility] = useState<'PUBLIC' | 'CONNECTIONS'>('PUBLIC');
-  const [linkedinConnectError, setLinkedinConnectError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [retryingDraftId, setRetryingDraftId] = useState<string | null>(null);
@@ -176,7 +166,6 @@ export function PublishClient() {
   const selectedInstagramAccount = instagramAccounts.find((a) => a.id === instagramAccountId) ?? null;
   const pausedSelectedInstagramAccount = selectedInstagramAccount?.is_paused ?? false;
   const youtubeAccounts = youtubeQuery.data ?? [];
-  const linkedinAccounts = linkedinQuery.data ?? [];
 
   const onConnectYouTube = useCallback(async () => {
     setYoutubeConnectError(null);
@@ -189,16 +178,6 @@ export function PublishClient() {
     }
   }, [requestScope]);
 
-  const onConnectLinkedIn = useCallback(async () => {
-    setLinkedinConnectError(null);
-    try {
-      const res = await sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, '/linkedin/connect');
-      if (!res.url) throw new Error(res.message ?? 'LinkedIn connect failed.');
-      window.location.href = res.url;
-    } catch (err) {
-      setLinkedinConnectError(err instanceof Error ? err.message : 'LinkedIn connect failed.');
-    }
-  }, [requestScope]);
 
   const onPickFile = useCallback((picked: File | null) => {
     setFormError(null);
@@ -218,7 +197,7 @@ export function PublishClient() {
   }, []);
 
   const onPublish = useCallback(async () => {
-    if (busy || !file || (pageId === '' && instagramAccountId === '' && youtubeAccountId === '' && linkedinAccountId === '')) return;
+    if (busy || !file || (pageId === '' && instagramAccountId === '' && youtubeAccountId === '')) return;
     setFormError(null);
     setBusy(true);
     const supabase = createBrowserClient();
@@ -239,7 +218,6 @@ export function PublishClient() {
       const tags = normalizeHashtags(hashtags);
       const igTags = normalizeHashtags(instagramHashtags);
       const ytTags = normalizeHashtags(youtubeTags);
-      const liTags = normalizeHashtags(linkedinHashtags);
       const body: Record<string, unknown> = {
         title: title.trim(),
         storagePath,
@@ -248,7 +226,7 @@ export function PublishClient() {
         width: meta.width,
         height: meta.height,
       };
-      if (pageId !== '' && instagramAccountId === '' && youtubeAccountId === '' && linkedinAccountId === '') {
+      if (pageId !== '' && instagramAccountId === '' && youtubeAccountId === '') {
         // Legacy P0 shape — Facebook only, unchanged behaviour.
         body.description = description;
         body.hashtags = tags;
@@ -283,18 +261,7 @@ export function PublishClient() {
             },
           });
         }
-        if (linkedinAccountId !== '') {
-          targets.push({
-            platform: 'linkedin',
-            accountId: linkedinAccountId,
-            fields: {
-              title: title.trim(),
-              commentary: linkedinCommentary,
-              hashtags: liTags,
-              visibility: linkedinVisibility,
-            },
-          });
-        }
+
         body.targets = targets;
       }
       await sendWorkspaceRequest(requestScope, '/publish', {
@@ -314,9 +281,6 @@ export function PublishClient() {
       setYoutubeTags('');
       setYoutubeCategoryId(DEFAULT_YOUTUBE_CATEGORY_ID);
       setYoutubePrivacy('public');
-      setLinkedinCommentary('');
-      setLinkedinHashtags('');
-      setLinkedinVisibility('PUBLIC');
       if (fileInputRef.current) fileInputRef.current.value = '';
       await queryClient.invalidateQueries({ queryKey: ['publish-drafts'] });
     } catch (err) {
@@ -329,7 +293,7 @@ export function PublishClient() {
     } finally {
       setBusy(false);
     }
-  }, [busy, file, pageId, instagramAccountId, youtubeAccountId, linkedinAccountId, title, description, hashtags, instagramCaption, instagramHashtags, youtubeDescription, youtubeTags, youtubeCategoryId, youtubePrivacy, linkedinCommentary, linkedinHashtags, linkedinVisibility, requestScope, queryClient]);
+  }, [busy, file, pageId, instagramAccountId, youtubeAccountId, title, description, hashtags, instagramCaption, instagramHashtags, youtubeDescription, youtubeTags, youtubeCategoryId, youtubePrivacy, requestScope, queryClient]);
 
   const onRetry = useCallback(async (draftId: string) => {
     setRetryingDraftId(draftId);
@@ -344,13 +308,12 @@ export function PublishClient() {
   }, [requestScope, queryClient]);
 
   const canPublish =
-    !busy && file !== null && (pageId !== '' || instagramAccountId !== '' || youtubeAccountId !== '' || linkedinAccountId !== '') && title.trim() !== '' &&
+    !busy && file !== null && (pageId !== '' || instagramAccountId !== '' || youtubeAccountId !== '') && title.trim() !== '' &&
     !pausedSelectedPage && !pausedSelectedInstagramAccount;
   const selectedPlatforms = [
     ...(pageId !== '' ? ['Facebook'] : []),
     ...(instagramAccountId !== '' ? ['Instagram'] : []),
     ...(youtubeAccountId !== '' ? ['YouTube'] : []),
-    ...(linkedinAccountId !== '' ? ['LinkedIn'] : []),
   ];
   const publishLabel =
     selectedPlatforms.length === 0
@@ -359,7 +322,7 @@ export function PublishClient() {
         ? `Publish to ${selectedPlatforms[0]}`
         : `Publish to ${selectedPlatforms.join(' + ')}`;
   const drafts = draftsQuery.data ?? [];
-  const hasAnyAccount = pages.length > 0 || instagramAccounts.length > 0 || youtubeAccounts.length > 0 || linkedinAccounts.length > 0;
+  const hasAnyAccount = pages.length > 0 || instagramAccounts.length > 0 || youtubeAccounts.length > 0;
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6 pb-16">
@@ -370,13 +333,13 @@ export function PublishClient() {
         </p>
       </div>
 
-      {pagesQuery.isPending || instagramQuery.isPending || youtubeQuery.isPending || linkedinQuery.isPending ? (
+      {pagesQuery.isPending || instagramQuery.isPending || youtubeQuery.isPending ? (
         <p className="text-sm text-muted-foreground">Loading your connected accounts…</p>
       ) : !hasAnyAccount ? (
         <div className="rounded-xl border border-border bg-card p-6">
           <h2 className="text-[15px] font-semibold">No account connected yet</h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Publishing needs a connected account. Connect a Facebook Page, an Instagram account, a YouTube channel or a LinkedIn profile in Settings — publishing uses the same logins as your automations.
+            Publishing needs a connected account. Connect a Facebook Page, an Instagram account or a YouTube channel in Settings — publishing uses the same logins as your automations.
           </p>
           <Link href="/settings" className={cn(primaryButtonClass, 'mt-4')}>
             Connect an account in Settings
@@ -652,85 +615,6 @@ export function PublishClient() {
             )}
           </div>
 
-          {/* ── LinkedIn ─────────────────────────────────────────── */}
-          <div className="space-y-5 border-t border-border pt-5">
-            <h2 className="text-[14px] font-semibold">LinkedIn</h2>
-            {linkedinAccounts.length === 0 ? (
-              <>
-                <p className="text-[13px] text-muted-foreground">
-                  No LinkedIn account connected — connect your personal profile to post videos there. Company Pages are not supported.
-                </p>
-                <button type="button" onClick={onConnectLinkedIn} className={secondaryButtonClass}>
-                  Connect LinkedIn profile
-                </button>
-                {linkedinConnectError && <p className="text-[13px] text-red-600">{linkedinConnectError}</p>}
-              </>
-            ) : (
-              <>
-                <div>
-                  <label htmlFor="publish-linkedin" className="mb-1.5 block text-[13px] font-medium">LinkedIn profile</label>
-                  <select
-                    id="publish-linkedin"
-                    value={linkedinAccountId}
-                    onChange={(e) => setLinkedinAccountId(e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="">Don&apos;t post to LinkedIn</option>
-                    {linkedinAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.display_name ?? 'LinkedIn profile'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {linkedinAccountId !== '' && (
-                  <>
-                    <div>
-                      <label htmlFor="publish-linkedin-commentary" className="mb-1.5 block text-[13px] font-medium">Post text</label>
-                      <textarea
-                        id="publish-linkedin-commentary"
-                        value={linkedinCommentary}
-                        maxLength={MAX_LINKEDIN_COMMENTARY_CHARS}
-                        onChange={(e) => setLinkedinCommentary(e.target.value)}
-                        placeholder="What is this video about?"
-                        rows={4}
-                        className={cn(inputClass, 'resize-y')}
-                      />
-                      <p className="mt-1 text-[12px] text-muted-foreground">
-                        {linkedinCommentary.length}/{MAX_LINKEDIN_COMMENTARY_CHARS} — the title above is used for the video too.
-                      </p>
-                    </div>
-                    <div>
-                      <label htmlFor="publish-linkedin-hashtags" className="mb-1.5 block text-[13px] font-medium">Hashtags</label>
-                      <input
-                        id="publish-linkedin-hashtags"
-                        type="text"
-                        value={linkedinHashtags}
-                        onChange={(e) => setLinkedinHashtags(e.target.value)}
-                        placeholder="travel, food, tech (commas or spaces — the # is added for you)"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="publish-linkedin-visibility" className="mb-1.5 block text-[13px] font-medium">Who can see it</label>
-                      <select
-                        id="publish-linkedin-visibility"
-                        value={linkedinVisibility}
-                        onChange={(e) => setLinkedinVisibility(e.target.value as 'PUBLIC' | 'CONNECTIONS')}
-                        className={inputClass}
-                      >
-                        <option value="PUBLIC">Anyone (public)</option>
-                        <option value="CONNECTIONS">Connections only</option>
-                      </select>
-                    </div>
-                    <p className="text-[13px] leading-relaxed text-muted-foreground">
-                      Posts to your personal profile only. LinkedIn access lasts 60 days — when it expires, reconnect here and retry.
-                    </p>
-                  </>
-                )}
-              </>
-            )}
-          </div>
 
           {formError && <p className="text-[13px] text-red-600\">{formError}</p>}
 

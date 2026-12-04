@@ -72,19 +72,19 @@ export function useInstagramAccountOptions() {
   });
 }
 
-/** Connected YouTube / LinkedIn accounts (GET /api/social-accounts).
+/** Connected YouTube accounts (GET /api/social-accounts).
  * The token is never returned — this hook only needs id + name for
  * the picker. */
 export interface SocialAccountOption {
   id: string;
-  platform: 'youtube' | 'linkedin';
+  platform: 'youtube';
   platform_user_id: string;
   display_name: string | null;
   avatar_url: string | null;
   is_active: boolean;
 }
 
-export function useSocialAccountOptions(platform: 'youtube' | 'linkedin') {
+export function useSocialAccountOptions(platform: 'youtube') {
   const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
   const requestScope = workspaceRequestScopeFromSelection({
     workspaceRuntimeEnabled,
@@ -107,10 +107,6 @@ export function useSocialAccountOptions(platform: 'youtube' | 'linkedin') {
 
 export function useYouTubeAccountOptions() {
   return useSocialAccountOptions('youtube');
-}
-
-export function useLinkedInAccountOptions() {
-  return useSocialAccountOptions('linkedin');
 }
 
 /** The caller's cross-post drafts with per-platform targets. Polls
@@ -312,43 +308,3 @@ export function usePublishDraftsPaged(input: { status: string; limit: number; of
     staleTime: 10 * 1000,
   });
 }
-
-// ── Cross-posting module: Pinterest boards picker (P1-3) ──
-
-/** One Pinterest board as GET /api/pinterest/boards returns it. */
-export interface PinterestBoardOption {
-  id: string;
-  name: string;
-}
-
-
-import type { WorkspaceRequestScope } from '@/lib/tenancy/clientRequest';
-
-/** Fetches the caller's Pinterest boards (composer board picker). */
-export async function fetchPinterestBoards(
-  requestScope: WorkspaceRequestScope
-): Promise<PinterestBoardOption[]> {
-  return sendWorkspaceRequest<{ boards: PinterestBoardOption[] }>(requestScope, '/pinterest/boards').then(
-    (r) => r.boards
-  );
-}
-
-
-/** Pinterest boards for the composer picker (disabled until Pinterest is selected). */
-export function usePinterestBoards(enabled: boolean) {
-  const { workspaceRuntimeEnabled, selectedWorkspaceId } = useWorkspace();
-  const requestScope = workspaceRequestScopeFromSelection({
-    workspaceRuntimeEnabled,
-    selectedWorkspaceId,
-  });
-  return useQuery({
-    queryKey:
-      requestScope.kind === 'workspace'
-        ? ['publish-pinterest-boards', requestScope.workspaceId]
-        : ['publish-pinterest-boards'],
-    queryFn: () => fetchPinterestBoards(requestScope),
-    enabled: enabled && requestScope.kind !== 'unavailable',
-    staleTime: 60 * 1000,
-  });
-}
-

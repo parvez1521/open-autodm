@@ -1,9 +1,8 @@
 /**
- * P3 cross-post processor tests: the LinkedIn target.
- * The Supabase client, token crypto, env and the LinkedIn post call
- * are mocked — this file pins the processor's decisions: the
- * 60-day token expiry (no refresh token exists), idempotency, and
- * failure handling.
+ * LinkedIn removal tests (platform removed 2026-12-05, owner
+ * order): a stored LinkedIn target now fails terminally with the
+ * registry's not-available reason — no LinkedIn branch runs at all.
+ * The Supabase client, token crypto and env are mocked.
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -19,7 +18,6 @@ const mocks = vi.hoisted(() => ({
   getInstagramMediaPermalink: vi.fn(),
   uploadYouTubeVideo: vi.fn(),
   assertYouTubeDailyCap: vi.fn(),
-  publishLinkedInVideo: vi.fn(),
   fakeDb: null as unknown as FakeDb,
 }));
 
@@ -65,10 +63,6 @@ vi.mock('../src/lib/youtube/publish', () => ({
   uploadYouTubeVideo: mocks.uploadYouTubeVideo,
   assertYouTubeDailyCap: mocks.assertYouTubeDailyCap,
 }));
-vi.mock('../src/lib/linkedin/publish', () => ({
-  publishLinkedInVideo: mocks.publishLinkedInVideo,
-}));
-
 import { processCrossPostJob } from '../src/lib/publish/processCrossPostJob';
 
 type Row = Record<string, unknown>;
@@ -197,128 +191,25 @@ function updatesFor(db: FakeDb, table: string): Row[] {
   return db.calls.filter((c) => c.table === table && c.op === 'update').map((c) => c.payload as Row);
 }
 
-describe('processCrossPostJob — LinkedIn', () => {
-  beforeEach(() => {
-    mocks.publishLinkedInVideo.mockReset();
-    mocks.publishLinkedInVideo.mockResolvedValue({
-      shareUrn: 'urn:li:share:987654321',
-      postUrl: 'https://www.linkedin.com/feed/update/urn:li:share:987654321',
-    });
-  });
-
-  it('publishes end-to-end with the person URN and the commentary + hashtags', async () => {
+describe('processCrossPostJob — LinkedIn removed (2026-12-05)', () => {
+  it('fails a stored LinkedIn target terminally with the not-available reason', async () => {
     const db = setupDb(baseTarget(), baseDraft(), baseAccount());
 
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
 
-    expect(mocks.publishLinkedInVideo).toHaveBeenCalledTimes(1);
-    expect(mocks.publishLinkedInVideo).toHaveBeenCalledWith({
-      accessToken: 'li-token',
-      personUrn: 'urn:li:person:person-123',
-      videoUrl: VIDEO_URL,
-      fileSizeBytes: 12345,
-      mimeType: 'video/mp4',
-      title: 'How to automate your DMs',
-      commentary: 'A quick guide.\n\n#tech',
-      visibility: 'PUBLIC',
-    });
-    const targetUpdates = updatesFor(db, 'cross_post_targets');
-    expect(targetUpdates).toContainEqual({ status: 'processing' });
-    expect(targetUpdates).toContainEqual(
-      expect.objectContaining({
-        status: 'published',
-        platform_post_id: 'urn:li:share:987654321',
-        platform_post_url: 'https://www.linkedin.com/feed/update/urn:li:share:987654321',
-        error_message: null,
-      })
-    );
-    expect(updatesFor(db, 'cross_post_drafts')).toContainEqual({ status: 'published' });
+    const failed = updatesFor(db, 'cross_post_targets').find((u) => u.status === 'failed');
+    expect(String(failed?.error_message)).toBe("Platform 'linkedin' is not available yet.");
   });
 
-  it('skips the post when the share URN is already stored (idempotent retry)', async () => {
-    const db = setupDb(
-      baseTarget({ status: 'processing', platform_post_id: 'urn:li:share:987654321' }),
-      baseDraft(),
-      baseAccount()
-    );
-
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-
-    expect(mocks.publishLinkedInVideo).not.toHaveBeenCalled();
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({
-        status: 'published',
-        platform_post_url: 'https://www.linkedin.com/feed/update/urn:li:share:987654321',
-      })
-    );
-  });
-
-  it('fails the target when the account is disconnected', async () => {
-    const db = setupDb(baseTarget(), baseDraft(), null, [{ status: 'failed' }]);
-
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-
-    expect(mocks.publishLinkedInVideo).not.toHaveBeenCalled();
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('no longer connected') })
-    );
-  });
-
-  it('fails the target on a tenant mismatch', async () => {
-    const db = setupDb(baseTarget(), baseDraft(), baseAccount({ user_id: 'user-2' }), [{ status: 'failed' }]);
-
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-
-    expect(mocks.publishLinkedInVideo).not.toHaveBeenCalled();
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('does not belong') })
-    );
-  });
-
-  it('fails terminally when the 60-day token expired (no refresh token exists)', async () => {
-    const db = setupDb(
-      baseTarget(),
-      baseDraft(),
-      baseAccount({ token_expires_at: new Date(Date.now() - 1000).toISOString() }),
-      [{ status: 'failed' }]
-    );
-
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-
-    expect(mocks.publishLinkedInVideo).not.toHaveBeenCalled();
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('60 days') })
-    );
-  });
-
-  it('fails terminally on a 401 (revoked token) with a reconnect prompt', async () => {
+  it('fails the target even when the account is connected and the token is fresh', async () => {
+    // The removal is at the registry level: no LinkedIn branch runs at
+    // all, so account state no longer matters.
     const db = setupDb(baseTarget(), baseDraft(), baseAccount(), [{ status: 'failed' }]);
-    mocks.publishLinkedInVideo.mockRejectedValue(new Error('LinkedIn post creation failed: 401 unauthorized'));
 
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
 
     expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('revoked') })
+      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('not available') })
     );
-  });
-
-  it('fails terminally on a 400 (bad metadata)', async () => {
-    const db = setupDb(baseTarget(), baseDraft(), baseAccount(), [{ status: 'failed' }]);
-    mocks.publishLinkedInVideo.mockRejectedValue(new Error('LinkedIn post creation failed: 400 bad request'));
-
-    await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(
-      expect.objectContaining({ status: 'failed', error_message: expect.stringContaining('400') })
-    );
-  });
-
-  it('rethrows a transient error so the engine retries', async () => {
-    setupDb(baseTarget(), baseDraft(), baseAccount());
-    mocks.publishLinkedInVideo.mockRejectedValue(new Error('LinkedIn video upload failed: 500 backendError'));
-
-    await expect(
-      processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID })
-    ).rejects.toThrow('500');
   });
 });

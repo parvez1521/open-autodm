@@ -82,20 +82,6 @@ export const PLATFORMS: readonly PlatformDef[] = [
       'YouTube is almost ready — the Google Cloud project, YouTube Data API v3 and OAuth client are already set up. Only the worker variables GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are still pending.',
   },
   {
-    id: 'linkedin',
-    name: 'LinkedIn',
-    availability: 'gated',
-    reason:
-      'LinkedIn needs a LinkedIn app with the "Share on LinkedIn" product — LINKEDIN_CLIENT_ID / LINKEDIN_CLIENT_SECRET are not set yet. Personal profiles only; Company Pages need the reviewed Community Management API.',
-    mediaKinds: ['video'],
-    maxTextChars: 3000,
-    maxHashtags: 30,
-    accountKind: 'social_account',
-    connectKind: 'oauth',
-    gateNote:
-      'LinkedIn is not configured yet — the owner needs to create a LinkedIn app and set LINKEDIN_CLIENT_ID / LINKEDIN_CLIENT_SECRET.',
-  },
-  {
     id: 'tiktok',
     name: 'TikTok',
     availability: 'gated',
@@ -108,18 +94,6 @@ export const PLATFORMS: readonly PlatformDef[] = [
     connectKind: 'oauth',
     gateNote:
       'TikTok publishing needs app review for the video.publish scope and a Content Posting API audit. Without the audit, posts are forced private.',
-  },
-  {
-    id: 'x',
-    name: 'X',
-    availability: 'unavailable',
-    reason:
-      'X posting is paid-only — the X API charges $0.015 per post ($0.20 per post with a link) and has no free tier. This project has no paid X access.',
-    mediaKinds: ['text', 'image', 'video'],
-    maxTextChars: 280,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'oauth',
   },
   {
     id: 'threads',
@@ -135,20 +109,6 @@ export const PLATFORMS: readonly PlatformDef[] = [
     gateNote:
       'Threads publishing needs the threads_content_publish permission — it requires Meta App Review. Until then only Threads testers added to the app can post.',
   },
-  {
-    id: 'pinterest',
-    name: 'Pinterest',
-    availability: 'gated',
-    reason:
-      'Pinterest starts every app on Trial access, where pins are visible only to their creator — Standard access needs a demo video of the OAuth flow.',
-    mediaKinds: ['image', 'video'],
-    maxTextChars: 500,
-    maxHashtags: null,
-    accountKind: 'social_account',
-    connectKind: 'oauth',
-    gateNote:
-      'Pinterest is on Trial access until the app is upgraded to Standard — Trial pins are visible only to their creator.',
-  },
 ];
 
 export function platformDef(id: string): PlatformDef | null {
@@ -156,9 +116,9 @@ export function platformDef(id: string): PlatformDef | null {
 }
 
 /** True when the platform has a publisher in this codebase (operational
- * or gated). 'x' has no publisher (paid-only API). Removed platforms
- * (Reddit, Telegram, Bluesky, Mastodon, Discord, WordPress, Google
- * Business Profile — 2026-12-02) are not in the registry at all. */
+ * or gated). Removed platforms (Reddit, Telegram, Bluesky, Mastodon,
+ * Discord, WordPress, Google Business Profile — 2026-12-02; LinkedIn,
+ * X, Pinterest — 2026-12-05) are not in the registry at all. */
 export function isPublishablePlatform(id: string): boolean {
   const def = platformDef(id);
   return def !== null && def.availability !== 'unavailable';

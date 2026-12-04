@@ -34,8 +34,6 @@ import {
   normalizeHashtags,
   validateFacebookFields,
   validateInstagramFields,
-  validateLinkedInFields,
-  validatePinterestFields,
   validateThreadsFields,
   validateTikTokFields,
   validateYouTubeFields,
@@ -272,7 +270,7 @@ type SocialAccountLookup =
   | { ok: false; response: Response };
 
 /**
- * Loads one social_accounts row (YouTube / LinkedIn in P2/P3, the new
+ * Loads one social_accounts row (YouTube in P2, the new
  * platforms in the cross-posting module) for the caller — same scoping
  * as the Instagram helper (legacy user_id, or the resolved workspace
  * in workspace mode). A caller supplied id is never trusted on its
@@ -611,8 +609,8 @@ async function createMultiTargetPost(
     seenPlatforms.add(entry.platform);
 
     // Cross-posting module: unavailable platforms fail with the
-    // registry's honest reason (X is paid-only), and a platform that
-    // cannot take this post kind fails plainly (e.g. Pinterest text).
+    // registry's honest reason, and a platform that cannot take this
+    // post kind fails plainly.
     if (!isPublishablePlatform(entry.platform)) {
       const def = platformDef(entry.platform);
       return Response.json(
@@ -733,43 +731,6 @@ async function createMultiTargetPost(
       continue;
     }
 
-    if (entry.platform === 'linkedin') {
-      const liTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
-      const liCommentary = typeof entry.fields['commentary'] === 'string' ? entry.fields['commentary'] : '';
-      const liHashtags = normalizeHashtags(
-        Array.isArray(entry.fields['hashtags'])
-          ? (entry.fields['hashtags'] as unknown[]).join(' ')
-          : typeof entry.fields['hashtags'] === 'string'
-            ? entry.fields['hashtags']
-            : ''
-      );
-      const liVisibility =
-        typeof entry.fields['visibility'] === 'string' ? entry.fields['visibility'] : 'PUBLIC';
-      const liFieldErrors = validateLinkedInFields({
-        title: liTitle,
-        commentary: liCommentary,
-        hashtags: liHashtags,
-        visibility: liVisibility,
-      });
-      if (liFieldErrors.title) return Response.json({ error: liFieldErrors.title }, { status: 400 });
-      if (liFieldErrors.commentary) return Response.json({ error: liFieldErrors.commentary }, { status: 400 });
-      if (liFieldErrors.hashtags) return Response.json({ error: liFieldErrors.hashtags }, { status: 400 });
-      if (liFieldErrors.visibility) return Response.json({ error: liFieldErrors.visibility }, { status: 400 });
-      const liLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'linkedin');
-      if (!liLookup.ok) return liLookup.response;
-      resolved.push({
-        platform: 'linkedin',
-        socialAccountId: liLookup.account.id,
-        fields: {
-          title: liTitle,
-          commentary: liCommentary,
-          hashtags: liHashtags,
-          visibility: liVisibility as 'PUBLIC' | 'CONNECTIONS',
-        },
-        workspaceId: liLookup.workspaceId,
-      });
-      continue;
-    }
 
     if (entry.platform === 'tiktok') {
       const ttTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
@@ -809,38 +770,6 @@ async function createMultiTargetPost(
       continue;
     }
 
-    if (entry.platform === 'pinterest') {
-      const pinTitle = asNonEmptyString(entry.fields['title']) ?? input.title;
-      const pinDescription = typeof entry.fields['description'] === 'string' ? entry.fields['description'] : input.globalCaption;
-      const pinBoardId = typeof entry.fields['boardId'] === 'string' ? entry.fields['boardId'] : '';
-      const pinLink = typeof entry.fields['link'] === 'string' ? entry.fields['link'] : '';
-      const pinAltText = typeof entry.fields['altText'] === 'string' ? entry.fields['altText'] : '';
-      const pinErrors = validatePinterestFields({
-        title: pinTitle,
-        description: pinDescription,
-        boardId: pinBoardId,
-        link: pinLink,
-      });
-      if (pinErrors.title) return Response.json({ error: pinErrors.title }, { status: 400 });
-      if (pinErrors.description) return Response.json({ error: pinErrors.description }, { status: 400 });
-      if (pinErrors.boardId) return Response.json({ error: pinErrors.boardId }, { status: 400 });
-      if (pinErrors.link) return Response.json({ error: pinErrors.link }, { status: 400 });
-      const pinLookup = await getSocialAccountForRequest(db, user, request, entry.accountId, 'pinterest');
-      if (!pinLookup.ok) return pinLookup.response;
-      resolved.push({
-        platform: 'pinterest',
-        socialAccountId: pinLookup.account.id,
-        fields: {
-          title: pinTitle,
-          description: pinDescription,
-          boardId: pinBoardId,
-          link: pinLink,
-          altText: pinAltText,
-        },
-        workspaceId: pinLookup.workspaceId,
-      });
-      continue;
-    }
 
     return Response.json({ error: `Platform '${entry.platform}' is not available yet.` }, { status: 400 });
   }

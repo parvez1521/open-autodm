@@ -2,10 +2,11 @@
  * Cross-posting module registry tests: the platform registry is the
  * single source of truth for what each platform can actually do.
  * These tests pin the honest availability table — no platform may
- * silently flip to operational, and X must stay unavailable with a
- * reason. Reddit, Telegram, Bluesky, Mastodon, Discord, WordPress
- * and Google Business Profile were removed 2026-12-02 (owner order)
- * and must stay out of the registry entirely.
+ * silently flip to operational. Reddit, Telegram, Bluesky, Mastodon,
+ * Discord, WordPress and Google Business Profile were removed
+ * 2026-12-02 (owner order); LinkedIn, X and Pinterest were removed
+ * 2026-12-05 (owner order) — all must stay out of the registry
+ * entirely.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -17,19 +18,10 @@ import {
 } from '../src/lib/publish/platforms';
 
 describe('platform registry', () => {
-  it('lists all 8 platforms', () => {
-    expect(PLATFORMS).toHaveLength(8);
+  it('lists all 5 platforms', () => {
+    expect(PLATFORMS).toHaveLength(5);
     const ids = PLATFORMS.map((p) => p.id);
-    for (const id of [
-      'facebook',
-      'instagram',
-      'youtube',
-      'linkedin',
-      'tiktok',
-      'x',
-      'threads',
-      'pinterest',
-    ]) {
+    for (const id of ['facebook', 'instagram', 'youtube', 'tiktok', 'threads']) {
       expect(ids).toContain(id);
     }
   });
@@ -44,18 +36,11 @@ describe('platform registry', () => {
   });
 
   it('marks the approval-gated platforms gated with a reason', () => {
-    for (const id of ['instagram', 'youtube', 'linkedin', 'tiktok', 'threads', 'pinterest']) {
+    for (const id of ['instagram', 'youtube', 'tiktok', 'threads']) {
       const def = platformDef(id);
       expect(def?.availability).toBe('gated');
       expect(def?.reason).toBeTruthy();
     }
-  });
-
-  it('marks X unavailable with the paid-only reason', () => {
-    const def = platformDef('x');
-    expect(def?.availability).toBe('unavailable');
-    expect(def?.reason).toMatch(/paid/i);
-    expect(isPublishablePlatform('x')).toBe(false);
   });
 
   it('has no entry for the removed platforms', () => {
@@ -67,6 +52,9 @@ describe('platform registry', () => {
       'discord',
       'wordpress',
       'google_business',
+      'linkedin',
+      'x',
+      'pinterest',
     ]) {
       expect(platformDef(id)).toBeNull();
       expect(isPublishablePlatform(id)).toBe(false);
@@ -82,14 +70,8 @@ describe('platform registry', () => {
 });
 
 describe('platform media kinds', () => {
-  it('Pinterest takes images and video but not text', () => {
-    expect(platformAcceptsMedia('pinterest', 'image')).toBe(true);
-    expect(platformAcceptsMedia('pinterest', 'video')).toBe(true);
-    expect(platformAcceptsMedia('pinterest', 'text')).toBe(false);
-  });
-
   it('the video-only platforms reject image and text posts', () => {
-    for (const id of ['facebook', 'instagram', 'youtube', 'linkedin', 'tiktok']) {
+    for (const id of ['facebook', 'instagram', 'youtube', 'tiktok']) {
       expect(platformAcceptsMedia(id, 'video')).toBe(true);
       expect(platformAcceptsMedia(id, 'image')).toBe(false);
       expect(platformAcceptsMedia(id, 'text')).toBe(false);

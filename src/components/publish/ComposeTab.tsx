@@ -11,7 +11,6 @@ import { createBrowserClient } from '@/lib/supabase/clients';
 import {
   useFacebookPageOptions,
   useInstagramAccountOptions,
-  usePinterestBoards,
   usePublishAccounts,
   usePublishMedia,
   type PublishMediaItem,
@@ -23,9 +22,6 @@ import {
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_FACEBOOK_TITLE_CHARS,
   MAX_INSTAGRAM_CAPTION_CHARS,
-  MAX_LINKEDIN_COMMENTARY_CHARS,
-  MAX_PINTEREST_DESCRIPTION_CHARS,
-  MAX_PINTEREST_TITLE_CHARS,
   MAX_THREADS_TEXT_CHARS,
   MAX_TIKTOK_TITLE_CHARS,
   MAX_YOUTUBE_DESCRIPTION_CHARS,
@@ -36,7 +32,6 @@ import {
   isScheduleBeyondMediaRetention,
   normalizeHashtags,
   validateImageFile,
-  validatePinterestFields,
   validateThreadsFields,
   validateTikTokFields,
   validateVideoFile,
@@ -113,12 +108,8 @@ function textLimitFor(platform: string, hasMedia: boolean): number | null {
       return MAX_INSTAGRAM_CAPTION_CHARS;
     case 'youtube':
       return MAX_YOUTUBE_DESCRIPTION_CHARS;
-    case 'linkedin':
-      return MAX_LINKEDIN_COMMENTARY_CHARS;
     case 'tiktok':
       return MAX_TIKTOK_TITLE_CHARS;
-    case 'pinterest':
-      return MAX_PINTEREST_DESCRIPTION_CHARS;
     default:
       return null;
   }
@@ -319,13 +310,6 @@ export function ComposeTab() {
             categoryId: eff(platform, 'categoryId', DEFAULT_YOUTUBE_CATEGORY_ID),
             privacy: eff(platform, 'privacy', 'public'),
           };
-        case 'linkedin':
-          return {
-            title: pTitle,
-            commentary: text,
-            hashtags: tags,
-            visibility: eff(platform, 'visibility', 'PUBLIC'),
-          };
         case 'tiktok':
           return {
             title: pTitle,
@@ -336,14 +320,6 @@ export function ComposeTab() {
           };
         case 'threads':
           return { text };
-        case 'pinterest':
-          return {
-            title: pTitle,
-            description: text,
-            boardId: eff(platform, 'boardId', ''),
-            link: eff(platform, 'link', ''),
-            altText: eff(platform, 'altText', ''),
-          };
         default:
           return { text };
       }
@@ -505,19 +481,6 @@ export function ComposeTab() {
           if (e.text) errors[platform] = e.text;
           break;
         }
-        case 'pinterest': {
-          const e = validatePinterestFields({
-            title: pTitle,
-            description: text,
-            boardId: String(fields.boardId ?? ''),
-            link: String(fields.link ?? ''),
-          });
-          if (e.title) errors[platform] = e.title;
-          else if (e.description) errors[platform] = e.description;
-          else if (e.boardId) errors[platform] = e.boardId;
-          else if (e.link) errors[platform] = e.link;
-          break;
-        }
         default:
           break;
       }
@@ -526,7 +489,7 @@ export function ComposeTab() {
       if (limit !== null && countChars(text) > limit) {
         errors[platform] = `Text is ${countChars(text)} characters — the limit for ${platformDef(platform)?.name ?? platform} is ${limit}.`;
       }
-      if ((platform === 'facebook' || platform === 'youtube' || platform === 'linkedin') && !pTitle) {
+      if ((platform === 'facebook' || platform === 'youtube') && !pTitle) {
         errors[platform] = 'Title is required.';
       }
       if (platform === 'youtube' && pTitle.length > MAX_YOUTUBE_TITLE_CHARS) {
@@ -787,7 +750,7 @@ export function ComposeTab() {
             value={title}
             maxLength={MAX_FACEBOOK_TITLE_CHARS}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Post title (used by Facebook, YouTube, TikTok, Pinterest)"
+            placeholder="Post title (used by Facebook, YouTube, TikTok)"
             className={inputClass}
           />
           <p className="mt-1 text-[12px] text-muted-foreground">{title.length}/{MAX_FACEBOOK_TITLE_CHARS} (YouTube and TikTok titles are capped at 100 — the form flags it below if yours is longer)</p>
@@ -939,8 +902,6 @@ function PlatformEditor({
 }) {
   const def = platformDef(platform);
   const name = def?.name ?? platform;
-  // P1-3: board + flair pickers — fetched only when their platform is open.
-  const boardsQuery = usePinterestBoards(platform === 'pinterest');
   const text = eff(platform, 'text', globalCaption);
   const limit = textLimitFor(platform, hasMedia);
   const count = countChars(text);
@@ -1058,27 +1019,7 @@ function PlatformEditor({
           </p>
         </>
       )}
-      {platform === 'linkedin' && (
-        <>
-          {titleField()}
-          {textField('Post text')}
-          <HashtagField platform={platform} eff={eff} setOverride={setOverride} />
-          <div>
-            <label className="mb-1.5 block text-[13px] font-medium">Who can see it</label>
-            <select
-              value={eff(platform, 'visibility', 'PUBLIC')}
-              onChange={(e) => setOverride(platform, 'visibility', e.target.value)}
-              className={inputClass}
-            >
-              <option value="PUBLIC">Anyone (public)</option>
-              <option value="CONNECTIONS">Connections only</option>
-            </select>
-          </div>
-          <p className="text-[13px] leading-relaxed text-muted-foreground">
-            Posts to your personal profile only. LinkedIn access lasts 60 days — when it expires, reconnect and retry.
-          </p>
-        </>
-      )}
+
       {platform === 'tiktok' && (
         <>
           {titleField('Caption')}
@@ -1111,67 +1052,6 @@ function PlatformEditor({
         </>
       )}
       {platform === 'threads' && textField('Post text', 3)}
-      {platform === 'pinterest' && (
-        <>
-          {titleField('Pin title')}
-          {textField('Description')}
-          <div>
-            <label htmlFor="pinterest-board" className="mb-1.5 block text-[13px] font-medium">Board</label>
-            {boardsQuery.data && boardsQuery.data.length > 0 ? (
-              <select
-                id="pinterest-board"
-                value={eff(platform, 'boardId', '')}
-                onChange={(e) => setOverride(platform, 'boardId', e.target.value)}
-                className={inputClass}
-              >
-                <option value="">Choose a board…</option>
-                {boardsQuery.data.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <>
-                <input
-                  type="text"
-                  value={eff(platform, 'boardId', '')}
-                  onChange={(e) => setOverride(platform, 'boardId', e.target.value)}
-                  placeholder="Pinterest board ID (required)"
-                  className={inputClass}
-                />
-                <p className="mt-1 text-[12px] text-muted-foreground">
-                  {boardsQuery.isPending
-                    ? 'Loading your boards…'
-                    : 'Could not load your boards — the board ID is the number at the end of the board URL on pinterest.com.'}
-                </p>
-              </>
-            )}
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Link (optional)</label>
-              <input
-                type="text"
-                value={eff(platform, 'link', '')}
-                onChange={(e) => setOverride(platform, 'link', e.target.value)}
-                placeholder="https://…"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Alt text (optional)</label>
-              <input
-                type="text"
-                value={eff(platform, 'altText', '')}
-                onChange={(e) => setOverride(platform, 'altText', e.target.value)}
-                placeholder="Describe the image"
-                className={inputClass}
-              />
-            </div>
-          </div>
-        </>
-      )}
 
       {error && <p className="text-[13px] text-red-600">{error}</p>}
     </div>

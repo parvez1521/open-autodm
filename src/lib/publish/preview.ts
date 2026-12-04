@@ -10,16 +10,12 @@
 import {
   MAX_FACEBOOK_DESCRIPTION_CHARS,
   MAX_INSTAGRAM_CAPTION_CHARS,
-  MAX_LINKEDIN_COMMENTARY_CHARS,
-  MAX_PINTEREST_DESCRIPTION_CHARS,
-  MAX_PINTEREST_TITLE_CHARS,
   MAX_THREADS_TEXT_CHARS,
   MAX_TIKTOK_TITLE_CHARS,
   MAX_YOUTUBE_DESCRIPTION_CHARS,
   MAX_YOUTUBE_TITLE_CHARS,
   buildFacebookDescription,
   buildInstagramCaption,
-  buildLinkedInCommentary,
 } from '@/lib/publish/fields';
 
 export interface PlatformPreviewData {
@@ -55,12 +51,8 @@ export function previewTextLimit(platform: string): number | null {
       return MAX_INSTAGRAM_CAPTION_CHARS;
     case 'youtube':
       return MAX_YOUTUBE_DESCRIPTION_CHARS;
-    case 'linkedin':
-      return MAX_LINKEDIN_COMMENTARY_CHARS;
     case 'tiktok':
       return MAX_TIKTOK_TITLE_CHARS;
-    case 'pinterest':
-      return MAX_PINTEREST_DESCRIPTION_CHARS;
     default:
       return null;
   }
@@ -73,8 +65,6 @@ export function previewTitleLimit(platform: string): number | null {
       return MAX_YOUTUBE_TITLE_CHARS;
     case 'tiktok':
       return MAX_TIKTOK_TITLE_CHARS;
-    case 'pinterest':
-      return MAX_PINTEREST_TITLE_CHARS;
     default:
       return null;
   }
@@ -112,14 +102,8 @@ export function previewTextFor(
       text = asString(fields['description']);
       tags = asTags(fields['tags']);
       break;
-    case 'linkedin':
-      text = buildLinkedInCommentary(asString(fields['commentary']), asTags(fields['hashtags']));
-      break;
     case 'tiktok':
       text = '';
-      break;
-    case 'pinterest':
-      text = asString(fields['description']);
       break;
     default:
       text = asString(fields['text']) || asString(fields['caption']) || asString(fields['content']);
@@ -149,8 +133,6 @@ export function previewAspectFor(platform: string, postKind: 'video' | 'image' |
     case 'instagram':
     case 'tiktok':
       return 'aspect-[9/16]';
-    case 'pinterest':
-      return postKind === 'image' ? 'aspect-[2/3]' : 'aspect-[9/16]';
     case 'threads':
       return 'aspect-square';
     case 'facebook':
@@ -165,7 +147,6 @@ export function previewKindLabel(platform: string, postKind: 'video' | 'image' |
   if (platform === 'instagram' && postKind === 'video') return 'Reel';
   if (platform === 'youtube' && postKind === 'video') return 'Video';
   if (platform === 'tiktok') return 'Video';
-  if (platform === 'pinterest') return 'Pin';
   if (postKind === 'image') return 'Image post';
   if (postKind === 'text') return 'Text post';
   return 'Video post';

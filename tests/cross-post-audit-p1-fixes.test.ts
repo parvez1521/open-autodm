@@ -20,18 +20,12 @@ vi.mock('@/lib/env', () => ({
 
 
 
-import { fetchPinterestBoards } from '../src/hooks/usePublish';
-
-describe('P1-3 board picker fetcher', () => {
-  it('fetchPinterestBoards hits GET /pinterest/boards and returns boards', async () => {
-    mockSendWorkspaceRequest.mockResolvedValueOnce({
-      boards: [{ id: 'b1', name: 'Ideas' }],
-    });
-    const boards = await fetchPinterestBoards({ kind: 'legacy' } as never);
-    expect(boards).toEqual([{ id: 'b1', name: 'Ideas' }]);
-    expect(mockSendWorkspaceRequest.mock.calls[0]![1]).toBe('/pinterest/boards');
+describe('P1-3 board picker removed with Pinterest (2026-12-05)', () => {
+  it('usePublish no longer exports a Pinterest boards hook', async () => {
+    const mod = (await import('../src/hooks/usePublish')) as Record<string, unknown>;
+    expect('usePinterestBoards' in mod).toBe(false);
+    expect('fetchPinterestBoards' in mod).toBe(false);
   });
-
 });
 
 import { MEDIA_RETENTION_DAYS, isScheduleBeyondMediaRetention } from '../src/lib/publish/fields';

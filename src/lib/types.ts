@@ -353,15 +353,14 @@ export interface JobQueueRow {
  * add publishers without touching the shared types (the DB CHECK in
  * migration 20261130000001 already lists the same set).
  *
- * Cross-posting module (2026-11-30): the full set. 'tiktok' and 'x' were
- * already listed (no publisher); 'threads' and 'pinterest' are added
- * by the module. 'x' stays unavailable (paid-only API) — see
- * src/lib/publish/platforms.ts for the per-platform verdict.
+ * Cross-posting module (2026-11-30): the full set. 'threads' was
+ * added by the module.
  *
  * Removed 2026-12-02 (owner order): 'reddit', 'telegram', 'bluesky',
  * 'mastodon', 'discord', 'wordpress', 'google_business'.
+ * Removed 2026-12-05 (owner order): 'linkedin', 'x', 'pinterest'.
  */
-export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest';
+export type CrossPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'tiktok' | 'threads';
 
 export type CrossPostDraftStatus = 'draft' | 'ready' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed';
 export type CrossPostTargetStatus = 'pending' | 'processing' | 'published' | 'failed';
@@ -405,17 +404,6 @@ export interface CrossPostYouTubeFields {
   privacy: 'public' | 'unlisted' | 'private';
 }
 
-/** LinkedIn target fields (P3). Personal profile only. */
-export interface CrossPostLinkedInFields {
-  /** Video title (shown with the media, max 100 chars). */
-  title: string;
-  /** Post text, without hashtags. */
-  commentary: string;
-  /** Hashtags without the '#' (appended to the commentary at publish). */
-  hashtags: string[];
-  /** PUBLIC | CONNECTIONS. */
-  visibility: 'PUBLIC' | 'CONNECTIONS';
-}
 
 /** TikTok target fields (cross-posting module, gated). Direct Post. */
 export interface CrossPostTikTokFields {
@@ -447,25 +435,10 @@ export interface CrossPostThreadsFields {
   _containerId?: string;
 }
 
-/** Pinterest target fields (cross-posting module, gated). */
-export interface CrossPostPinterestFields {
-  /** Pin title (≤ 100 chars). */
-  title: string;
-  /** Pin description (≤ 500 chars). */
-  description: string;
-  /** Board id to pin to. */
-  boardId: string;
-  /** Destination URL. */
-  link?: string;
-  /** Alt text for the media. */
-  altText?: string;
-}
 
-/** A connected YouTube / LinkedIn account (social_accounts table,
+/** A connected YouTube account (social_accounts table,
  * migration 20261130000002). Tokens are AES-256-GCM encrypted and
- * never logged. YouTube refresh tokens do not expire unless revoked;
- * LinkedIn member tokens expire after 60 days and must be
- * reconnected (LinkedIn issues no refresh token for member tokens).
+ * never logged. YouTube refresh tokens do not expire unless revoked.
  *
  * Cross-posting module (2026-11-30): the table also holds the new
  * platforms. `metadata` carries provider-specific config that does
@@ -474,7 +447,7 @@ export interface SocialAccountRow {
   id: string;
   user_id: string;
   workspace_id: string | null;
-  platform: 'youtube' | 'linkedin' | 'tiktok' | 'x' | 'threads' | 'pinterest';
+  platform: 'youtube' | 'tiktok' | 'threads';
   platform_user_id: string;
   display_name: string | null;
   avatar_url: string | null;
@@ -541,7 +514,7 @@ export interface CrossPostTargetRow {
    * social_accounts row id for later platforms. No FK by design. */
   social_account_id: string;
   status: CrossPostTargetStatus;
-  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | CrossPostLinkedInFields | CrossPostTikTokFields | CrossPostThreadsFields | CrossPostPinterestFields | Record<string, unknown>;
+  fields: CrossPostFacebookFields | CrossPostInstagramFields | CrossPostYouTubeFields | CrossPostTikTokFields | CrossPostThreadsFields | Record<string, unknown>;
   platform_post_id: string | null;
   platform_post_url: string | null;
   error_message: string | null;

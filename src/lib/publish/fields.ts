@@ -263,54 +263,6 @@ export function validateYouTubeFields(input: {
   return errors;
 }
 
-// ── LinkedIn (P3) ───────────────────────────────────────────────────────────
-
-export const MAX_LINKEDIN_COMMENTARY_CHARS = 3000;
-export const MAX_LINKEDIN_TITLE_CHARS = 100;
-export const MAX_LINKEDIN_HASHTAGS = 30;
-
-export const LINKEDIN_VISIBILITY_VALUES = ['PUBLIC', 'CONNECTIONS'] as const;
-export type LinkedInVisibility = (typeof LINKEDIN_VISIBILITY_VALUES)[number];
-
-/** Commentary with hashtags appended (blank line between, like Instagram). */
-export function buildLinkedInCommentary(commentary: string, hashtags: string[]): string {
-  const base = commentary.trim();
-  const tags = hashtags.map((t) => `#${t.replace(/^#/, '')}`).join(' ');
-  if (!tags) return base;
-  return base ? `${base}\n\n${tags}` : tags;
-}
-
-export interface LinkedInFieldErrors {
-  title?: string;
-  commentary?: string;
-  hashtags?: string;
-  visibility?: string;
-}
-
-/** Returns field errors (empty object = valid). */
-export function validateLinkedInFields(input: {
-  title: string;
-  commentary: string;
-  hashtags: string[];
-  visibility: string;
-}): LinkedInFieldErrors {
-  const errors: LinkedInFieldErrors = {};
-  if (!input.title.trim()) errors.title = 'Title is required.';
-  else if (input.title.trim().length > MAX_LINKEDIN_TITLE_CHARS) {
-    errors.title = `Title must be ${MAX_LINKEDIN_TITLE_CHARS} characters or fewer.`;
-  }
-  const combined = buildLinkedInCommentary(input.commentary, input.hashtags);
-  if (combined.length > MAX_LINKEDIN_COMMENTARY_CHARS) {
-    errors.commentary = `Post text with hashtags must be ${MAX_LINKEDIN_COMMENTARY_CHARS} characters or fewer.`;
-  }
-  if (input.hashtags.length > MAX_LINKEDIN_HASHTAGS) {
-    errors.hashtags = `At most ${MAX_LINKEDIN_HASHTAGS} hashtags.`;
-  }
-  if (!(LINKEDIN_VISIBILITY_VALUES as readonly string[]).includes(input.visibility)) {
-    errors.visibility = 'Choose Public or Connections.';
-  }
-  return errors;
-}
 
 // ── Cross-posting module: new platforms ────────────────────────────────────
 // Pure validators, same pattern as the P0–P3 validators above. Limits come
@@ -318,9 +270,6 @@ export function validateLinkedInFields(input: {
 
 export const MAX_TIKTOK_TITLE_CHARS = 2200;
 export const MAX_THREADS_TEXT_CHARS = 500;
-export const MAX_PINTEREST_TITLE_CHARS = 100;
-export const MAX_PINTEREST_DESCRIPTION_CHARS = 500;
-export const MAX_X_TEXT_CHARS = 280;
 
 export const TIKTOK_PRIVACY_VALUES = [
   'PUBLIC_TO_EVERYONE',
@@ -366,54 +315,7 @@ export function validateThreadsFields(input: { text: string }): ThreadsFieldErro
   return errors;
 }
 
-export interface PinterestFieldErrors {
-  title?: string;
-  description?: string;
-  boardId?: string;
-  link?: string;
-}
 
-/** Pinterest pin (title ≤ 100, description ≤ 500, board required). */
-export function validatePinterestFields(input: {
-  title: string;
-  description: string;
-  boardId: string;
-  link: string;
-}): PinterestFieldErrors {
-  const errors: PinterestFieldErrors = {};
-  if (!input.title.trim()) errors.title = 'Title is required.';
-  else if (input.title.trim().length > MAX_PINTEREST_TITLE_CHARS) {
-    errors.title = `Title must be ${MAX_PINTEREST_TITLE_CHARS} characters or fewer.`;
-  }
-  if (input.description.length > MAX_PINTEREST_DESCRIPTION_CHARS) {
-    errors.description = `Description must be ${MAX_PINTEREST_DESCRIPTION_CHARS} characters or fewer.`;
-  }
-  if (!input.boardId.trim()) errors.boardId = 'Choose a board.';
-  if (input.link.trim()) {
-    try {
-      const url = new URL(input.link.trim());
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') errors.link = 'Link must start with http:// or https://.';
-    } catch {
-      errors.link = 'Link must be a valid URL.';
-    }
-  }
-  return errors;
-}
-
-export interface XFieldErrors {
-  text?: string;
-}
-
-/** X post text (≤ 280 chars). Validation only — publishing is
- * unavailable (paid-only API), so the create route rejects X targets. */
-export function validateXFields(input: { text: string }): XFieldErrors {
-  const errors: XFieldErrors = {};
-  if (!input.text.trim()) errors.text = 'Post text is required.';
-  else if (input.text.length > MAX_X_TEXT_CHARS) {
-    errors.text = `Post must be ${MAX_X_TEXT_CHARS} characters or fewer.`;
-  }
-  return errors;
-}
 
 /** Storage path for a draft's video: {userId}/{draftId}/{safe-name}.
  * The first segment is the owner's id — the bucket's RLS policy only
@@ -475,9 +377,7 @@ export interface PlatformMediaLimits {
 export const PLATFORM_MEDIA_LIMITS: Record<string, PlatformMediaLimits> = {
   instagram: { videoMinDurationSec: 3, videoMaxDurationSec: 900, videoVerticalOnly: true },
   tiktok: { videoMinDurationSec: 3, videoMaxDurationSec: 600, videoVerticalOnly: true },
-  pinterest: { videoMinDurationSec: 4, videoMaxDurationSec: 900, imageMinWidth: 600 },
   threads: { videoMaxDurationSec: 300 },
-  linkedin: { videoMinDurationSec: 3, videoMaxDurationSec: 600 },
 };
 
 export interface MediaMeta {

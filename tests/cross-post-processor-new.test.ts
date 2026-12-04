@@ -20,8 +20,6 @@ const mocks = vi.hoisted(() => ({
   uploadYouTubeVideo: vi.fn(),
   assertYouTubeDailyCap: vi.fn(),
   refreshYouTubeAccessToken: vi.fn(),
-  publishLinkedInVideo: vi.fn(),
-  linkedinPersonUrn: vi.fn(),
   refreshTikTokAccessToken: vi.fn(),
   initTikTokVideoPublish: vi.fn(),
   getTikTokPublishStatus: vi.fn(),
@@ -29,8 +27,6 @@ const mocks = vi.hoisted(() => ({
   createThreadsContainer: vi.fn(),
   getThreadsContainerStatus: vi.fn(),
   publishThreadsContainer: vi.fn(),
-  refreshPinterestAccessToken: vi.fn(),
-  publishPinterestPin: vi.fn(),
   fakeDb: null as unknown as FakeDb,
 }));
 
@@ -51,8 +47,6 @@ vi.mock('../src/lib/env', () => ({
     TIKTOK_CLIENT_SECRET: 'tt-secret',
     THREADS_CLIENT_ID: 'th-id',
     THREADS_CLIENT_SECRET: 'th-secret',
-    PINTEREST_CLIENT_ID: 'pin-id',
-    PINTEREST_CLIENT_SECRET: 'pin-secret',
   }),
 }));
 vi.mock('../src/lib/facebook/publish', () => ({
@@ -87,12 +81,6 @@ vi.mock('../src/lib/youtube/publish', () => ({
 vi.mock('../src/lib/youtube/oauth', () => ({
   refreshYouTubeAccessToken: mocks.refreshYouTubeAccessToken,
 }));
-vi.mock('../src/lib/linkedin/publish', () => ({
-  publishLinkedInVideo: mocks.publishLinkedInVideo,
-}));
-vi.mock('../src/lib/linkedin/oauth', () => ({
-  linkedinPersonUrn: mocks.linkedinPersonUrn,
-}));
 vi.mock('../src/lib/tiktok/oauth', () => ({
   refreshTikTokAccessToken: mocks.refreshTikTokAccessToken,
 }));
@@ -107,12 +95,6 @@ vi.mock('../src/lib/threads/publish', () => ({
   createThreadsContainer: mocks.createThreadsContainer,
   getThreadsContainerStatus: mocks.getThreadsContainerStatus,
   publishThreadsContainer: mocks.publishThreadsContainer,
-}));
-vi.mock('../src/lib/pinterest/oauth', () => ({
-  refreshPinterestAccessToken: mocks.refreshPinterestAccessToken,
-}));
-vi.mock('../src/lib/pinterest/publish', () => ({
-  publishPinterestPin: mocks.publishPinterestPin,
 }));
 
 import { processCrossPostJob } from '../src/lib/publish/processCrossPostJob';
@@ -259,13 +241,12 @@ beforeEach(() => {
   mocks.createThreadsContainer.mockResolvedValue({ containerId: 'cont-1' });
   mocks.getThreadsContainerStatus.mockResolvedValue({ status: 'FINISHED' });
   mocks.publishThreadsContainer.mockResolvedValue({ mediaId: 'media-1' });
-  mocks.publishPinterestPin.mockResolvedValue({ pinId: 'pin-1', postUrl: 'https://www.pinterest.com/pin/pin-1/' });
 });
 
 
 
 
-describe('processCrossPostJob — TikTok / Threads / Pinterest', () => {
+describe('processCrossPostJob — TikTok / Threads', () => {
   function videoDraft(): Row {
     return baseDraft({ post_kind: 'video', storage_path: 'user-1/draft-1/clip.mp4', video_url: MEDIA_URL, file_size_bytes: 12345 });
   }
@@ -298,17 +279,15 @@ describe('processCrossPostJob — TikTok / Threads / Pinterest', () => {
     expect(updatesFor(db, 'cross_post_targets')).toContainEqual(expect.objectContaining({ status: 'published' }));
   });
 
-  it('publishes a Pinterest pin to the chosen board', async () => {
+  it('fails a Pinterest target terminally with the not-available reason', async () => {
     const db = setupDb(
       baseTarget({ platform: 'pinterest', fields: { title: 'Pin', description: 'Desc', boardId: 'board-1' } }),
       baseDraft({ post_kind: 'image', storage_path: 'user-1/draft-1/pic.jpg', video_url: IMAGE_URL, file_size_bytes: 5000 }),
       baseAccount({ platform: 'pinterest', platform_user_id: 'alice', access_token_encrypted: 'enc-pin-token' })
     );
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
-    expect(mocks.publishPinterestPin).toHaveBeenCalledWith(
-      expect.objectContaining({ accessToken: 'pin-token', boardId: 'board-1', mediaUrl: IMAGE_URL, title: 'Pin' })
-    );
-    expect(updatesFor(db, 'cross_post_targets')).toContainEqual(expect.objectContaining({ status: 'published' }));
+    const failed = updatesFor(db, 'cross_post_targets').find((u) => u.status === 'failed');
+    expect(String(failed?.error_message)).toBe("Platform 'pinterest' is not available yet.");
   });
 
 });
@@ -327,12 +306,12 @@ describe('processCrossPostJob — idempotency and unknown platforms', () => {
     );
   });
 
-  it('fails an X target terminally with the paid-only reason', async () => {
+  it('fails an X target terminally with the not-available reason', async () => {
     const db = setupDb(baseTarget({ platform: 'x' }), baseDraft(), baseAccount());
     await processCrossPostJob({ kind: 'cross_post', targetId: TARGET_ID, draftId: DRAFT_ID });
     expect(mocks.initTikTokVideoPublish).not.toHaveBeenCalled();
     const failed = updatesFor(db, 'cross_post_targets').find((u) => u.status === 'failed');
-    expect(String(failed?.error_message)).toMatch(/paid/i);
+    expect(String(failed?.error_message)).toBe("Platform 'x' is not available yet.");
   });
 
   it('fails terminally when the account is disconnected', async () => {

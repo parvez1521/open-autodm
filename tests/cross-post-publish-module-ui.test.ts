@@ -3,11 +3,12 @@
  * (2026-11-30).
  *
  * The selector must render availability from the registry
- * (src/lib/publish/platforms.ts), never hard-coded labels: X is
- * unavailable, Facebook is operational, and the gated platforms
- * show "Coming Soon" with the registry reason. The seven platforms
+ * (src/lib/publish/platforms.ts), never hard-coded labels:
+ * Facebook is operational, and the gated platforms show
+ * "Coming Soon" with the registry reason. The seven platforms
  * removed 2026-12-02 (Reddit, Telegram, Bluesky, Mastodon, Discord,
- * WordPress, Google Business Profile) are not rendered at all.
+ * WordPress, Google Business Profile) and the three removed
+ * 2026-12-05 (LinkedIn, X, Pinterest) are not rendered at all.
  * The repo's vitest config has tsconfig jsx: preserve, so a .tsx
  * component cannot be imported directly — same pattern as
  * tests/admin-panel.test.ts: esbuild-transform the component source
@@ -82,18 +83,9 @@ describe('PlatformSelector availability comes from the registry', () => {
     }
   });
 
-  it('renders all 8 platforms', () => {
+  it('renders all 5 platforms', () => {
     const html = renderSelector('text');
-    for (const name of [
-      'Facebook',
-      'Instagram',
-      'YouTube',
-      'LinkedIn',
-      'TikTok',
-      'X',
-      'Threads',
-      'Pinterest',
-    ]) {
+    for (const name of ['Facebook', 'Instagram', 'YouTube', 'TikTok', 'Threads']) {
       expect(html).toContain(name);
     }
     for (const name of [
@@ -104,20 +96,13 @@ describe('PlatformSelector availability comes from the registry', () => {
       'Discord',
       'WordPress',
       'Google Business Profile',
+      'LinkedIn',
+      'X',
+      'Pinterest',
     ]) {
       expect(html).not.toContain(name);
     }
   });
-
-  it('X shows Not available with name + badge only and is disabled', () => {
-    const html = renderSelector('text');
-    expect(html).toContain('Not available');
-    expect(html).not.toContain('X posting is paid-only');
-    const xIndex = html.indexOf('aria-label="Post to X"');
-    expect(xIndex).toBeGreaterThan(-1);
-    expect(html.slice(Math.max(0, xIndex - 200), xIndex + 60)).toContain('disabled');
-  });
-
 
   it('Facebook shows Operational', () => {
     const html = renderSelector('text');
@@ -133,17 +118,6 @@ describe('PlatformSelector availability comes from the registry', () => {
     expect(html).not.toContain('threads_content_publish');
     expect(html).not.toContain('GOOGLE_CLIENT_ID');
     expect(html).not.toContain('App Review');
-  });
-
-  it('X never shows Coming Soon', () => {
-    const html = renderSelector('text');
-    for (const platform of ['X']) {
-      const idx = html.indexOf(`>${platform}<`);
-      expect(idx).toBeGreaterThan(-1);
-      const slice = html.slice(idx, idx + 200);
-      expect(slice).toContain('Not available');
-      expect(slice).not.toContain('Coming Soon');
-    }
   });
 
   it('AccountsTab offers no Connect button for an unconfigured gated platform', () => {
@@ -200,7 +174,7 @@ describe('PlatformSelector availability comes from the registry', () => {
     expect(html).toContain('#0866FF'); // Facebook tile
     expect(html).toContain('#FF0069'); // Instagram tile
     expect(html).toContain('#FF0000'); // YouTube tile
-    expect(html).toContain('#0A66C2'); // LinkedIn tile
+    expect(html).toContain('#000000'); // TikTok / Threads black tiles
   });
 });
 

@@ -44,8 +44,8 @@ describe('previewAspectFor (P1-10)', () => {
     expect(previewAspectFor('tiktok', 'video')).toBe('aspect-[9/16]');
   });
 
-  it('uses 2:3 for Pinterest images and square for Threads', () => {
-    expect(previewAspectFor('pinterest', 'image')).toBe('aspect-[2/3]');
+  it('falls back to the default aspect for a removed platform, square for Threads', () => {
+    expect(previewAspectFor('pinterest', 'image')).toBe('aspect-video');
     expect(previewAspectFor('threads', 'image')).toBe('aspect-square');
   });
 
@@ -58,7 +58,7 @@ describe('previewAspectFor (P1-10)', () => {
 describe('previewKindLabel (P1-10)', () => {
   it('labels an Instagram video a Reel', () => {
     expect(previewKindLabel('instagram', 'video')).toBe('Reel');
-    expect(previewKindLabel('pinterest', 'image')).toBe('Pin');
+    expect(previewKindLabel('pinterest', 'image')).toBe('Image post');
     expect(previewKindLabel('threads', 'text')).toBe('Text post');
   });
 });

@@ -38,18 +38,13 @@ import {
 } from '@/lib/instagram/publish';
 import { refreshYouTubeAccessToken } from '@/lib/youtube/oauth';
 import { uploadYouTubeVideo, assertYouTubeDailyCap } from '@/lib/youtube/publish';
-import { publishLinkedInVideo } from '@/lib/linkedin/publish';
-import { linkedinPersonUrn } from '@/lib/linkedin/oauth';
 import { refreshTikTokAccessToken } from '@/lib/tiktok/oauth';
 import { initTikTokVideoPublish, getTikTokPublishStatus } from '@/lib/tiktok/publish';
 import { refreshThreadsAccessToken } from '@/lib/threads/oauth';
 import { createThreadsContainer, getThreadsContainerStatus, publishThreadsContainer } from '@/lib/threads/publish';
-import { refreshPinterestAccessToken } from '@/lib/pinterest/oauth';
-import { publishPinterestPin } from '@/lib/pinterest/publish';
 import {
   buildFacebookDescription,
   buildInstagramCaption,
-  buildLinkedInCommentary,
   buildYouTubeDescription,
   crossPostImagePublicUrl,
   crossPostPublicUrl,
@@ -62,8 +57,6 @@ import type {
   CrossPostFacebookFields,
   CrossPostInstagramFields,
   CrossPostJobPayload,
-  CrossPostLinkedInFields,
-  CrossPostPinterestFields,
   CrossPostPlatform,
   CrossPostTargetRow,
   CrossPostThreadsFields,
@@ -210,11 +203,13 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
     throw new Error(`Cross-post draft ${payload.draftId} not found`);
   }
 
-  // P1 adds Instagram; P2/P3 add YouTube/LinkedIn the same way.
-  // Cross-posting module adds TikTok, Threads, Pinterest. 'x' has
-  // no publisher — it fails closed with the registry's honest reason.
+  // P1 adds Instagram; P2 adds YouTube the same way. The
+  // cross-posting module adds TikTok and Threads. A target for a
+  // removed platform falls through to the not-available branch
+  // below and fails closed with the registry's honest reason.
   // (Reddit, Telegram, Bluesky, Mastodon, Discord, WordPress and
-  // Google Business Profile were removed 2026-12-02.)
+  // Google Business Profile were removed 2026-12-02; LinkedIn, X
+  // and Pinterest were removed 2026-12-05.)
   if (targetRow.platform === 'instagram') {
     await processInstagramTarget(db, targetRow, draftRow, payload);
     return;
@@ -223,20 +218,12 @@ export async function processCrossPostJob(payload: CrossPostJobPayload): Promise
     await processYouTubeTarget(db, targetRow, draftRow, payload);
     return;
   }
-  if (targetRow.platform === 'linkedin') {
-    await processLinkedInTarget(db, targetRow, draftRow, payload);
-    return;
-  }
   if (targetRow.platform === 'tiktok') {
     await processTikTokTarget(db, targetRow, draftRow);
     return;
   }
   if (targetRow.platform === 'threads') {
     await processThreadsTarget(db, targetRow, draftRow);
-    return;
-  }
-  if (targetRow.platform === 'pinterest') {
-    await processPinterestTarget(db, targetRow, draftRow);
     return;
   }
   if (targetRow.platform !== 'facebook') {
@@ -735,127 +722,9 @@ async function processYouTubeTarget(
   await rollupDraftStatus(db, draftRow.id);
 }
 
-/**
- * LinkedIn target (P3, 2026-11-30): register upload → stream bytes →
- * create the post on the member's personal profile (/rest/posts).
- *
- * Idempotency: a platform_post_id already stored means the post was
- * created in an earlier attempt, so it is marked published without
- * re-posting. Member tokens last 60 days and LinkedIn issues NO
- * refresh token for them — an expired token fails terminally with a
- * reconnect prompt (no refresh attempt, no retry loop). A 401 from
- * the API means the token was revoked: same terminal outcome.
- */
-async function processLinkedInTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow,
-  _payload: CrossPostJobPayload
-): Promise<void> {
-  const env = getEnv();
-
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-
-  // Idempotency level 1: an earlier attempt already posted it.
-  if (targetRow.platform_post_id) {
-    await db
-      .from('cross_post_targets')
-      .update({
-        status: 'published',
-        platform_post_url: `https://www.linkedin.com/feed/update/${targetRow.platform_post_id}`,
-        published_at: new Date().toISOString(),
-        error_message: null,
-      })
-      .eq('id', targetRow.id);
-    debugLog('worker', 'info', 'cross_post_published', 'ok',
-      `Cross-post already published to LinkedIn - shareUrn=${targetRow.platform_post_id}`,
-      { targetId: targetRow.id, draftId: draftRow.id });
-    await rollupDraftStatus(db, draftRow.id);
-    return;
-  }
-
-  const { data: accountRow, error: accountError } = await db
-    .from('social_accounts')
-    .select('*')
-    .eq('id', targetRow.social_account_id)
-    .maybeSingle<SocialAccountRow>();
-  if (accountError || !accountRow || !accountRow.is_active || accountRow.platform !== 'linkedin') {
-    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn account is no longer connected. Reconnect it on the Cross Posting page and try again.');
-    return;
-  }
-  if (accountRow.user_id !== draftRow.user_id) {
-    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn account does not belong to this post.');
-    return;
-  }
-  const accountWorkspaceId = (accountRow as SocialAccountRow & { workspace_id?: string | null }).workspace_id ?? null;
-  if (draftRow.workspace_id && accountWorkspaceId && draftRow.workspace_id !== accountWorkspaceId) {
-    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn account belongs to a different workspace.');
-    return;
-  }
-
-  // No refresh token exists for LinkedIn member tokens — expiry is
-  // terminal, with a reconnect prompt.
-  const tokenExpired = accountRow.token_expires_at
-    ? new Date(accountRow.token_expires_at).getTime() <= Date.now()
-    : true;
-  if (tokenExpired) {
-    await markTargetFailed(db, targetRow, draftRow, 'LinkedIn access expired (member tokens last 60 days). Reconnect the account on the Cross Posting page and try again.');
-    return;
-  }
-
-  const accessToken = decrypt(accountRow.access_token_encrypted, env.TOKEN_ENCRYPTION_KEY);
-  const fields = targetRow.fields as CrossPostLinkedInFields;
-  const videoUrl = draftRow.video_url ?? crossPostPublicUrl(draftRow.storage_path ?? '');
-
-  let result;
-  try {
-    result = await publishLinkedInVideo({
-      accessToken,
-      personUrn: linkedinPersonUrn(accountRow.platform_user_id),
-      videoUrl,
-      fileSizeBytes: draftRow.file_size_bytes,
-      mimeType: mimeTypeForVideoPath(draftRow.storage_path ?? ''),
-      title: fields.title ?? draftRow.title,
-      commentary: buildLinkedInCommentary(fields.commentary ?? '', fields.hashtags ?? []),
-      visibility: fields.visibility ?? 'PUBLIC',
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'LinkedIn post failed';
-    // 401 = revoked token (reconnect prompt); 400/403 = bad metadata
-    // or missing scope — both non-retryable. A 5xx or network error
-    // is transient and the engine retries it.
-    if (/LinkedIn (video upload|post creation|upload registration) failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'LinkedIn access was revoked or expired. Reconnect the account on the Cross Posting page and try again.');
-      return;
-    }
-    if (/LinkedIn (video upload|post creation|upload registration) failed: (400|403)/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-
-  await db
-    .from('cross_post_targets')
-    .update({
-      status: 'published',
-      platform_post_id: result.shareUrn,
-      platform_post_url: result.postUrl,
-      published_at: new Date().toISOString(),
-      error_message: null,
-    })
-    .eq('id', targetRow.id);
-  debugLog('worker', 'info', 'cross_post_published', 'ok',
-    `Cross-post published to LinkedIn - shareUrn=${result.shareUrn}`,
-    { targetId: targetRow.id, draftId: draftRow.id });
-  await logCrossPostAttempt(db, targetRow, draftRow, 'published', { postUrl: result.postUrl, apiResponse: { platform_post_id: result.shareUrn } });
-  await rollupDraftStatus(db, draftRow.id);
-}
 
 /* ── Cross-posting module: new platforms (2026-11-30) ────────────────────
- * One branch per new platform, same pattern as YouTube/LinkedIn above:
+ * One branch per new platform, same pattern as YouTube above:
  * tenant checks → token decrypt (refresh when the provider issues a
  * refresh token) → idempotency via platform_post_id → call the lib →
  * terminal (4xx) vs transient (5xx/network) classification → rollup.
@@ -940,8 +809,8 @@ function isTerminalPlatformError(message: string): boolean {
 }
 
 /**
- * Refreshes an OAuth access token when expired (TikTok / Pinterest —
- * the providers that issue a refresh token). Returns the
+ * Refreshes an OAuth access token when expired (TikTok — the
+ * provider that issues a refresh token). Returns the
  * access token, or null after marking the target failed. A revoked
  * refresh token fails terminally with a reconnect prompt; a transient
  * refresh failure throws so the engine retries.
@@ -1228,83 +1097,6 @@ async function processThreadsTarget(
     const message = err instanceof Error ? err.message : 'Threads publish failed';
     if (/failed: 401/.test(message)) {
       await markTargetFailed(db, targetRow, draftRow, 'Threads access was revoked. Reconnect the account on the Cross Posting page and try again.');
-      return;
-    }
-    if (isTerminalPlatformError(message)) {
-      await markTargetFailed(db, targetRow, draftRow, message);
-      return;
-    }
-    throw err;
-  }
-}
-
-/**
- * Pinterest target (cross-posting module, gated): one POST creates the
- * pin. Image or video; a text-only draft fails terminally (a pin
- * needs media). Access token 30 days, rotating refresh token 60 days.
- *
- * Gate: Trial access pins are visible only to their creator — Standard
- * access (demo video) is needed before pins go public.
- */
-async function processPinterestTarget(
-  db: SupabaseClient,
-  targetRow: CrossPostTargetRow,
-  draftRow: CrossPostDraftRow
-): Promise<void> {
-  const env = getEnv();
-  if (targetRow.status === 'pending') {
-    await db.from('cross_post_targets').update({ status: 'processing' }).eq('id', targetRow.id);
-  }
-  if (targetRow.platform_post_id) {
-    await markTargetPublished(db, targetRow, draftRow, targetRow.platform_post_id, targetRow.platform_post_url);
-    return;
-  }
-  const accountRow = await resolveSocialAccount(db, targetRow, draftRow, 'pinterest', 'Pinterest');
-  if (!accountRow) return;
-  if (draftRow.post_kind === 'text') {
-    await markTargetFailed(db, targetRow, draftRow, 'Pinterest pins need an image or video.');
-    return;
-  }
-  if (!env.PINTEREST_CLIENT_ID || !env.PINTEREST_CLIENT_SECRET) {
-    await markTargetFailed(db, targetRow, draftRow, 'Pinterest is not configured yet — PINTEREST_CLIENT_ID / PINTEREST_CLIENT_SECRET are missing.');
-    return;
-  }
-  const accessToken = await refreshAccessTokenIfExpired(
-    db,
-    targetRow,
-    draftRow,
-    accountRow,
-    env,
-    async () => {
-      const refreshToken = decrypt(accountRow.refresh_token_encrypted!, env.TOKEN_ENCRYPTION_KEY);
-      const refreshed = await refreshPinterestAccessToken(refreshToken, env.PINTEREST_CLIENT_ID!, env.PINTEREST_CLIENT_SECRET!);
-      return { accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token ?? null, expiresIn: refreshed.expires_in };
-    },
-    'Pinterest'
-  );
-  if (!accessToken) return;
-  const fields = targetRow.fields as CrossPostPinterestFields;
-  const mediaUrl = draftMediaUrl(draftRow);
-  if (!mediaUrl) {
-    await markTargetFailed(db, targetRow, draftRow, 'Pinterest media is missing.');
-    return;
-  }
-  try {
-    const result = await publishPinterestPin({
-      accessToken,
-      boardId: fields.boardId,
-      mediaUrl,
-      mediaKind: draftRow.post_kind === 'image' ? 'image' : 'video',
-      title: fields.title ?? draftRow.title,
-      description: fields.description ?? draftRow.global_caption ?? '',
-      link: fields.link ?? null,
-      altText: fields.altText,
-    });
-    await markTargetPublished(db, targetRow, draftRow, result.pinId, result.postUrl, { platform_post_id: result.pinId });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Pinterest pin failed';
-    if (/failed: 401/.test(message)) {
-      await markTargetFailed(db, targetRow, draftRow, 'Pinterest access was revoked. Reconnect the account on the Cross Posting page and try again.');
       return;
     }
     if (isTerminalPlatformError(message)) {

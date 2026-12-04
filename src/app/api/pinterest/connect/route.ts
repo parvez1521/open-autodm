@@ -14,6 +14,7 @@
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { buildPinterestOAuthUrl } from '@/lib/pinterest/oauth';
+import { platformDef } from '@/lib/publish/platforms';
 import { signOAuthState } from '@/lib/instagram/oauth';
 import { signOAuthStateWithPkce } from '@/lib/publish/pkce';
 import { requirePublishAccountRole } from '@/lib/publish/workspaceRoleGate';
@@ -24,6 +25,13 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
+
+  // Removed 2026-12-05 (owner order): Pinterest is no longer a Cross
+  // Posting platform. The route file stays, but the registry no longer
+  // lists it, so it answers 404 instead of starting OAuth.
+  if (!platformDef('pinterest')) {
+    return Response.json({ error: 'Pinterest is no longer available for cross-posting.' }, { status: 404 });
+  }
 
   // P1-6: starting an OAuth connect needs owner/admin in workspace mode.
   const gate = await requirePublishAccountRole(request, user.id);

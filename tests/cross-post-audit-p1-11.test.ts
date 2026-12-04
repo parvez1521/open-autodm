@@ -35,9 +35,8 @@ describe('validateMediaForPlatform (P1-11)', () => {
   });
 
 
-  it('rejects a narrow image for Pinterest (600px minimum width)', () => {
-    const errors = validateMediaForPlatform('pinterest', 'image', smallImage);
-    expect(errors.some((e) => e.includes('600px'))).toBe(true);
+  it('has no media limits for a removed platform (Pinterest)', () => {
+    expect(validateMediaForPlatform('pinterest', 'image', smallImage)).toEqual([]);
   });
 
   it('skips unknown metadata instead of failing it', () => {

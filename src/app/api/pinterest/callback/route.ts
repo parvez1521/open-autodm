@@ -18,11 +18,20 @@ import { getAppUrl, getEnv } from '@/lib/env';
 import { verifyOAuthState } from '@/lib/instagram/oauth';
 import { codeVerifierFromState } from '@/lib/publish/pkce';
 import { PINTEREST_SCOPES, exchangePinterestCodeForTokens, getPinterestUser } from '@/lib/pinterest/oauth';
+import { platformDef } from '@/lib/publish/platforms';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request): Promise<Response> {
+
+  // Removed 2026-12-05 (owner order): Pinterest is no longer a Cross
+  // Posting platform. The route file stays, but the registry no longer
+  // lists it, so it answers 404 instead of starting OAuth.
+  if (!platformDef('pinterest')) {
+    return Response.json({ error: 'Pinterest is no longer available for cross-posting.' }, { status: 404 });
+  }
+
   const url = new URL(request.url);
   const appUrl = getAppUrl(request);
   const publishRedirect = (params: string): Response =>

@@ -21,7 +21,7 @@ import { ApiError } from '@/lib/api/client';
 
 /** Platforms that connect by pasting credentials (POST /api/publish/accounts). */
 /** Platforms that connect through their own OAuth connect route. */
-const OAUTH_PLATFORMS = ['tiktok', 'threads', 'pinterest', 'youtube', 'linkedin'] as const;
+const OAUTH_PLATFORMS = ['tiktok', 'threads', 'youtube'] as const;
 
 
 

@@ -1,9 +1,9 @@
 /**
- * GET /api/social-accounts — lists the caller's connected YouTube /
- * LinkedIn accounts (social_accounts, P2/P3 2026-11-30) for the
- * Publish page account pickers. Never returns tokens.
+ * GET /api/social-accounts — lists the caller's connected YouTube
+ * accounts (social_accounts, P2 2026-11-30) for the Publish page
+ * account pickers. Never returns tokens.
  *
- * ?platform=youtube | linkedin (optional — no filter returns all).
+ * ?platform=youtube (optional — no filter returns all).
  */
 
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
@@ -26,7 +26,7 @@ export async function GET(request: Request): Promise<Response> {
     .eq('user_id', user.id)
     .eq('is_active', true)
     .order('connected_at', { ascending: false });
-  if (platform === 'youtube' || platform === 'linkedin') query = query.eq('platform', platform);
+  if (platform === 'youtube') query = query.eq('platform', platform);
 
   const { data, error } = await query;
   if (error) return Response.json({ error: error.message }, { status: 500 });

@@ -4,15 +4,15 @@
  * GET  — list the caller's connected accounts (tokens are never
  *        returned to the browser).
  * POST — token-based account connect. No platform currently connects
- *        by pasted token: OAuth platforms (TikTok, Threads, Pinterest,
- *        YouTube, LinkedIn) connect through their own OAuth routes,
+ *        by pasted token: OAuth platforms (TikTok, Threads, YouTube)
+ *        connect through their own OAuth routes,
  *        and Facebook/Instagram through the dashboard — POST rejects
  *        them with a plain pointer instead of accepting a pasted
  *        token that would never work.
  *
  * Secrets are AES-256-GCM encrypted with TOKEN_ENCRYPTION_KEY and
- * stored in social_accounts (same as the YouTube/LinkedIn OAuth
- * callbacks). A reconnect re-activates a disconnected row.
+ * stored in social_accounts (same as the YouTube OAuth callback).
+ * A reconnect re-activates a disconnected row.
  */
 
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
@@ -71,8 +71,6 @@ function asString(value: unknown): string {
  * (otherwise the button would lead nowhere). */
 const OAUTH_CLIENT_VARS: Record<string, [string, string]> = {
   youtube: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
-  linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
-  pinterest: ['PINTEREST_CLIENT_ID', 'PINTEREST_CLIENT_SECRET'],
   tiktok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
   threads: ['THREADS_CLIENT_ID', 'THREADS_CLIENT_SECRET'],
 };
@@ -128,13 +126,7 @@ export async function POST(request: Request): Promise<Response> {
   const def = platformDef(platform);
 
   if (!def || !TOKEN_PLATFORMS.includes(platform)) {
-    if (platform === 'x') {
-      return Response.json(
-        { error: 'X is paid-only ($0.015 per post) and cannot be connected on the free plan.' },
-        { status: 400 }
-      );
-    }
-    if (['tiktok', 'threads', 'pinterest', 'youtube', 'linkedin'].includes(platform)) {
+    if (['tiktok', 'threads', 'youtube'].includes(platform)) {
       return Response.json(
         { error: `${def?.name ?? platform} connects through OAuth — use its connect button on the Cross Posting page.` },
         { status: 400 }

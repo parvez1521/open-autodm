@@ -14,6 +14,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
 import { listPinterestBoards, refreshPinterestAccessToken } from '@/lib/pinterest/oauth';
+import { platformDef } from '@/lib/publish/platforms';
 import type { SocialAccountRow } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -24,6 +25,14 @@ const logger = createLogger('api:pinterest-boards');
 export async function GET(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
+
+  // Removed 2026-12-05 (owner order): Pinterest is no longer a Cross
+  // Posting platform. The route file stays, but the registry no longer
+  // lists it, so it answers 404 instead of starting OAuth.
+  if (!platformDef('pinterest')) {
+    return Response.json({ error: 'Pinterest is no longer available for cross-posting.' }, { status: 404 });
+  }
+
   const db = createServiceClient();
 
   const { data: account, error: accountError } = await db

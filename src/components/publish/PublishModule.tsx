@@ -107,7 +107,7 @@ export function PublishModule() {
               {showClassic ? 'Hide the classic video publisher' : 'Show the classic video publisher'}
             </button>
             <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              The original video-only publisher for Facebook, Instagram, YouTube and LinkedIn — kept as it was.
+              The original video-only publisher for Facebook, Instagram and YouTube — kept as it was.
             </p>
             {showClassic && (
               <div className="mt-5 border-t border-border pt-5">

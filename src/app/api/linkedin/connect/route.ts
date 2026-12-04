@@ -20,6 +20,7 @@
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { buildLinkedInOAuthUrl } from '@/lib/linkedin/oauth';
+import { platformDef } from '@/lib/publish/platforms';
 import { signOAuthState } from '@/lib/instagram/oauth';
 
 export const runtime = 'nodejs';
@@ -28,6 +29,13 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
+
+  // Removed 2026-12-05 (owner order): LinkedIn is no longer a Cross
+  // Posting platform. The route file stays, but the registry no longer
+  // lists it, so it answers 404 instead of starting OAuth.
+  if (!platformDef('linkedin')) {
+    return Response.json({ error: 'LinkedIn is no longer available for cross-posting.' }, { status: 404 });
+  }
 
   const env = getEnv();
   const clientId = env.LINKEDIN_CLIENT_ID;

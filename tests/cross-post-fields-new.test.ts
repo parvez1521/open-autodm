@@ -7,7 +7,6 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  validatePinterestFields,
   validateThreadsFields,
   validateTikTokFields,
 } from '../src/lib/publish/fields';
@@ -37,30 +36,4 @@ describe('validateThreadsFields', () => {
   });
 });
 
-describe('validatePinterestFields', () => {
-  it('accepts a pin with title, description and board', () => {
-    expect(
-      validatePinterestFields({ title: 'Pin', description: 'Desc', boardId: 'board-1', link: '' })
-    ).toEqual({});
-  });
-
-  it('requires a board and caps title/description', () => {
-    expect(
-      validatePinterestFields({ title: 'Pin', description: 'D', boardId: '', link: '' }).boardId
-    ).toBeTruthy();
-    expect(
-      validatePinterestFields({ title: 'x'.repeat(101), description: 'D', boardId: 'b', link: '' }).title
-    ).toBeTruthy();
-    expect(
-      validatePinterestFields({ title: 'T', description: 'x'.repeat(501), boardId: 'b', link: '' })
-        .description
-    ).toBeTruthy();
-  });
-
-  it('rejects a non-URL link', () => {
-    expect(
-      validatePinterestFields({ title: 'T', description: 'D', boardId: 'b', link: 'not-a-url' }).link
-    ).toBeTruthy();
-  });
-});
 
