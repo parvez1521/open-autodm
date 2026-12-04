@@ -818,7 +818,8 @@ export default function LandingPage({
                                             </span>
                                             <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
                                                 More accounts, custom limits and priority
-                                                support — Creator Studio included.
+                                                support — Creator Studio and text-to-speech
+                                                included, Cross Posting coming soon.
                                             </span>
                                             <button
                                                 type="button"
@@ -862,6 +863,8 @@ export default function LandingPage({
                                                 <span>{plan.limits.activeAutomations === null ? "Unlimited automations" : `${plan.limits.activeAutomations} active automations`}</span>
                                                 <span>{plan.limits.dmsPerMonth === null ? "Unlimited" : plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs / month</span>
                                                 <span>{plan.id === "free" ? "Creator Studio (limited)" : "Creator Studio included"}</span>
+                                                <span>Text-to-speech included</span>
+                                                <span>Cross Posting — Coming Soon</span>
                                             </span>
                                             <span className="mt-auto pt-4">
                                                 <ArrowRight className="h-4 w-4 text-muted-foreground" />

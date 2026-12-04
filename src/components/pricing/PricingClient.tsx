@@ -203,11 +203,11 @@ const DIMENSIONS: { label: string; value: (plan: Plan, trialAvailable: boolean) 
   },
   {
     label: "Cross Posting",
-    // Owner order, 2026-12-02: Facebook is live now; Instagram,
-    // YouTube, LinkedIn and the rest are coming soon — never claim
-    // a gated platform is live. No plan gate on the publish
-    // routes, so the same value on every plan, Free included.
-    value: () => "Included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon",
+    // Owner order, 2026-12-04: the public pricing page says
+    // "Coming Soon" — the section is admin-only gated for
+    // non-owners, so Coming Soon is the honest public wording
+    // (supersedes the 2026-12-02 "Facebook live now" line).
+    value: () => "Coming Soon",
   },
   {
     label: "Voiceover (text-to-speech)",
@@ -238,8 +238,10 @@ function studioFact(plan: Plan): string {
 /**
  * The column's SHORT key-facts list (owner de-clutter instruction,
  * 2026-11-08 ~19:38 IST): accounts, auto DMs, automations, Studio
- * — never more than five lines. Everything else lives in the
- * comparison table below the columns.
+ * — one short line per feature. Owner order, 2026-12-04: text-to-
+ * speech and Cross Posting (Coming Soon) join the list — a visitor
+ * reads the column first, so both belong here, not only in the
+ * comparison table below. Everything else lives in that table.
  */
 function keyFacts(plan: Plan): string[] {
   const accounts = plan.limits.instagramAccounts;
@@ -252,13 +254,17 @@ function keyFacts(plan: Plan): string[] {
       ? "Unlimited automations"
       : `${plan.limits.activeAutomations} active automations`,
     studioFact(plan),
+    "Text-to-speech included",
+    "Cross Posting — Coming Soon",
   ];
 }
 
-/** Enterprise keeps three short facts of its own (all limits custom). */
+/** Enterprise keeps five short facts of its own (all limits custom). */
 const ENTERPRISE_FACTS: readonly string[] = [
   "Custom accounts, seats and volumes",
   "Creator Studio included",
+  "Text-to-speech included",
+  "Cross Posting — Coming Soon",
   "Priority support",
 ];
 

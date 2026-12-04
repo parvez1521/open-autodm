@@ -281,7 +281,7 @@ export const PLANS: readonly Plan[] = [
       'Everything in Free, with higher allowances',
       'Public comment replies and follow-up messages',
       'Creator Studio included',
-      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
+      'Cross posting — Coming Soon',
     ],
   },
   {
@@ -319,7 +319,7 @@ export const PLANS: readonly Plan[] = [
       'Everything in Starter, for creators running several accounts',
       'Flow-graph automations, Traffic Guard, analytics',
       'Creator Studio included',
-      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
+      'Cross posting — Coming Soon',
     ],
   },
   {
@@ -357,7 +357,7 @@ export const PLANS: readonly Plan[] = [
       'Everything in Growth, with room for five accounts',
       'Workspace-level subscription, member roles (owner/admin/member)',
       'Creator Studio included',
-      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
+      'Cross posting — Coming Soon',
     ],
   },
   {
@@ -396,7 +396,7 @@ export const PLANS: readonly Plan[] = [
       'Custom limits — accounts, seats and volumes agreed with you',
       'Priority support',
       'Creator Studio included',
-      'Cross posting included — Facebook live now; Instagram, YouTube, LinkedIn and more coming soon',
+      'Cross posting — Coming Soon',
     ],
   },
 ] as const;
