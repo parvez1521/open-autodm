@@ -388,3 +388,72 @@ describe('redesign motion + platform logos (source pins)', () => {
     }
   });
 });
+
+describe('add another account (source pins)', () => {
+  const readSrc = (rel: string): string =>
+    readFileSync(path.resolve(process.cwd(), 'src', rel), 'utf8');
+
+  it('AccountsTab shows "Add another" once a platform has a connected account', () => {
+    const src = readSrc('components/publish/AccountsTab.tsx');
+    // The count comes from the same data the Compose picker lists:
+    // social_accounts for OAuth platforms, the FB/IG option hooks
+    // for Pages/accounts.
+    expect(src).toContain('connectedCount');
+    expect(src).toContain('useFacebookPageOptions');
+    expect(src).toContain('useInstagramAccountOptions');
+    expect(src).toContain('accounts.filter((a) => a.platform === platform && a.is_active)');
+    // Gated + operational OAuth cards relabel the button once an
+    // account exists; Facebook/Instagram keep their Settings route,
+    // relabelled. First connect keeps the old labels.
+    expect(src).toContain('Add another ${def.name} account');
+    expect(src).toContain('Add another account in Settings');
+    expect(src).toContain('Connect ${def.name}');
+    expect(src).toContain('Connect in Settings');
+    // The connected card says how many accounts exist (one line).
+    expect(src).toContain('account${count === 1 ? \'\' : \'s\'} connected.');
+  });
+
+  it('starting "add another" calls the same OAuth connect route as a first connect', () => {
+    const src = readSrc('components/publish/AccountsTab.tsx');
+    // One handler for both labels — the add-another button starts
+    // the platform's normal OAuth connect flow, so the callback
+    // upserts a second row instead of needing a new route.
+    expect(src).toContain('Add another ${def.name} account');
+    expect(src).toContain('onClick={() => onConnectOAuth(def.id)}');
+    // Disconnect / reconnect behaviour is untouched.
+    expect(src).toContain('onDisconnect(account.id)');
+    expect(src).toContain('onReconnect(account.platform)');
+  });
+
+  it('a second connected account appears in the Accounts list and the Compose picker', () => {
+    const tabSrc = readSrc('components/publish/AccountsTab.tsx');
+    // The list renders every connected row, not just the first.
+    expect(tabSrc).toContain('accounts.map((account)');
+    const composeSrc = readSrc('components/publish/ComposeTab.tsx');
+    // The per-platform picker lists ALL active accounts for the
+    // platform — a second account is pickable, not hidden.
+    expect(composeSrc).toContain('.filter((a) => a.platform === platform && a.is_active)');
+    // Backend: every OAuth callback upserts on
+    // (platform, platform_user_id), so a second distinct account
+    // is a new row instead of overwriting the first.
+    for (const platform of ['youtube', 'tiktok', 'threads']) {
+      const cb = readSrc(`app/api/${platform}/callback/route.ts`);
+      expect(cb).toContain("onConflict: 'platform,platform_user_id'");
+    }
+    // The ownership check only blocks ANOTHER user's account.
+    expect(readSrc('lib/publish/socialAccountOwnership.ts')).toContain('data.user_id !== userId');
+    // YouTube lets you pick a different Google account on the
+    // second connect (prompt=consent, no login_hint pinning).
+    const ytOAuth = readSrc('lib/youtube/oauth.ts');
+    expect(ytOAuth).toContain("prompt: 'consent'");
+    expect(ytOAuth).not.toContain('login_hint');
+  });
+
+  it('the Connected badge follows the add-another state', () => {
+    const src = readSrc('components/publish/AccountsTab.tsx');
+    // A connected platform reads "Connected" on its card (same
+    // override the Compose tiles use), not "Coming Soon".
+    expect(src).toContain('<AvailabilityBadge availability={def.availability} connected />');
+    expect(src).toContain('<AvailabilityBadge availability={def.availability} connected={count > 0} />');
+  });
+});

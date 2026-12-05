@@ -8,7 +8,12 @@ import {
   sendWorkspaceRequest,
   workspaceRequestScopeFromSelection,
 } from '@/lib/tenancy/clientRequest';
-import { usePublishAccounts, usePublishConfiguredPlatforms } from '@/hooks/usePublish';
+import {
+  useFacebookPageOptions,
+  useInstagramAccountOptions,
+  usePublishAccounts,
+  usePublishConfiguredPlatforms,
+} from '@/hooks/usePublish';
 import { PLATFORMS, platformDef } from '@/lib/publish/platforms';
 import { motion, AnimatePresence } from 'motion/react';
 import { EASE_OUT } from '@/lib/motion/presets';
@@ -38,6 +43,26 @@ export function AccountsTab() {
   // only offers its Connect button once its app is set up.
   const configuredQuery = usePublishConfiguredPlatforms();
   const configured = configuredQuery.data ?? {};
+  // Facebook Pages + Instagram accounts live in their own tables
+  // (not social_accounts) — the same option hooks the Compose
+  // picker uses, so the "add another" label can never disagree
+  // with the picker.
+  const pagesQuery = useFacebookPageOptions();
+  const instagramQuery = useInstagramAccountOptions();
+  const pages = pagesQuery.data ?? [];
+  const instagramAccounts = instagramQuery.data ?? [];
+
+  /** Active connected accounts per platform — the same counts the
+   * Compose picker sees. Active only: a soft-disconnected row is
+   * not a usable account, so it does not count toward "another". */
+  const connectedCount = useCallback(
+    (platform: string): number => {
+      if (platform === 'facebook') return pages.length;
+      if (platform === 'instagram') return instagramAccounts.length;
+      return accounts.filter((a) => a.platform === platform && a.is_active).length;
+    },
+    [accounts, pages, instagramAccounts]
+  );
 
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
@@ -281,17 +306,24 @@ export function AccountsTab() {
         <h2 className="text-[15px] font-semibold">Connect a platform</h2>
         {PLATFORMS.map((def) => {
           if (def.id === 'facebook' || def.id === 'instagram') {
+            // Add-another (owner, 2026-12-05): Settings lets you
+            // connect as many Pages/accounts as you need, so once
+            // one is connected this card says so and offers to add
+            // another instead of a first-time connect.
+            const count = connectedCount(def.id);
             return (
               <StaggerItem key={def.id}>
               <div className="rounded-xl border border-border bg-card p-4 space-y-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} />
+                  <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} connected={count > 0} />
                 </p>
                 <p className="text-[13px] leading-relaxed text-muted-foreground">
-                  {def.name} connects through the dashboard, not here.
+                  {count > 0
+                    ? `${count} account${count === 1 ? '' : 's'} connected — add another in Settings.`
+                    : `${def.name} connects through the dashboard, not here.`}
                 </p>
                 <Link href="/settings" className={secondaryButtonClass}>
-                  Connect in Settings
+                  {count > 0 ? 'Add another account in Settings' : 'Connect in Settings'}
                 </Link>
               </div>
               </StaggerItem>
@@ -315,20 +347,33 @@ export function AccountsTab() {
           // internal (see platforms.ts). Once the OAuth client vars
           // ARE set (configured), the Connect button appears: the
           // platform is past "coming soon" and ready to connect. No
-          // badge on that card — "Coming Soon" next to a working
-          // Connect button would contradict it, and "Operational" is
-          // only honest once an account is connected and a post lands.
+          // badge on that card while nothing is connected —
+          // "Coming Soon" next to a working Connect button would
+          // contradict it. Once an account IS connected the card
+          // shows the Connected badge instead (see the configured
+          // branch below), matching the Compose tiles.
           if (def.availability === 'gated') {
             const isOAuthPlatform = (OAUTH_PLATFORMS as readonly string[]).includes(def.id);
             if (isOAuthPlatform && configured[def.id] === true) {
+              // Add-another (owner, 2026-12-05): the OAuth flow
+              // already supports a second account — the callback
+              // upserts per channel, and YouTube's prompt=consent
+              // lets you pick a different Google account — the
+              // button just never said so. Once one is connected
+              // it reads "Add another" and the card shows the
+              // Connected badge.
+              const count = connectedCount(def.id);
               return (
                 <StaggerItem key={def.id}>
                 <div className="rounded-xl border border-border bg-card p-4 space-y-2">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <PlatformLogo platform={def.id} size={24} /> {def.name}
+                    {count > 0 && <AvailabilityBadge availability={def.availability} connected />}
                   </p>
                   <p className="text-[13px] leading-relaxed text-muted-foreground">
-                    Ready to connect — your app is set up.
+                    {count > 0
+                      ? `${count} account${count === 1 ? '' : 's'} connected.`
+                      : 'Ready to connect — your app is set up.'}
                   </p>
                   <button
                     type="button"
@@ -336,7 +381,11 @@ export function AccountsTab() {
                     disabled={busyPlatform === def.id}
                     className={secondaryButtonClass}
                   >
-                    {busyPlatform === def.id ? 'Connecting…' : `Connect ${def.name}`}
+                    {busyPlatform === def.id
+                      ? 'Connecting…'
+                      : count > 0
+                        ? `Add another ${def.name} account`
+                        : `Connect ${def.name}`}
                   </button>
                 </div>
                 </StaggerItem>
@@ -354,20 +403,32 @@ export function AccountsTab() {
           }
           // OAuth platforms. Gated platforms never reach this branch
           // (handled above) — only an operational OAuth platform
-          // offers a Connect button here.
+          // offers a Connect button here. Same add-another rule as
+          // the gated card: once an account is connected the button
+          // offers another instead of a first connect.
+          const count = connectedCount(def.id);
           return (
             <StaggerItem key={def.id}>
             <div className="rounded-xl border border-border bg-card p-4 space-y-2">
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} />
+                <PlatformLogo platform={def.id} size={24} /> {def.name} <AvailabilityBadge availability={def.availability} connected={count > 0} />
               </p>
+              {count > 0 && (
+                <p className="text-[13px] leading-relaxed text-muted-foreground">
+                  {count} account{count === 1 ? '' : 's'} connected.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => onConnectOAuth(def.id)}
                 disabled={busyPlatform === def.id}
                 className={secondaryButtonClass}
               >
-                {busyPlatform === def.id ? 'Connecting…' : `Connect ${def.name}`}
+                {busyPlatform === def.id
+                  ? 'Connecting…'
+                  : count > 0
+                    ? `Add another ${def.name} account`
+                    : `Connect ${def.name}`}
               </button>
             </div>
             </StaggerItem>
