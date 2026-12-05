@@ -296,9 +296,22 @@ function KeywordInput({ keywords, onChange, anyMode, onAnyModeChange, copy }: {
 }
 
 /* ─── Card editor ─── */
+/* Card buttons (2026-12-05, owner): same default-open rule as the text
+ * editor — the link is the main thing. A fresh card shows one empty
+ * draft button row without writing anything until the user types;
+ * the draft id stays the stored id so the input keeps focus. */
+const DRAFT_CARD_BUTTON_ID = "draft-card-1";
+
 function CardEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<DMResponse>) => void }) {
     const [sizeError, setSizeError] = useState("");
     const buttons = res.cardButtons ?? [];
+    const [showBtn, setShowBtn] = useState(true);
+    // No button stored yet: show one empty draft row without writing
+    // anything until the user types. Removing the last button hides
+    // the rows again ("Add" brings the draft back).
+    const visibleButtons = showBtn
+        ? (buttons.length > 0 ? buttons : [{ id: DRAFT_CARD_BUTTON_ID, title: "", link: "" }])
+        : [];
 
     const handleFile = (file: File | undefined) => {
         setSizeError("");
@@ -312,10 +325,25 @@ function CardEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
         reader.readAsDataURL(file);
     };
 
-    const addBtn = () => onUpdate({ cardButtons: [...buttons, { id: randomId(), title: "Learn more", link: "" }] });
-    const updateBtn = (id: string, patch: Partial<CardButton>) =>
+    const addBtn = () => {
+        if (!showBtn) { setShowBtn(true); return; }
+        onUpdate({ cardButtons: [...buttons, { id: randomId(), title: "Learn more", link: "" }] });
+    };
+    const updateBtn = (id: string, patch: Partial<CardButton>) => {
+        // Typing in the draft row stores it under the draft id (same
+        // as the text editor) so the row keeps its key — and focus —
+        // after the first keystroke.
+        if (id === DRAFT_CARD_BUTTON_ID && buttons.length === 0) {
+            onUpdate({ cardButtons: [{ id: DRAFT_CARD_BUTTON_ID, title: patch.title ?? "", link: patch.link ?? "" }] });
+            return;
+        }
         onUpdate({ cardButtons: buttons.map(b => b.id === id ? { ...b, ...patch } : b) });
-    const removeBtn = (id: string) => onUpdate({ cardButtons: buttons.filter(b => b.id !== id) });
+    };
+    const removeBtn = (id: string) => {
+        const next = buttons.filter(b => b.id !== id);
+        if (id === DRAFT_CARD_BUTTON_ID || next.length === 0) setShowBtn(false);
+        onUpdate({ cardButtons: next });
+    };
 
     return (
         <div className="space-y-3">
@@ -361,7 +389,7 @@ function CardEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
                     )}
                 </div>
                 <div className="space-y-1.5">
-                    {buttons.map(btn => (
+                    {visibleButtons.map(btn => (
                         <div key={btn.id} className="flex gap-1.5">
                             <input value={btn.title} onChange={e => updateBtn(btn.id, { title: e.target.value })} placeholder="Button label" className={inputCls} />
                             <input value={btn.link} onChange={e => updateBtn(btn.id, { link: e.target.value })} placeholder="https://" className={inputCls} />
@@ -390,7 +418,11 @@ function TextEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
         ? [{ id: "legacy", title: res.buttonTitle ?? "", link: res.buttonLink }]
         : [];
     const buttons = storedButtons.length > 0 ? storedButtons : legacyButton;
-    const [showBtn, setShowBtn] = useState(buttons.length > 0);
+    // Link open by default (2026-12-05, owner): the link is the main
+    // thing — the link goes here. The first link-button row is visible
+    // on every text response, fresh or stored. Removing the last
+    // button hides the section again ("Add link button" brings it back).
+    const [showBtn, setShowBtn] = useState(true);
     // First visit to the block (no button stored yet): show one empty
     // draft row without writing anything until the user types.
     const visibleButtons = showBtn

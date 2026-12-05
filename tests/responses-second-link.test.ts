@@ -152,6 +152,19 @@ describe('second link button: editor UI', () => {
     expect(step).toContain('DRAFT_LINK_BUTTON_ID');
   });
 
+  it('link fields are open by default on every text response (2026-12-05)', () => {
+    // The link is the main thing: a fresh, legacy or AI-drafted
+    // response shows the first link-button row with no click. The
+    // section only hides again when the last button is removed.
+    expect(step).toContain('const [showBtn, setShowBtn] = useState(true);');
+    expect(step).toContain('if (next.length === 0) setShowBtn(false);');
+  });
+
+  it('a fresh card response also shows its first button row by default', () => {
+    expect(step).toContain('DRAFT_CARD_BUTTON_ID');
+    expect(step).toContain('visibleButtons.map(btn => (');
+  });
+
   it('the phone preview renders every resolved button, not just the first', () => {
     const preview = readSrc('components/automations/new-flow/steps/PhoneComponents.tsx');
     expect(preview).toContain('getTextLinkButtons(resp).map');
