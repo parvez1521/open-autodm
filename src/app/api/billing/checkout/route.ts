@@ -79,6 +79,11 @@ import {
   BillingPersistenceError,
 } from "@/lib/billing/persistence";
 import { createPerUserRateLimiter } from "@/lib/studio/groq";
+import {
+  hasPaidBeforeSubscription,
+  priceForFirstMonth,
+  type ActiveOffer,
+} from "@/lib/billing/offers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -198,8 +203,9 @@ export async function POST(request: Request): Promise<Response> {
   const plan = getPlan(planId as PlanId);
   const price = plan.prices[currency];
   // Monthly-only (the guard above has already refused 'annual').
-  const amountMinor = price.monthlyMinor;
-  if (amountMinor <= 0) {
+  // The zero check runs on the CATALOGUE price: a plan with no
+  // price is not purchasable with or without an offer.
+  if (price.monthlyMinor <= 0) {
     return Response.json(
       {
         ok: false,
@@ -267,8 +273,9 @@ export async function POST(request: Request): Promise<Response> {
   // trigger): a workspace with an existing row in another currency
   // must finish/cancel that subscription first — refuse here, before
   // any provider order exists.
+  let existingSub: Awaited<ReturnType<typeof getWorkspaceSubscription>> = null;
   try {
-    const existingSub = await getWorkspaceSubscription(db, workspaceId);
+    existingSub = await getWorkspaceSubscription(db, workspaceId);
     if (existingSub && existingSub.currency !== currency) {
       return Response.json(
         {
@@ -290,6 +297,23 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  // Offer (Christmas / New Year 2026, owner 2026-12-05): 25% off
+  // the FIRST paid month only — computed SERVER-SIDE from the real
+  // date window and the workspace's paid history, never from a
+  // client param, query string or cookie. A workspace that has
+  // already paid once (subscription row amountMinor > 0 — the
+  // trial writes 0, a payment writes the paid amount) renews at
+  // FULL price even inside a window; a first purchase — new
+  // signup or trial-to-paid conversion — discounts inside the
+  // window. The discounted amount is what the provider order and
+  // the billing_orders record both carry, so the webhook later
+  // resolves the same figure.
+  const firstMonth = priceForFirstMonth(plan, currency, new Date(), {
+    firstPaidPurchase: !hasPaidBeforeSubscription(existingSub),
+  });
+  const amountMinor = firstMonth.amountMinor;
+  const offer: ActiveOffer | null = firstMonth.offer;
+
   if (active.providerId === "cashfree") {
     return cashfreeCheckout({
       request,
@@ -299,6 +323,7 @@ export async function POST(request: Request): Promise<Response> {
       period,
       currency,
       amountMinor,
+      offer,
       workspaceId,
       customerPhone: customerPhone!,
       customerEmail: user.email,
@@ -364,6 +389,10 @@ export async function POST(request: Request): Promise<Response> {
       planId: plan.id,
       period,
       workspaceId,
+      // The offer applied to THIS first month (null outside a
+      // window or on a renewal) — the panel shows it back so the
+      // buyer sees the discount that was actually charged.
+      offer,
     });
   } catch (err) {
     if (err instanceof RazorpayApiError) {
@@ -399,6 +428,8 @@ interface CashfreeCheckoutArgs {
   period: BillingPeriod;
   currency: CurrencyCode;
   amountMinor: number;
+  /** The offer applied to this first month (null when none). */
+  offer: ActiveOffer | null;
   workspaceId: string;
   customerPhone: string;
   customerEmail: string | undefined;
@@ -481,6 +512,9 @@ async function cashfreeCheckout(args: CashfreeCheckoutArgs): Promise<Response> {
       planId: plan.id,
       period,
       workspaceId,
+      // The offer applied to THIS first month (null outside a
+      // window or on a renewal) — see the Razorpay branch.
+      offer: args.offer,
     });
   } catch (err) {
     if (err instanceof CashfreeApiError) {

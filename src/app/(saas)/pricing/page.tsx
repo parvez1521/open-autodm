@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { readBillingFlags } from "@/lib/billing/flags";
 import { resolveActiveBillingProvider } from "@/lib/billing/activeProvider";
+import { getActiveOffer } from "@/lib/billing/offers";
 import {
   PRICING_DESCRIPTION,
   PRICING_TITLE,
@@ -86,6 +87,15 @@ export default async function PricingPage({
   const params = await searchParams;
   const welcome = params.welcome === "1";
 
+  // Offer (Christmas / New Year 2026): the active window is
+  // evaluated SERVER-side at request time (server clock, IST
+  // windows in lib/billing/offers.ts) and passed down — the banner
+  // and discounted prices render only while a window is active,
+  // and nothing shows before 15 Dec. The checkout route applies
+  // the same engine, so the page can never advertise a discount
+  // checkout would refuse.
+  const activeOffer = getActiveOffer(new Date());
+
   // SoftwareApplication JSON-LD (SEO fix, 2026-12-01): schema.ts
   // documents this entity as reused on /, /auto-dm and /pricing,
   // but the pricing page never rendered it — fixed here so search
@@ -93,7 +103,7 @@ export default async function PricingPage({
   return (
     <>
       <JsonLd data={softwareApplicationJsonLd()} />
-      <PricingClient checkoutLive={checkoutLive} trialAvailable={trialAvailable} welcome={welcome} />
+      <PricingClient checkoutLive={checkoutLive} trialAvailable={trialAvailable} welcome={welcome} activeOffer={activeOffer} />
     </>
   );
 }

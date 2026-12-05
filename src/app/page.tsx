@@ -1,6 +1,7 @@
 import NextDynamic from "next/dynamic";
 import { readBillingFlags } from "@/lib/billing/flags";
 import { resolveActiveBillingProvider } from "@/lib/billing/activeProvider";
+import { getActiveOffer } from "@/lib/billing/offers";
 
 /**
  * Homepage — server wrapper (billing-copy audit P2 + P3a,
@@ -55,5 +56,12 @@ export default async function HomePage() {
   // different, so the page gets both booleans.
   const trialAvailable = flags.billingEnabled;
 
-  return <LandingPage checkoutLive={checkoutLive} trialAvailable={trialAvailable} />;
+  // Offer (Christmas / New Year 2026): the active window,
+  // evaluated server-side at request time — the homepage banner
+  // and discounted pricing-column prices render only while a
+  // window is active (null before 15 Dec, so nothing shows until
+  // the window opens). Same engine the checkout route applies.
+  const activeOffer = getActiveOffer(new Date());
+
+  return <LandingPage checkoutLive={checkoutLive} trialAvailable={trialAvailable} activeOffer={activeOffer} />;
 }

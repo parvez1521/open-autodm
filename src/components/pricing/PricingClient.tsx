@@ -89,11 +89,17 @@ import { fadeUp, staggerChild, staggerParent } from "@/lib/motion/presets";
 import {
   PLANS,
   TRIAL_DAYS,
+  isSelfServePaidPlan,
   type Plan,
   type SupportLevel,
 } from "@/lib/billing/catalogue";
 import { formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
+import {
+  discountedMonthlyMinor,
+  offerBannerCopy,
+  type ActiveOffer,
+} from "@/lib/billing/offers";
 import type { CurrencyCode } from "@/lib/billing/catalogue";
 
 // The inquiry modal is a statically imported JSX subcomponent away
@@ -286,8 +292,18 @@ const ENTERPRISE_FACTS: readonly string[] = [
 /** Exported for tests: the per-plan column (incl. its CTA split) renders
  *  from props alone, so the trial-only-on-Starter rule is pinnable
  *  without a signed-in browser session. */
-export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable, currentPlanId = null, onEnterpriseContact }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean; trialAvailable: boolean; currentPlanId?: string | null; onEnterpriseContact: () => void }) {
+export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable, currentPlanId = null, activeOffer = null, onEnterpriseContact }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean; trialAvailable: boolean; currentPlanId?: string | null; activeOffer?: ActiveOffer | null; onEnterpriseContact: () => void }) {
   const highlighted = plan.id === "creator-pro";
+  // Offer (Christmas / New Year 2026): the server-evaluated active
+  // window arrives as a prop — the column never re-evaluates the
+  // window on the client clock. A self-serve paid plan shows the
+  // discounted first month with the catalogue price struck through;
+  // Free and Enterprise never discount.
+  const originalMinor = plan.prices[currency].monthlyMinor;
+  const discountedMinor =
+    activeOffer && isSelfServePaidPlan(plan)
+      ? discountedMonthlyMinor(originalMinor, activeOffer.discountPct, currency)
+      : null;
   // Current-plan fix (2026-12-05): the column matching the
   // workspace's billing status (GET /api/billing/status,
   // entitlement.planId — the SAME read /billing renders) shows the
@@ -372,9 +388,30 @@ export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAva
       <div>
         <h2 className="font-heading text-base font-semibold">{plan.name}</h2>
         <p className="mt-3 font-heading text-3xl font-semibold">
-          {formatPriceMinor(plan.prices[currency].monthlyMinor, currency)}
-          <span className="text-sm font-normal text-muted-foreground"> / mo</span>
+          {discountedMinor !== null ? (
+            <>
+              {formatPriceMinor(discountedMinor, currency)}
+              <span className="ml-2 text-lg font-normal text-muted-foreground line-through">
+                {formatPriceMinor(originalMinor, currency)}
+              </span>
+              <span className="text-sm font-normal text-muted-foreground"> / mo</span>
+            </>
+          ) : (
+            <>
+              {formatPriceMinor(originalMinor, currency)}
+              <span className="text-sm font-normal text-muted-foreground"> / mo</span>
+            </>
+          )}
         </p>
+        {/* Offer (Christmas / New Year 2026): the first-month-only
+            line under a discounted price — the renewal truth in
+            plain words, next to the figure it qualifies. */}
+        {discountedMinor !== null && activeOffer && (
+          <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+            {activeOffer.label} — first month only, then {formatPriceMinor(originalMinor, currency)} / mo.
+            Ends {activeOffer.endsLabel}.
+          </p>
+        )}
         {/* Owner order, 2026-12-04: the trial line lives on the
             Starter column only — Growth and Pro go straight to
             paid checkout, so no trial line under their price. */}
@@ -456,7 +493,7 @@ export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAva
                 onClick={welcome ? recordPlanChoice : undefined}
                 className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
               >
-                Subscribe — {formatPriceMinor(plan.prices[currency].monthlyMinor, currency)} / mo
+                Subscribe — {formatPriceMinor(discountedMinor ?? originalMinor, currency)} / mo
               </a>
             )
           ) : (
@@ -490,7 +527,7 @@ export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAva
   );
 }
 
-export default function PricingClient({ checkoutLive, trialAvailable, welcome = false }: { checkoutLive: boolean; trialAvailable: boolean; welcome?: boolean }) {
+export default function PricingClient({ checkoutLive, trialAvailable, welcome = false, activeOffer = null }: { checkoutLive: boolean; trialAvailable: boolean; welcome?: boolean; activeOffer?: ActiveOffer | null }) {
   // trialAvailable is computed server-side by the pricing wrapper
   // (src/app/(saas)/pricing/page.tsx) from the SAME BILLING_ENABLED
   // state the trial route enforces (src/app/api/billing/trial):
@@ -500,6 +537,9 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
   const currency = useDisplayCurrency();
   const [signedIn, setSignedIn] = useState(false);
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
+  // Offer banner copy (Christmas / New Year 2026): null outside a
+  // window — the banner below renders only from this.
+  const offerCopy = activeOffer ? offerBannerCopy(activeOffer) : null;
   // Current plan (2026-12-05): the workspace's plan id from the
   // billing status, or null while unknown. null is NOT "free" —
   // the columns fall back to their old behaviour until the read
@@ -575,6 +615,24 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
             on this page yet.
           </p>
         )}
+        {/* Offer banner (Christmas / New Year 2026): renders ONLY
+            while a window is active — the server wrapper passes the
+            server-evaluated offer (null before 15 Dec, so nothing
+            shows until the window opens). The markup is inline
+            here, not a shared JSX import: the customer-journey
+            render harness cannot parse a statically imported JSX
+            subcomponent in this file (see the header). The words
+            come from offerBannerCopy in lib/billing/offers.ts —
+            the same copy the shared OfferBanner component renders. */}
+        {offerCopy && (
+          <div
+            className="mt-4 max-w-2xl rounded-xl border border-primary/30 bg-primary/5 p-4"
+            data-testid="offer-banner"
+          >
+            <p className="font-heading text-[15px] font-semibold">{offerCopy.heading}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{offerCopy.body}</p>
+          </div>
+        )}
         {/* Plan-picker banner (owner directive, 2026-11-10):
             renders only in welcome mode for a signed-in user —
             this page is their one-time plan-choice step. Choosing
@@ -608,7 +666,7 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
           animate="show"
         >
           {PLANS.map((plan) => (
-            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} trialAvailable={trialAvailable} currentPlanId={currentPlanId} onEnterpriseContact={() => setEnterpriseOpen(true)} />
+            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} trialAvailable={trialAvailable} currentPlanId={currentPlanId} activeOffer={activeOffer} onEnterpriseContact={() => setEnterpriseOpen(true)} />
           ))}
         </motion.div>
       </div>

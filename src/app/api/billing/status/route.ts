@@ -66,6 +66,7 @@ import {
 import { hasCapability } from "@/lib/tenancy/routeContext";
 import { applyTrialLapse, isTrialLapsed, trialDaysRemaining } from "@/lib/billing/trial";
 import { applyPeriodLapse, isPeriodLapsed } from "@/lib/billing/lifecycle";
+import { getActiveOffer, hasPaidBeforeSubscription } from "@/lib/billing/offers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -206,6 +207,15 @@ export async function GET(request: Request): Promise<Response> {
       // BillingPanel needs this BEFORE checkout: Cashfree requires a
       // customer phone, so the panel collects it only on that flow.
       paymentProvider: resolveActiveBillingProvider(process.env)?.providerId ?? null,
+      // Offer (Christmas / New Year 2026): the window active right
+      // now, computed server-side — the BillingPanel prices from
+      // this, never from a client guess. hasPaidBefore is the
+      // renewal gate the checkout route enforces with the same
+      // rule: a workspace that has already paid renews at full
+      // price even inside a window (a lapsed trial still counts
+      // as never-paid — see hasPaidBeforeSubscription).
+      offer: getActiveOffer(now),
+      hasPaidBefore: hasPaidBeforeSubscription(row),
       entitlementsEnforced: saas.entitlementsEnforced,
       subscription: row
         ? {

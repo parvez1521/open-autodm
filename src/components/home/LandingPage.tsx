@@ -40,9 +40,11 @@ import {
 } from "@/lib/landing-images";
 import { ScrollProgress } from "@/components/motion/primitives";
 import { LIFT_HOVER, PRESS_HOVER, PRESS_TAP, SPRING_PRESS, SPRING_SNAPPY } from "@/lib/motion/presets";
-import { PLANS, TRIAL_DAYS } from "@/lib/billing/catalogue";
+import { PLANS, TRIAL_DAYS, isSelfServePaidPlan } from "@/lib/billing/catalogue";
 import { formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
+import { OfferBanner } from "@/components/billing/OfferBanner";
+import { discountedMonthlyMinor, type ActiveOffer } from "@/lib/billing/offers";
 import { ScriptSampleShowcase } from "@/components/home/ScriptSampleShowcase";
 import { BrandIntro } from "@/components/home/BrandIntro";
 import { EnterpriseInquiryModal } from "@/components/enterprise/EnterpriseInquiryModal";
@@ -234,9 +236,11 @@ function HeroLoopChip() {
 export default function LandingPage({
     checkoutLive,
     trialAvailable,
+    activeOffer = null,
 }: {
     checkoutLive: boolean;
     trialAvailable: boolean;
+    activeOffer?: ActiveOffer | null;
 }) {
     // Geo display currency for the pricing band (INR until the
     // client resolves the visitor's country on mount).
@@ -793,6 +797,16 @@ export default function LandingPage({
                             </motion.a>
                         </Reveal>
 
+                        {/* Offer banner (Christmas / New Year 2026):
+                            renders ONLY while a window is active — the
+                            server wrapper passes the server-evaluated
+                            offer (null before 15 Dec). */}
+                        {activeOffer && (
+                            <div className="mt-8 max-w-2xl">
+                                <OfferBanner offer={activeOffer} />
+                            </div>
+                        )}
+
                         {/* Pricing columns (2026-11-08, owner screenshot
                             reference ~18:36 IST): the band uses the same
                             tall VERTICAL columns as /pricing — the five
@@ -804,8 +818,20 @@ export default function LandingPage({
                             full-width boxes, which were not what the
                             owner meant by "vertical". */}
                         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                            {PLANS.map((plan, i) =>
-                                plan.customPricing ? (
+                            {PLANS.map((plan, i) => {
+                                // Offer (Christmas / New Year 2026): the
+                                // server-evaluated active window arrives
+                                // as a prop — same rule as /pricing.
+                                const originalMinor = plan.prices[currency].monthlyMinor;
+                                const discountedMinor =
+                                    activeOffer && isSelfServePaidPlan(plan)
+                                        ? discountedMonthlyMinor(
+                                              originalMinor,
+                                              activeOffer.discountPct,
+                                              currency,
+                                          )
+                                        : null;
+                                return plan.customPricing ? (
                                     // Enterprise (owner instruction, 2026-11-08):
                                     // "For Business / Agency", Contact Us instead
                                     // of a price — no figure anywhere.
@@ -860,9 +886,25 @@ export default function LandingPage({
                                                 {plan.name}
                                             </span>
                                             <span className="mt-2 font-heading text-xl font-semibold text-foreground">
-                                                {formatPriceMinor(plan.prices[currency].monthlyMinor, currency)}
+                                                {discountedMinor !== null ? (
+                                                    <>
+                                                        {formatPriceMinor(discountedMinor, currency)}
+                                                        <span className="ml-2 text-sm font-normal text-muted-foreground line-through">
+                                                            {formatPriceMinor(originalMinor, currency)}
+                                                        </span>
+                                                    </>
+                                                ) : (
+                                                    formatPriceMinor(originalMinor, currency)
+                                                )}
                                                 <span className="text-[13px] font-normal text-muted-foreground"> / mo</span>
                                             </span>
+                                            {discountedMinor !== null && activeOffer && (
+                                                <span className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+                                                    {activeOffer.label} — first month only, then{" "}
+                                                    {formatPriceMinor(originalMinor, currency)} / mo. Ends{" "}
+                                                    {activeOffer.endsLabel}.
+                                                </span>
+                                            )}
                                             <span className="mt-3 flex flex-col gap-1 text-sm leading-relaxed text-muted-foreground">
                                                 <span>
                                                     {plan.limits.instagramAccounts} Instagram account
@@ -881,8 +923,8 @@ export default function LandingPage({
                                             </span>
                                         </motion.a>
                                     </Reveal>
-                                ),
-                            )}
+                                );
+                            })}
                         </div>
                         <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
                             Safety and compliance features are included on every plan, Free

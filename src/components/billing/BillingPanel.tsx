@@ -68,6 +68,8 @@ import {
 } from "@/lib/billing/catalogue";
 import { chargeCurrencyForDisplay, formatPriceMinor } from "@/lib/billing/geo";
 import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
+import { OfferBanner } from "@/components/billing/OfferBanner";
+import { discountedMonthlyMinor, type ActiveOffer } from "@/lib/billing/offers";
 import { WORKSPACE_SELECTION_STORAGE_KEY } from "@/components/workspace/WorkspaceProvider";
 import { ForbiddenState } from "@/components/ui/ForbiddenState";
 
@@ -88,6 +90,14 @@ interface StatusPayload {
   paymentsLiveMode: boolean;
   /** Active gateway for checkout: 'cashfree' (primary) | 'razorpay' | null. */
   paymentProvider?: string | null;
+  /** Offer window active right now (server-evaluated, null outside
+      a window) — the panel prices from this, never from a client
+      guess. */
+  offer?: ActiveOffer | null;
+  /** Renewal gate (server-side, same rule the checkout route
+      enforces): a workspace that has already paid renews at full
+      price even inside a window. */
+  hasPaidBefore?: boolean;
   entitlementsEnforced: boolean;
   subscription: {
     planId: string;
@@ -705,9 +715,28 @@ export default function BillingPanel() {
         </div>
       )}
 
+      {/* Offer banner (Christmas / New Year 2026): only when the
+          offer applies to THIS workspace — a workspace that has
+          already paid renews at full price, so it must not see a
+          discount it cannot get. */}
+      {status.offer && !status.hasPaidBefore && (
+        <OfferBanner offer={status.offer} />
+      )}
+
       <motion.div className="space-y-5" variants={staggerParent} initial="hidden" animate="show">
         {PLANS.map((plan) => {
-          const figure = plan.prices[currency].monthlyMinor;
+          // Offer (Christmas / New Year 2026): the discounted first
+          // month, from the server-evaluated offer in the status
+          // payload — a renewing workspace (hasPaidBefore) pays the
+          // full catalogue price. The charged amount itself is
+          // computed server-side in the checkout route; this is
+          // display only, in the visitor's display currency.
+          const originalMinor = plan.prices[currency].monthlyMinor;
+          const discountedMinor =
+            status.offer && !status.hasPaidBefore && isSelfServePaidPlan(plan)
+              ? discountedMonthlyMinor(originalMinor, status.offer.discountPct, currency)
+              : null;
+          const figure = discountedMinor ?? originalMinor;
           const isCurrent = plan.id === currentPlanId && (paidActive || trialing || plan.id === "free");
           // Owner comp: the owner's forever-free account runs on effective
           // (unlimited) limits, not the Free catalogue's. The current-plan
@@ -725,10 +754,22 @@ export default function BillingPanel() {
                   <p className="mt-2 font-heading text-2xl font-semibold">
                     {plan.customPricing ? "Custom pricing" : (
                       <>
-                        {formatPriceMinor(figure, currency)}<span className="text-sm font-normal text-muted-foreground"> / mo</span>
+                        {formatPriceMinor(figure, currency)}
+                        {discountedMinor !== null && (
+                          <span className="ml-2 text-base font-normal text-muted-foreground line-through">
+                            {formatPriceMinor(originalMinor, currency)}
+                          </span>
+                        )}
+                        <span className="text-sm font-normal text-muted-foreground"> / mo</span>
                       </>
                     )}
                   </p>
+                  {discountedMinor !== null && status.offer && (
+                    <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+                      {status.offer.label} — first month only, then {formatPriceMinor(originalMinor, currency)} / mo.
+                      Ends {status.offer.endsLabel}.
+                    </p>
+                  )}
                   <p className="mt-1 text-[13px] text-muted-foreground">
                     {/* Persona-QA fix 8 (2026-11-09): the Enterprise
                         card printed the catalogue's numeric ceilings
@@ -774,7 +815,7 @@ export default function BillingPanel() {
                         onClick={() => void subscribe(plan)}
                         className="inline-flex h-9 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
                       >
-                        {busyPlan === plan.id ? "Working…" : paidActive || trialing ? `Switch to ${plan.name}` : `Subscribe — ${formatPriceMinor(plan.prices[currency].monthlyMinor, currency)} / mo`}
+                        {busyPlan === plan.id ? "Working…" : paidActive || trialing ? `Switch to ${plan.name}` : `Subscribe — ${formatPriceMinor(figure, currency)} / mo`}
                       </button>
                       {trialOffered && plan.id === "starter" && (
                         <button
