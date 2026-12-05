@@ -23,8 +23,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { transformSync } from 'esbuild';
 
 type PlatformSelectorModule = {
-  PlatformSelector: (props: { postKind: 'video' | 'image' | 'text'; selected: string[]; onToggle: (id: string) => void; connectedPlatforms?: ReadonlySet<string> }) => React.ReactElement;
+  PlatformSelector: (props: { postKind: 'video' | 'image' | 'text'; selected: string[]; onToggle: (id: string) => void; connectedPlatforms?: ReadonlySet<string>; onAddAccount?: (id: string) => void; addAccountBusy?: string | null }) => React.ReactElement;
   AvailabilityBadge: (props: { availability: 'operational' | 'gated' | 'unavailable'; connected?: boolean; onFill?: boolean }) => React.ReactElement;
+};
+
+type MediaDropzoneModule = {
+  MediaDropzone: (props: { postKind: 'video' | 'image'; accept: string; onPickFile: (file: File | null) => void; mediaHint?: string | null; inputRef: React.RefObject<HTMLInputElement | null> }) => React.ReactElement;
 };
 
 const TMP_DIR = path.resolve(process.cwd(), 'tests/.selector-tmp');
@@ -68,6 +72,8 @@ function renderSelector(
   postKind: 'video' | 'image' | 'text',
   selected: string[] = [],
   connectedPlatforms?: ReadonlySet<string>,
+  onAddAccount?: (id: string) => void,
+  addAccountBusy?: string | null,
 ) {
   return renderToStaticMarkup(
     React.createElement(selectorModule.PlatformSelector, {
@@ -75,6 +81,44 @@ function renderSelector(
       selected,
       onToggle: vi.fn(),
       ...(connectedPlatforms ? { connectedPlatforms } : {}),
+      ...(onAddAccount ? { onAddAccount } : {}),
+      ...(addAccountBusy ? { addAccountBusy } : {}),
+    })
+  );
+}
+
+let dropzoneModule: MediaDropzoneModule;
+
+async function loadDropzone(): Promise<MediaDropzoneModule> {
+  const src = readFileSync(path.resolve(process.cwd(), 'src/components/publish/MediaDropzone.tsx'), 'utf8');
+  const code = transformSync(src, { loader: 'tsx', jsx: 'automatic', format: 'esm', target: 'es2022' }).code;
+  mkdirSync(TMP_DIR, { recursive: true });
+  const rand = Math.random().toString(36).slice(2);
+  const name = `media-dropzone-${rand}.mjs`;
+  const file = path.join(TMP_DIR, name);
+  writeFileSync(file, code);
+  try {
+    return (await import(`./.selector-tmp/${name}`)) as MediaDropzoneModule;
+  } finally {
+    unlinkSync(file);
+  }
+}
+
+const VIDEO_ACCEPT = 'video/mp4,video/quicktime,video/webm,video/x-msvideo,.mp4,.mov,.webm,.avi';
+const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif';
+
+function renderDropzone(
+  postKind: 'video' | 'image',
+  accept: string = postKind === 'image' ? IMAGE_ACCEPT : VIDEO_ACCEPT,
+  mediaHint?: string | null,
+) {
+  return renderToStaticMarkup(
+    React.createElement(dropzoneModule.MediaDropzone, {
+      postKind,
+      accept,
+      onPickFile: vi.fn(),
+      ...(mediaHint !== undefined ? { mediaHint } : {}),
+      inputRef: { current: null },
     })
   );
 }
@@ -299,7 +343,9 @@ describe('redesign motion + platform logos (source pins)', () => {
 
   it('ComposeTab orders upload first, then the logo row, then title and caption', () => {
     const src = readSrc('components/publish/ComposeTab.tsx');
-    const mediaIdx = src.indexOf('id="compose-media"');
+    // The upload anchor is the MediaDropzone (owner, 2026-12-05) —
+    // the native input it wraps still carries id="compose-media".
+    const mediaIdx = src.indexOf('<MediaDropzone');
     const rowIdx = src.indexOf('<PlatformSelector');
     const titleIdx = src.indexOf('id="compose-title"');
     const captionIdx = src.indexOf('id="compose-caption"');
@@ -455,5 +501,158 @@ describe('add another account (source pins)', () => {
     // override the Compose tiles use), not "Coming Soon".
     expect(src).toContain('<AvailabilityBadge availability={def.availability} connected />');
     expect(src).toContain('<AvailabilityBadge availability={def.availability} connected={count > 0} />');
+  });
+});
+
+describe('Compose add-account affordance (rendered)', () => {
+  beforeAll(async () => {
+    selectorModule = await loadSelector();
+  });
+
+  it('shows "+ Add account" under a connected platform tile — and only there', () => {
+    const html = renderSelector('video', [], new Set(['youtube']), vi.fn());
+    expect(html).toContain('+ Add account');
+    expect(html.split('+ Add account').length - 1).toBe(1);
+  });
+
+  it('shows it under every connected tile, never under unconnected gated ones', () => {
+    const html = renderSelector('video', [], new Set(['facebook', 'youtube']), vi.fn());
+    expect(html.split('+ Add account').length - 1).toBe(2);
+    // TikTok / Threads keep "Coming Soon" and no add affordance.
+    expect(html).toContain('Coming Soon');
+  });
+
+  it('shows no add button at all when the parent passes no handler', () => {
+    const html = renderSelector('video', [], new Set(['youtube', 'facebook']));
+    expect(html).not.toContain('+ Add account');
+  });
+
+  it('shows "Connecting…" on the platform whose add-account is in flight', () => {
+    const html = renderSelector('video', [], new Set(['youtube']), vi.fn(), 'youtube');
+    expect(html).toContain('Connecting…');
+    expect(html).not.toContain('+ Add account');
+  });
+});
+
+describe('Compose add-account wiring (source pins)', () => {
+  const readSrc = (rel: string): string =>
+    readFileSync(path.resolve(process.cwd(), 'src', rel), 'utf8');
+
+  it('ComposeTab passes the add-account handler to the selector', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain('onAddAccount={onAddAccount}');
+    expect(src).toContain('addAccountBusy={addAccountBusy}');
+  });
+
+  it('the Compose add-account flow is the same OAuth connect route as the Accounts tab', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain(
+      "sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, `/${platform}/connect`)",
+    );
+    expect(src).toContain('window.location.href = res.url;');
+    // The Accounts tab uses the identical call — one flow, two doors.
+    expect(readSrc('components/publish/AccountsTab.tsx')).toContain(
+      "sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, `/${platform}/connect`)",
+    );
+  });
+
+  it('Facebook/Instagram add-account goes to Settings, like the Accounts tab', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain("if (platform === 'facebook' || platform === 'instagram')");
+    expect(src).toContain("window.location.href = '/settings';");
+  });
+
+  it('the selector renders the tile button only for connected platforms, outside the label', () => {
+    const src = readSrc('components/publish/PlatformSelector.tsx');
+    expect(src).toContain('onAddAccount && connectedPlatforms.has(def.id)');
+    expect(src).toContain("'+ Add account'");
+    // Outside the motion.label, so clicking it never toggles the tile.
+    expect(src.indexOf('</motion.label>')).toBeLessThan(src.indexOf("'+ Add account'"));
+  });
+});
+
+describe('Add-media dropzone (rendered)', () => {
+  beforeAll(async () => {
+    dropzoneModule = await loadDropzone();
+  });
+
+  it('renders "Add media" as a dashed dropzone button', () => {
+    const html = renderDropzone('video');
+    expect(html).toContain('Add media');
+    expect(html).toContain('role="button"');
+    expect(html).toContain('border-dashed');
+  });
+
+  it('shows the real video formats and the 7-day auto-delete note', () => {
+    const html = renderDropzone('video');
+    expect(html).toContain('MP4, MOV, WebM or AVI — up to 50 MB.');
+    expect(html).toContain('deleted automatically 7 days after publishing');
+  });
+
+  it('shows the real image formats, with no 7-day note', () => {
+    const html = renderDropzone('image');
+    expect(html).toContain('JPG, PNG, WebP or GIF — up to 50 MB.');
+    expect(html).not.toContain('deleted automatically 7 days');
+  });
+
+  it('keeps the hidden input with the same accept list per post kind', () => {
+    expect(renderDropzone('video')).toContain(`accept="${VIDEO_ACCEPT}"`);
+    expect(renderDropzone('image')).toContain(`accept="${IMAGE_ACCEPT}"`);
+  });
+
+  it('never claims audio', () => {
+    expect(renderDropzone('video').toLowerCase()).not.toContain('audio');
+    expect(renderDropzone('image').toLowerCase()).not.toContain('audio');
+  });
+
+  it('appends the media limit hint when present', () => {
+    const html = renderDropzone('video', VIDEO_ACCEPT, 'YouTube Shorts need ≤60s.');
+    expect(html).toContain('YouTube Shorts need ≤60s.');
+  });
+});
+
+describe('Add-media dropzone wiring (source pins)', () => {
+  const readSrc = (rel: string): string =>
+    readFileSync(path.resolve(process.cwd(), 'src', rel), 'utf8');
+
+  it('click opens the picker, drop picks the file, keyboard works', () => {
+    const src = readSrc('components/publish/MediaDropzone.tsx');
+    expect(src).toContain('onClick={() => inputRef.current?.click()}');
+    expect(src).toContain('onPickFile(e.dataTransfer.files?.[0] ?? null)');
+    expect(src).toContain("e.key === 'Enter' || e.key === ' '");
+    expect(src).toContain('onDragOver');
+    expect(src).toContain('onDrop');
+    expect(src).toContain('e.preventDefault()');
+  });
+
+  it('ComposeTab uses the dropzone with the same accept list and handler', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain('<MediaDropzone');
+    expect(src).toContain('onPickFile={onPickFile}');
+    expect(src).toContain('mediaHint={mediaHint}');
+    expect(src).toContain('inputRef={fileInputRef}');
+    expect(src).toContain(
+      'video/mp4,video/quicktime,video/webm,video/x-msvideo,.mp4,.mov,.webm,.avi',
+    );
+    expect(src).toContain(
+      'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif',
+    );
+    // The old native file input is gone — the dropzone owns the picker.
+    expect(src).not.toContain('type="file"');
+  });
+
+  it('the library pick, media errors and picked-file line are untouched', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain('id="compose-library-pick"');
+    expect(src).toContain('Object.entries(mediaErrors)');
+    expect(src).toContain('{file.name} · ');
+    expect(src).toContain('{fileError && ');
+  });
+
+  it('no audio wording, no hover animation', () => {
+    const dropSrc = readSrc('components/publish/MediaDropzone.tsx');
+    expect(dropSrc.toLowerCase()).not.toContain('audio');
+    expect(dropSrc).not.toContain('hover:');
+    expect(readSrc('components/publish/ComposeTab.tsx').toLowerCase()).not.toContain('audio');
   });
 });

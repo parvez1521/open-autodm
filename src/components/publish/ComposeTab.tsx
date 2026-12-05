@@ -49,6 +49,7 @@ import { PlatformLogo } from './PlatformLogo';
 import { FadeIn } from '@/components/motion/primitives';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from './publishStyles';
 import { PlatformSelector } from './PlatformSelector';
+import { MediaDropzone } from './MediaDropzone';
 
 type PostKind = 'video' | 'image' | 'text';
 type Overrides = Record<string, Record<string, unknown>>;
@@ -147,6 +148,11 @@ export function ComposeTab() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Add-account from the Compose tiles (owner, 2026-12-05): the
+  // same connect flow as the Accounts tab's "Add another" — OAuth
+  // for YouTube/TikTok/Threads, Settings for Facebook/Instagram.
+  const [addAccountBusy, setAddAccountBusy] = useState<string | null>(null);
+  const [addAccountError, setAddAccountError] = useState<string | null>(null);
   // P1-9: draft autosave — the server-side 'draft' row this composer
   // is editing (null until the first save), its status, and the
   // restore guard so the mount fetch runs exactly once.
@@ -258,6 +264,32 @@ export function ComposeTab() {
       prev.includes(platformId) ? prev.filter((p) => p !== platformId) : [...prev, platformId]
     );
   }, []);
+
+  /** Add another account from a Compose tile — the SAME connect
+   * flow as the Accounts tab's "Add another {Name} account"
+   * (AccountsTab.onConnectOAuth): the platform's normal OAuth
+   * connect route, whose callback upserts a second row. Facebook /
+   * Instagram connect through Settings, exactly as there. */
+  const onAddAccount = useCallback(
+    async (platform: string) => {
+      if (platform === 'facebook' || platform === 'instagram') {
+        window.location.href = '/settings';
+        return;
+      }
+      setAddAccountError(null);
+      setAddAccountBusy(platform);
+      try {
+        const res = await sendWorkspaceRequest<{ url?: string; message?: string }>(requestScope, `/${platform}/connect`);
+        if (!res.url) throw new Error(res.message ?? `${platformDef(platform)?.name ?? platform} couldn't be connected yet — please try again later.`);
+        window.location.href = res.url;
+      } catch (err) {
+        setAddAccountError(err instanceof Error ? err.message : 'Connect failed. Try again.');
+      } finally {
+        setAddAccountBusy(null);
+      }
+    },
+    [requestScope]
+  );
 
   const onPickFile = useCallback(
     (picked: File | null) => {
@@ -702,23 +734,13 @@ export function ComposeTab() {
 
         {postKind !== 'text' && (
           <div>
-            <label htmlFor="compose-media" className="mb-1.5 block text-[13px] font-medium">
-              {postKind === 'image' ? 'Image' : 'Video'}
-            </label>
-            <input
-              ref={fileInputRef}
-              id="compose-media"
-              type="file"
+            <MediaDropzone
+              postKind={postKind}
               accept={postKind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif' : 'video/mp4,video/quicktime,video/webm,video/x-msvideo,.mp4,.mov,.webm,.avi'}
-              onChange={(e) => onPickFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:py-2 file:text-[13px] file:font-medium file:text-foreground"
+              onPickFile={onPickFile}
+              mediaHint={mediaHint}
+              inputRef={fileInputRef}
             />
-            <p className="mt-1.5 text-[13px] text-muted-foreground">
-              {postKind === 'image'
-                ? 'JPG, PNG, WebP or GIF — up to 50 MB.'
-                : 'MP4, MOV, WebM or AVI — up to 50 MB. The video is deleted automatically 7 days after publishing.'}
-              {mediaHint && ` ${mediaHint}`}
-            </p>
             {Object.entries(mediaErrors).map(([platform, problems]) => (
               <p key={platform} className="mt-1.5 text-[13px] leading-relaxed text-red-600">
                 {platformDef(platform)?.name ?? platform}: {problems.join(' ')}
@@ -768,8 +790,11 @@ export function ComposeTab() {
               selected={selected}
               onToggle={onTogglePlatform}
               connectedPlatforms={connectedPlatforms}
+              onAddAccount={onAddAccount}
+              addAccountBusy={addAccountBusy}
             />
           )}
+          {addAccountError && <p className="mt-2 text-[13px] text-red-600">{addAccountError}</p>}
         </div>
 
         <div>

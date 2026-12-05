@@ -76,6 +76,12 @@ function platformDisabled(def: PlatformDef, postKind: 'video' | 'image' | 'text'
  * the registry label (via the connectedPlatforms prop) — the badge
  * is the only thing that changes; toggleability and the downstream
  * publish gate are untouched.
+ * Add-account (owner, 2026-12-05): a connected tile also gets a
+ * small "+ Add account" link UNDER the tile (outside the label, so
+ * it never toggles the platform) that starts the same connect flow
+ * the Accounts tab's "Add another" button starts — the parent owns
+ * the flow via onAddAccount. Unconnected platforms get no button:
+ * a gated one keeps "Coming Soon" and nothing else.
  * A platform that cannot take this post kind is disabled with its
  * reason as a tooltip, plus one summary line under the row. Pure
  * presentational component: selection lives in the parent, so it
@@ -86,6 +92,8 @@ export function PlatformSelector({
   selected,
   onToggle,
   connectedPlatforms = EMPTY_CONNECTED,
+  onAddAccount,
+  addAccountBusy = null,
 }: {
   postKind: 'video' | 'image' | 'text';
   selected: string[];
@@ -93,6 +101,12 @@ export function PlatformSelector({
   /** Platforms with at least one connected account — their badge
    * reads "Connected" instead of the registry availability label. */
   connectedPlatforms?: ReadonlySet<string>;
+  /** Add another account for a connected platform — the parent's
+   * connect flow (OAuth for YouTube/TikTok/Threads, Settings for
+   * Facebook/Instagram). Absent: no add button is rendered. */
+  onAddAccount?: (platformId: string) => void;
+  /** Platform whose add-account connect is in flight ("Connecting…"). */
+  addAccountBusy?: string | null;
 }) {
   // Motion (2026-12-05 redesign): tiles stagger in on mount (shared
   // Stagger/StaggerItem — static render under prefers-reduced-motion).
@@ -162,6 +176,16 @@ export function PlatformSelector({
                   />
                 </span>
               </motion.label>
+              {onAddAccount && connectedPlatforms.has(def.id) && (
+                <button
+                  type="button"
+                  onClick={() => onAddAccount(def.id)}
+                  disabled={addAccountBusy === def.id}
+                  className="mt-1.5 w-full text-center text-[12px] font-medium text-muted-foreground disabled:opacity-50"
+                >
+                  {addAccountBusy === def.id ? 'Connecting…' : '+ Add account'}
+                </button>
+              )}
             </StaggerItem>
           );
         })}
