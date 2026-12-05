@@ -1,9 +1,11 @@
 'use client';
 
+import { motion } from 'motion/react';
 import { PLATFORMS, type PlatformAvailability, type PlatformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
-import { PlatformLogo } from './PlatformLogo';
+import { PlatformLogo, platformBrandColor } from './PlatformLogo';
 import { Stagger, StaggerItem } from '@/components/motion/primitives';
+import { EASE_OUT, PRESS_TAP, SPRING_PRESS } from '@/lib/motion/presets';
 
 export const AVAILABILITY_LABEL: Record<PlatformAvailability, string> = {
   operational: 'Operational',
@@ -13,15 +15,26 @@ export const AVAILABILITY_LABEL: Record<PlatformAvailability, string> = {
 
 /** Availability badge. The label comes from the
  * platform registry (src/lib/publish/platforms.ts) — never hard-coded
- * in the UI. */
-export function AvailabilityBadge({ availability }: { availability: PlatformAvailability }) {
+ * in the UI. `onFill` renders the badge in white on a selected
+ * tile's brand fill, where the tinted badge would not read. */
+export function AvailabilityBadge({
+  availability,
+  onFill = false,
+}: {
+  availability: PlatformAvailability;
+  onFill?: boolean;
+}) {
   return (
     <span
       className={cn(
         'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-        availability === 'operational' && 'bg-emerald-500/15 text-emerald-600',
-        availability === 'gated' && 'bg-amber-500/15 text-amber-600',
-        availability === 'unavailable' && 'bg-red-500/15 text-red-600'
+        onFill
+          ? 'bg-white/25 text-white'
+          : availability === 'operational'
+            ? 'bg-emerald-500/15 text-emerald-600'
+            : availability === 'gated'
+              ? 'bg-amber-500/15 text-amber-600'
+              : 'bg-red-500/15 text-red-600'
       )}
     >
       {AVAILABILITY_LABEL[availability]}
@@ -36,13 +49,21 @@ function platformDisabled(def: PlatformDef, postKind: 'video' | 'image' | 'text'
 }
 
 /**
- * Platform selector for the composer. Renders all 8 registry
- * platforms with their availability badge only — name + badge, never
- * the registry's internal reason text. Unavailable platforms (and
- * platforms that cannot take this post kind) are disabled — never
- * shown as connectable or working. Pure presentational component:
- * selection lives in the parent, so it renders identically in tests
- * without any data fetching.
+ * Platform selector for the composer — one horizontal logo row
+ * (redesign 2026-12-05, owner order).
+ *
+ * All 5 registry platforms sit in a single row of clickable logo
+ * tiles (real brand marks from PlatformLogo, no generic icon).
+ * Clicking a tile toggles that platform; the selected tile fills
+ * with the platform's brand colour (fill, never outline-only, never
+ * a glow) and its name + badge turn white, so the selection is
+ * unmistakable. Gated platforms keep their "Coming Soon" badge and
+ * stay toggleable exactly as before — without a connected account
+ * the form still blocks publishing to them, and the badge says so.
+ * A platform that cannot take this post kind is disabled with its
+ * reason as a tooltip, plus one summary line under the row. Pure
+ * presentational component: selection lives in the parent, so it
+ * renders identically in tests without any data fetching.
  */
 export function PlatformSelector({
   postKind,
@@ -53,52 +74,79 @@ export function PlatformSelector({
   selected: string[];
   onToggle: (platformId: string) => void;
 }) {
-  // Motion (2026-12-04 redesign): rows stagger in on mount (shared
+  // Motion (2026-12-05 redesign): tiles stagger in on mount (shared
   // Stagger/StaggerItem — static render under prefers-reduced-motion).
-  // No hover animation: the selected row is marked by border + tint.
+  // Press uses the shared PRESS spring; the brand fill fades in on
+  // select. No hover animation: selection is the fill itself.
+  const disabledForKind = PLATFORMS.filter(
+    (def) => def.availability !== 'unavailable' && !def.mediaKinds.includes(postKind)
+  );
   return (
-    <Stagger className="space-y-2">
-      {PLATFORMS.map((def) => {
-        const disabledReason = platformDisabled(def, postKind);
-        const isSelected = selected.includes(def.id);
-        return (
-          <StaggerItem key={def.id}>
-          <label
-            className={cn(
-              'flex items-start gap-3 rounded-lg border border-border bg-background px-3 py-2.5',
-              isSelected && 'border-primary/60 bg-primary/5',
-              disabledReason ? 'opacity-70' : 'cursor-pointer'
-            )}
-          >
-            <input
-              type="checkbox"
-              checked={isSelected}
-              disabled={disabledReason !== null}
-              onChange={() => onToggle(def.id)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500"
-              aria-label={`Post to ${def.name}`}
-            />
-            <PlatformLogo platform={def.id} size={32} />
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{def.name}</span>
-                <AvailabilityBadge availability={def.availability} />
-              </span>
-              {disabledReason && def.availability !== 'unavailable' && (
-                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
-                  {disabledReason}
+    <div>
+      <Stagger className="flex flex-wrap gap-2 sm:gap-3">
+        {PLATFORMS.map((def) => {
+          const disabledReason = platformDisabled(def, postKind);
+          const isSelected = selected.includes(def.id);
+          const brand = platformBrandColor(def.id);
+          const blackFill = brand === '#000000';
+          return (
+            <StaggerItem key={def.id} className="min-w-[104px] flex-1">
+              <motion.label
+                className={cn(
+                  'relative flex flex-col items-center gap-1.5 overflow-hidden rounded-xl border px-2 py-3 text-center',
+                  isSelected
+                    ? blackFill
+                      ? 'border-white/20'
+                      : 'border-transparent'
+                    : 'border-border bg-background',
+                  disabledReason ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                )}
+                whileTap={disabledReason ? undefined : PRESS_TAP}
+                transition={SPRING_PRESS}
+                title={disabledReason ?? undefined}
+              >
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  disabled={disabledReason !== null}
+                  onChange={() => onToggle(def.id)}
+                  className="sr-only"
+                  aria-label={`Post to ${def.name}`}
+                />
+                {brand && (
+                  <motion.span
+                    aria-hidden
+                    initial={false}
+                    animate={{ opacity: isSelected ? 1 : 0 }}
+                    transition={{ duration: 0.2, ease: EASE_OUT }}
+                    className="absolute inset-0"
+                    style={{ backgroundColor: brand }}
+                  />
+                )}
+                <span className="relative">
+                  <PlatformLogo platform={def.id} size={40} />
                 </span>
-              )}
-              {def.availability === 'operational' && (
-                <span className="mt-0.5 block text-[12px] text-muted-foreground">
-                  Accepts: {def.mediaKinds.join(', ')}
+                <span
+                  className={cn(
+                    'relative text-[13px] font-medium',
+                    isSelected ? 'text-white' : 'text-foreground'
+                  )}
+                >
+                  {def.name}
                 </span>
-              )}
-            </span>
-          </label>
-          </StaggerItem>
-        );
-      })}
-    </Stagger>
+                <span className="relative">
+                  <AvailabilityBadge availability={def.availability} onFill={isSelected} />
+                </span>
+              </motion.label>
+            </StaggerItem>
+          );
+        })}
+      </Stagger>
+      {disabledForKind.length > 0 && (
+        <p className="mt-2 text-[12px] text-muted-foreground">
+          {disabledForKind.map((def) => def.name).join(', ')} don&apos;t support {postKind} posts.
+        </p>
+      )}
+    </div>
   );
 }

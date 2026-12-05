@@ -1,5 +1,7 @@
 'use client';
 
+import { AnimatePresence, motion } from 'motion/react';
+import { SPRING_SOFT } from '@/lib/motion/presets';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWorkspace } from '@/components/workspace/WorkspaceProvider';
@@ -743,6 +745,15 @@ export function ComposeTab() {
         )}
 
         <div>
+          <span className="mb-1.5 block text-[13px] font-medium">Platforms</span>
+          {accountsLoading ? (
+            <p className="text-sm text-muted-foreground">Loading your connected accounts…</p>
+          ) : (
+            <PlatformSelector postKind={postKind} selected={selected} onToggle={onTogglePlatform} />
+          )}
+        </div>
+
+        <div>
           <label htmlFor="compose-title" className="mb-1.5 block text-[13px] font-medium">Title</label>
           <input
             id="compose-title"
@@ -771,31 +782,38 @@ export function ComposeTab() {
           </p>
         </div>
 
-        <div>
-          <span className="mb-1.5 block text-[13px] font-medium">Platforms</span>
-          {accountsLoading ? (
-            <p className="text-sm text-muted-foreground">Loading your connected accounts…</p>
-          ) : (
-            <PlatformSelector postKind={postKind} selected={selected} onToggle={onTogglePlatform} />
-          )}
-        </div>
-
-        {selected.map((platform) => (
-          <PlatformEditor
-            key={platform}
-            platform={platform}
-            hasMedia={hasMedia}
-            globalCaption={globalCaption}
-            title={title}
-            options={accountOptions(platform)}
-            accountId={accountByPlatform[platform] ?? ''}
-            onAccountChange={(id) => setAccountByPlatform((prev) => ({ ...prev, [platform]: id }))}
-            eff={eff}
-            effBool={effBool}
-            setOverride={setOverride}
-            error={fieldErrors[platform] ?? null}
-          />
-        ))}
+        {/* Selected-platform panels (2026-12-05 redesign): one panel
+            per selected platform, expanding/collapsing with a height
+            animation (SPRING_SOFT) so the toggle reads as the panel
+            opening, not a jump. initial={false} — panels only appear
+            on toggle, never on first mount. Reduced motion is handled
+            by the root MotionConfig reducedMotion="user". */}
+        <AnimatePresence initial={false}>
+          {selected.map((platform) => (
+            <motion.div
+              key={platform}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={SPRING_SOFT}
+              style={{ overflow: 'hidden' }}
+            >
+              <PlatformEditor
+                platform={platform}
+                hasMedia={hasMedia}
+                globalCaption={globalCaption}
+                title={title}
+                options={accountOptions(platform)}
+                accountId={accountByPlatform[platform] ?? ''}
+                onAccountChange={(id) => setAccountByPlatform((prev) => ({ ...prev, [platform]: id }))}
+                eff={eff}
+                effBool={effBool}
+                setOverride={setOverride}
+                error={fieldErrors[platform] ?? null}
+              />
+            </motion.div>
+          ))}
+        </AnimatePresence>
 
         {selected.length > 0 && (
           <div>
