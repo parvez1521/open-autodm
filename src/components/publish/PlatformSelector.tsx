@@ -13,31 +13,43 @@ export const AVAILABILITY_LABEL: Record<PlatformAvailability, string> = {
   unavailable: 'Not available',
 };
 
+/** Shared empty set for the default connectedPlatforms prop — a
+ * stable identity so the selector does not re-render needlessly. */
+const EMPTY_CONNECTED: ReadonlySet<string> = new Set();
+
 /** Availability badge. The label comes from the
  * platform registry (src/lib/publish/platforms.ts) — never hard-coded
- * in the UI. `onFill` renders the badge in white on a selected
+ * in the UI — except for a platform with a connected account, whose
+ * badge reads "Connected" instead: the registry label says what the
+ * platform needs, the Connected badge says this account is ready.
+ * `onFill` renders the badge in white on a selected
  * tile's brand fill, where the tinted badge would not read. */
 export function AvailabilityBadge({
   availability,
+  connected = false,
   onFill = false,
 }: {
   availability: PlatformAvailability;
+  /** A connected account exists for this platform. */
+  connected?: boolean;
   onFill?: boolean;
 }) {
+  const label = connected ? 'Connected' : AVAILABILITY_LABEL[availability];
+  const isGreen = connected || availability === 'operational';
   return (
     <span
       className={cn(
         'rounded-full px-2 py-0.5 text-[11px] font-semibold',
         onFill
           ? 'bg-white/25 text-white'
-          : availability === 'operational'
+          : isGreen
             ? 'bg-emerald-500/15 text-emerald-600'
             : availability === 'gated'
               ? 'bg-amber-500/15 text-amber-600'
               : 'bg-red-500/15 text-red-600'
       )}
     >
-      {AVAILABILITY_LABEL[availability]}
+      {label}
     </span>
   );
 }
@@ -60,6 +72,10 @@ function platformDisabled(def: PlatformDef, postKind: 'video' | 'image' | 'text'
  * unmistakable. Gated platforms keep their "Coming Soon" badge and
  * stay toggleable exactly as before — without a connected account
  * the form still blocks publishing to them, and the badge says so.
+ * A platform WITH a connected account shows "Connected" instead of
+ * the registry label (via the connectedPlatforms prop) — the badge
+ * is the only thing that changes; toggleability and the downstream
+ * publish gate are untouched.
  * A platform that cannot take this post kind is disabled with its
  * reason as a tooltip, plus one summary line under the row. Pure
  * presentational component: selection lives in the parent, so it
@@ -69,10 +85,14 @@ export function PlatformSelector({
   postKind,
   selected,
   onToggle,
+  connectedPlatforms = EMPTY_CONNECTED,
 }: {
   postKind: 'video' | 'image' | 'text';
   selected: string[];
   onToggle: (platformId: string) => void;
+  /** Platforms with at least one connected account — their badge
+   * reads "Connected" instead of the registry availability label. */
+  connectedPlatforms?: ReadonlySet<string>;
 }) {
   // Motion (2026-12-05 redesign): tiles stagger in on mount (shared
   // Stagger/StaggerItem — static render under prefers-reduced-motion).
@@ -135,7 +155,11 @@ export function PlatformSelector({
                   {def.name}
                 </span>
                 <span className="relative">
-                  <AvailabilityBadge availability={def.availability} onFill={isSelected} />
+                  <AvailabilityBadge
+                    availability={def.availability}
+                    connected={connectedPlatforms.has(def.id)}
+                    onFill={isSelected}
+                  />
                 </span>
               </motion.label>
             </StaggerItem>

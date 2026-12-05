@@ -23,8 +23,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { transformSync } from 'esbuild';
 
 type PlatformSelectorModule = {
-  PlatformSelector: (props: { postKind: 'video' | 'image' | 'text'; selected: string[]; onToggle: (id: string) => void }) => React.ReactElement;
-  AvailabilityBadge: (props: { availability: 'operational' | 'gated' | 'unavailable' }) => React.ReactElement;
+  PlatformSelector: (props: { postKind: 'video' | 'image' | 'text'; selected: string[]; onToggle: (id: string) => void; connectedPlatforms?: ReadonlySet<string> }) => React.ReactElement;
+  AvailabilityBadge: (props: { availability: 'operational' | 'gated' | 'unavailable'; connected?: boolean; onFill?: boolean }) => React.ReactElement;
 };
 
 const TMP_DIR = path.resolve(process.cwd(), 'tests/.selector-tmp');
@@ -64,10 +64,27 @@ async function loadSelector(): Promise<PlatformSelectorModule> {
   }
 }
 
-function renderSelector(postKind: 'video' | 'image' | 'text', selected: string[] = []) {
+function renderSelector(
+  postKind: 'video' | 'image' | 'text',
+  selected: string[] = [],
+  connectedPlatforms?: ReadonlySet<string>,
+) {
   return renderToStaticMarkup(
-    React.createElement(selectorModule.PlatformSelector, { postKind, selected, onToggle: vi.fn() })
+    React.createElement(selectorModule.PlatformSelector, {
+      postKind,
+      selected,
+      onToggle: vi.fn(),
+      ...(connectedPlatforms ? { connectedPlatforms } : {}),
+    })
   );
+}
+
+/** The slice of rendered HTML for one platform's tile, from its name
+ * to the end of its badge — the badge sits right after the name. */
+function tileBlock(html: string, name: string): string {
+  const idx = html.indexOf(`>${name}<`);
+  expect(idx).toBeGreaterThan(-1);
+  return html.slice(idx, idx + 500);
 }
 
 describe('PlatformSelector availability comes from the registry', () => {
@@ -118,6 +135,35 @@ describe('PlatformSelector availability comes from the registry', () => {
     expect(html).not.toContain('threads_content_publish');
     expect(html).not.toContain('GOOGLE_CLIENT_ID');
     expect(html).not.toContain('App Review');
+  });
+
+  it('a connected gated platform shows Connected instead of Coming Soon', () => {
+    const html = renderSelector('video', [], new Set(['youtube']));
+    expect(tileBlock(html, 'YouTube')).toContain('Connected');
+    expect(tileBlock(html, 'YouTube')).not.toContain('Coming Soon');
+  });
+
+  it('an unconnected gated platform still shows Coming Soon', () => {
+    const html = renderSelector('video', [], new Set(['youtube']));
+    expect(tileBlock(html, 'TikTok')).toContain('Coming Soon');
+    expect(tileBlock(html, 'Instagram')).toContain('Coming Soon');
+    expect(tileBlock(html, 'Threads')).toContain('Coming Soon');
+  });
+
+  it('a connected + selected tile keeps the brand fill with a readable badge', () => {
+    // The YouTube tile fills red (#FF0000) when selected and the
+    // badge turns white-on-fill (bg-white/25) instead of the tinted
+    // emerald — the "Connected" label must stay readable on the
+    // brand colour. Toggleability is unchanged: the tile is still a
+    // checkbox, not disabled.
+    const html = renderSelector('video', ['youtube'], new Set(['youtube']));
+    const block = tileBlock(html, 'YouTube');
+    expect(block).toContain('Connected');
+    expect(block).toContain('bg-white/25');
+    expect(html).toContain('#FF0000');
+    const youtubeIndex = html.indexOf('aria-label="Post to YouTube"');
+    expect(youtubeIndex).toBeGreaterThan(-1);
+    expect(html.slice(Math.max(0, youtubeIndex - 200), youtubeIndex + 60)).not.toContain('disabled');
   });
 
   it('AccountsTab offers no Connect button for an unconfigured gated platform', () => {
@@ -187,6 +233,10 @@ describe('AvailabilityBadge', () => {
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'operational' }))).toContain('Operational');
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'gated' }))).toContain('Coming Soon');
     expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'unavailable' }))).toContain('Not available');
+    // A connected account overrides the registry label — even a
+    // gated platform reads "Connected" once an account exists.
+    expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'gated', connected: true }))).toContain('Connected');
+    expect(renderToStaticMarkup(React.createElement(selectorModule.AvailabilityBadge, { availability: 'gated', connected: true }))).not.toContain('Coming Soon');
   });
 });
 
@@ -219,7 +269,8 @@ describe('redesign motion + platform logos (source pins)', () => {
     // One tile per platform in the row: logo + name + badge.
     expect(src).toContain('<PlatformLogo platform={def.id} size={40} />');
     expect(src).toContain('{def.name}');
-    expect(src).toContain('<AvailabilityBadge availability={def.availability}');
+    expect(src).toContain('<AvailabilityBadge');
+    expect(src).toContain('connected={connectedPlatforms.has(def.id)}');
   });
 
   it('selected platform tile fills with its brand colour', () => {
@@ -249,7 +300,7 @@ describe('redesign motion + platform logos (source pins)', () => {
   it('ComposeTab orders upload first, then the logo row, then title and caption', () => {
     const src = readSrc('components/publish/ComposeTab.tsx');
     const mediaIdx = src.indexOf('id="compose-media"');
-    const rowIdx = src.indexOf('<PlatformSelector postKind={postKind}');
+    const rowIdx = src.indexOf('<PlatformSelector');
     const titleIdx = src.indexOf('id="compose-title"');
     const captionIdx = src.indexOf('id="compose-caption"');
     const panelsIdx = src.indexOf('<AnimatePresence initial={false}>');
@@ -258,6 +309,15 @@ describe('redesign motion + platform logos (source pins)', () => {
     expect(titleIdx).toBeGreaterThan(rowIdx);
     expect(captionIdx).toBeGreaterThan(titleIdx);
     expect(panelsIdx).toBeGreaterThan(captionIdx);
+  });
+
+  it('ComposeTab passes the connected platforms to the selector', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain('connectedPlatforms={connectedPlatforms}');
+    // Derived from the same accountOptions the per-platform panels
+    // and the publish validation use — no new fetch, so the badge
+    // can never disagree with the gate.
+    expect(src).toContain('accountOptions(def.id).length > 0');
   });
 
   it('ComposeTab selected-platform panels expand/collapse with a height animation', () => {

@@ -72,14 +72,14 @@ export const PLATFORMS: readonly PlatformDef[] = [
     name: 'YouTube',
     availability: 'gated',
     reason:
-      'YouTube is almost ready — the Google Cloud project, YouTube Data API v3 and OAuth client are already set up. Only the worker variables GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are still pending.',
+      'YouTube connect is live — the worker variables GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are set and OAuth works. The Google OAuth app is still in Testing mode, so only test users can connect.',
     mediaKinds: ['video'],
     maxTextChars: 5000,
     maxHashtags: null,
     accountKind: 'social_account',
     connectKind: 'oauth',
     gateNote:
-      'YouTube is almost ready — the Google Cloud project, YouTube Data API v3 and OAuth client are already set up. Only the worker variables GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are still pending.',
+      'YouTube connect is live — the OAuth app is still in Google Testing mode, so only test users can connect. Once the app is verified, any user can connect and publish.',
   },
   {
     id: 'tiktok',

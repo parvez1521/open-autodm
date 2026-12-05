@@ -41,7 +41,7 @@ import {
   validateMediaForPlatforms,
   type MediaMeta,
 } from '@/lib/publish/fields';
-import { platformDef } from '@/lib/publish/platforms';
+import { PLATFORMS, platformDef } from '@/lib/publish/platforms';
 import { cn } from '@/lib/utils';
 import { PlatformPreview } from '@/components/publish/PlatformPreview';
 import { previewTextFor } from '@/lib/publish/preview';
@@ -215,6 +215,20 @@ export function ComposeTab() {
         .map((a) => ({ id: a.id, label: a.display_name ?? a.platform_user_id }));
     },
     [pages, instagramAccounts, socialAccounts]
+  );
+
+  /** Platforms with at least one pickable account — the same
+   * accountOptions the per-platform panels and the publish
+   * validation use, so the selector badge can never disagree with
+   * the gate: a platform reads "Connected" exactly when the form
+   * can pick an account for it. No new fetch — the three account
+   * queries above already carry this data. */
+  const connectedPlatforms = useMemo(
+    () =>
+      new Set(
+        PLATFORMS.filter((def) => accountOptions(def.id).length > 0).map((def) => def.id)
+      ),
+    [accountOptions]
   );
 
   /** P1-10: the selected account's label + avatar for the preview card. */
@@ -749,7 +763,12 @@ export function ComposeTab() {
           {accountsLoading ? (
             <p className="text-sm text-muted-foreground">Loading your connected accounts…</p>
           ) : (
-            <PlatformSelector postKind={postKind} selected={selected} onToggle={onTogglePlatform} />
+            <PlatformSelector
+              postKind={postKind}
+              selected={selected}
+              onToggle={onTogglePlatform}
+              connectedPlatforms={connectedPlatforms}
+            />
           )}
         </div>
 
