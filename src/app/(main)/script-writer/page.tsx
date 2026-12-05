@@ -20,7 +20,7 @@ import {
   ChatText, Hash, FilmSlate, Trash, ClockCounterClockwise,
 } from "@/components/phosphor";
 import { cn } from "@/lib/utils";
-import { apiClient, ApiError } from "@/lib/api/client";
+import { apiClient, ApiError, ApiTimeoutError } from "@/lib/api/client";
 import type { GeneratedScript } from "@/lib/script-writer/prompt";
 import { freeAiBadge, type WorkersAiBindingStatus } from "@/lib/script-writer/status";
 
@@ -59,6 +59,15 @@ interface HistoryEntry {
 }
 
 const HISTORY_KEY = "open-autodm:script-writer-history";
+
+/**
+ * Generate timeout — the 15 s apiClient default aborts every Script Writer
+ * generate: the 70B model takes 40–70 s per generation live (2026-12-06),
+ * and a truncated reply costs a second, sequential continuation call.
+ * 180 s covers two full generations + overhead. Other apiClient calls
+ * keep the 15 s default.
+ */
+const SCRIPT_WRITER_GENERATE_TIMEOUT_MS = 180_000;
 
 const inputCls =
   "w-full h-9 px-3 rounded-lg bg-background border border-border text-[13px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus:border-foreground/30 transition-colors";
@@ -142,6 +151,7 @@ export default function ScriptWriterPage() {
     try {
       const res = await apiClient<GenerateResponse>("/script-writer", {
         method: "POST",
+        timeoutMs: SCRIPT_WRITER_GENERATE_TIMEOUT_MS,
         body: JSON.stringify({
           topic: topic.trim(),
           niche,
@@ -168,6 +178,8 @@ export default function ScriptWriterPage() {
           kind: err.body.error ?? "error",
           message: err.body.message ?? err.body.error ?? `Request failed (${err.status})`,
         });
+      } else if (err instanceof ApiTimeoutError) {
+        setError({ kind: "timeout", message: "Generation timed out after 3 minutes. Please try Generate again." });
       } else {
         setError({ kind: "network", message: "Network error - please try again." });
       }

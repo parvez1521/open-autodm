@@ -19,7 +19,8 @@ import {
   buildScriptMessages,
   looksTruncatedJson,
   parseGeneratedScript,
-  stitchAndParse,
+  salvageTruncatedJson,
+  stitchWithMethod,
 } from "@/lib/script-writer/prompt";
 import {
   generateWithAi,
@@ -121,7 +122,14 @@ export async function POST(request: Request): Promise<Response> {
   // per request, and the free neurons quota is shared).
   let used = result;
   let script = parseGeneratedScript(result.text);
-  let recovery: "none" | "continuation" | "groq-fallback" | "fresh-retry" = "none";
+  let recovery: "none" | "continuation" | "groq-fallback" | "fresh-retry" | "salvage-close" = "none";
+  // Why the repair failed, when it did — the round-1 warn only logged
+  // `recovery: "none"` for both a dead continuation call and a failed
+  // stitch, so the next diagnosis had to guess. "stitch-exact" /
+  // "stitch-close" say which stitch attempt saved the script.
+  let recoveryDetail: string | undefined;
+  let continuationLen: number | undefined;
+  let continuationHead: string | undefined;
   if (!script) {
     if (looksTruncatedJson(result.text)) {
       // The model stopped mid-JSON (~475 tokens in the observed case,
@@ -135,11 +143,34 @@ export async function POST(request: Request): Promise<Response> {
         { maxTokens: 1000 },
       );
       if (continuation) {
-        const stitched = stitchAndParse(result.text, continuation.text);
+        continuationLen = continuation.text.length;
+        const stitched = stitchWithMethod(result.text, continuation.text);
         if (stitched) {
           used = continuation;
-          script = stitched;
+          script = stitched.script;
           recovery = "continuation";
+          recoveryDetail =
+            stitched.method === "direct" || stitched.method === "overlap" || stitched.method === "continuation-only"
+              ? "stitch-exact"
+              : "stitch-close";
+        } else {
+          // Every stitch attempt failed — including closing the braces
+          // on the stitched and truncated strings. Log what the model
+          // actually returned so the next diagnosis can see it.
+          recoveryDetail = "stitch-failed";
+          continuationHead = continuation.text.slice(0, 200);
+        }
+      } else {
+        // The continuation call itself answered nothing (binding error
+        // or an empty reply) — the partial is still closed into a
+        // usable script when it already holds the sections. No third
+        // generation: the 2-per-request budget is spent.
+        recoveryDetail = "continuation-null";
+        continuationLen = 0;
+        const salvaged = salvageTruncatedJson(result.text);
+        if (salvaged) {
+          script = salvaged;
+          recovery = "salvage-close";
         }
       }
     } else if (parsed.data.provider === "auto") {
@@ -173,10 +204,16 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
   if (!script) {
-    logger.warn(
-      { provider: used.provider, model: used.model, truncated: looksTruncatedJson(result.text), recovery },
-      "Model returned unparseable output",
-    );
+    const warnFields: Record<string, unknown> = {
+      provider: used.provider,
+      model: used.model,
+      truncated: looksTruncatedJson(result.text),
+      recovery,
+    };
+    if (recoveryDetail) warnFields.recoveryDetail = recoveryDetail;
+    if (continuationLen !== undefined) warnFields.continuationLen = continuationLen;
+    if (continuationHead !== undefined) warnFields.continuationHead = continuationHead;
+    logger.warn(warnFields, "Model returned unparseable output");
     // Honest error: a truncated reply says so (the repair was tried
     // and failed); a non-JSON reply keeps the original wording.
     const message = looksTruncatedJson(result.text)

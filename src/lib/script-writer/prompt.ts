@@ -158,17 +158,112 @@ function stripOverlap(a: string, b: string): string {
 }
 
 /**
- * Repair a truncated reply with its continuation. Tries, in order:
- * direct stitch, stitch with a repeated overlap removed, and the
- * continuation on its own (the model may have re-emitted the whole
- * object instead of only the remainder).
+ * Close the unclosed constructs at the end of a truncated JSON string:
+ * an open string gets its closing quote, then every open array/object
+ * gets its closer, innermost first. Returns null when the input does not
+ * start as a JSON object or its brackets are unbalanced (not a clean
+ * truncation). A complete JSON comes back unchanged.
+ *
+ * Round 2 (2026-12-06): the observed truncation already holds the whole
+ * script except the tail of "hashtags" — closing it is worth more than a
+ * 502, and it also rescues a continuation that stopped early a second
+ * time or returned prose. Pure string surgery: no extra generation.
  */
+export function closeUnclosedJson(raw: string): string | null {
+  const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+  const start = cleaned.indexOf("{");
+  if (start === -1) return null;
+  let body = cleaned.slice(start);
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+  for (const ch of body) {
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") stack.push(ch);
+    else if (ch === "}" || ch === "]") {
+      const open = stack.pop();
+      if ((ch === "}" && open !== "{") || (ch === "]" && open !== "[")) return null;
+    }
+  }
+  // A trailing lone backslash would swallow the string-closing quote.
+  if (escaped) body = body.slice(0, -1);
+  // A dangling comma before the cut (`"#Nemeton",`) would make the
+  // closed JSON invalid — JSON has no trailing commas. Only strip it
+  // outside an open string: inside one, the comma is string content.
+  if (!inString) {
+    body = body.replace(/,\s*$/, "");
+  }
+  let closed = body;
+  if (inString) closed += '"';
+  while (stack.length > 0) {
+    closed += stack.pop() === "{" ? "}" : "]";
+  }
+  return closed;
+}
+
+/** Parse a truncated reply after closing its open constructs. */
+export function closeAndParseTruncatedJson(raw: string): GeneratedScript | null {
+  const closed = closeUnclosedJson(raw);
+  if (!closed) return null;
+  return parseGeneratedScript(closed);
+}
+
+/**
+ * Salvage a truncated reply with no continuation available — the
+ * continuation call itself answered nothing. Same close repair as the
+ * stitch's last resort, named for the route's continuation-null path.
+ */
+export function salvageTruncatedJson(truncated: string): GeneratedScript | null {
+  return closeAndParseTruncatedJson(truncated);
+}
+
+export type StitchMethod =
+  | "direct"
+  | "overlap"
+  | "continuation-only"
+  | "close-stitched"
+  | "close-overlap"
+  | "close-truncated";
+
+/**
+ * Repair a truncated reply with its continuation, reporting which
+ * attempt saved it. Tries, in order:
+ * direct stitch, stitch with a repeated overlap removed, the
+ * continuation on its own (the model may have re-emitted the whole
+ * object), then the same three strings with their open constructs
+ * closed — a continuation that stopped early a second time still
+ * contributes its remainder, and a garbage continuation still leaves
+ * the truncated head to be closed on its own.
+ */
+export function stitchWithMethod(
+  truncated: string,
+  continuation: string,
+): { script: GeneratedScript; method: StitchMethod } | null {
+  const direct = parseGeneratedScript(truncated + continuation);
+  if (direct) return { script: direct, method: "direct" };
+  const overlapped = truncated + stripOverlap(truncated, continuation);
+  const overlap = parseGeneratedScript(overlapped);
+  if (overlap) return { script: overlap, method: "overlap" };
+  const alone = parseGeneratedScript(continuation);
+  if (alone) return { script: alone, method: "continuation-only" };
+  const closeStitched = closeAndParseTruncatedJson(truncated + continuation);
+  if (closeStitched) return { script: closeStitched, method: "close-stitched" };
+  const closeOverlap = closeAndParseTruncatedJson(overlapped);
+  if (closeOverlap) return { script: closeOverlap, method: "close-overlap" };
+  const closeTruncated = closeAndParseTruncatedJson(truncated);
+  if (closeTruncated) return { script: closeTruncated, method: "close-truncated" };
+  return null;
+}
+
+/** Repair a truncated reply with its continuation (see stitchWithMethod). */
 export function stitchAndParse(truncated: string, continuation: string): GeneratedScript | null {
-  return (
-    parseGeneratedScript(truncated + continuation) ??
-    parseGeneratedScript(truncated + stripOverlap(truncated, continuation)) ??
-    parseGeneratedScript(continuation)
-  );
+  return stitchWithMethod(truncated, continuation)?.script ?? null;
 }
 
 export function parseGeneratedScript(raw: string): GeneratedScript | null {

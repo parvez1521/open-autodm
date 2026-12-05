@@ -13,11 +13,21 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
-const { mockGetAuthenticatedUser, mockGenerateWithAi, mockWorkersAiBindingStatus } = vi.hoisted(() => ({
+type MockLogger = {
+  debug: ReturnType<typeof vi.fn>;
+  info: ReturnType<typeof vi.fn>;
+  warn: ReturnType<typeof vi.fn>;
+  error: ReturnType<typeof vi.fn>;
+};
+
+const { mockGetAuthenticatedUser, mockGenerateWithAi, mockWorkersAiBindingStatus, mockLoggers } = vi.hoisted(() => ({
   mockGetAuthenticatedUser: vi.fn(),
   mockGenerateWithAi: vi.fn(),
   mockWorkersAiBindingStatus: vi.fn(),
+  mockLoggers: [] as MockLogger[],
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -26,7 +36,11 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 vi.mock('@/lib/logger', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+  createLogger: () => {
+    const logger: MockLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    mockLoggers.push(logger);
+    return logger;
+  },
 }));
 
 vi.mock('@/lib/studio/groq', () => ({
@@ -44,11 +58,24 @@ import { POST, GET } from '@/app/api/script-writer/route';
 import {
   buildContinuationMessages,
   buildScriptMessages,
+  closeAndParseTruncatedJson,
+  closeUnclosedJson,
   looksTruncatedJson,
   parseGeneratedScript,
+  salvageTruncatedJson,
   stitchAndParse,
+  stitchWithMethod,
 } from '@/lib/script-writer/prompt';
 import { freeAiBadge } from '@/lib/script-writer/status';
+
+/** Find the route's "Model returned unparseable output" warn fields, if it fired. */
+function scriptWriterWarn(): Record<string, unknown> | undefined {
+  for (const logger of mockLoggers) {
+    const call = logger.warn.mock.calls.find((c) => c[1] === 'Model returned unparseable output');
+    if (call) return call[0] as Record<string, unknown>;
+  }
+  return undefined;
+}
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
@@ -62,6 +89,12 @@ const CONTINUATION =
 
 /** The complete script (truncated + continuation stitched). */
 const COMPLETE = TRUNCATED + CONTINUATION;
+
+/** A truncation cut BEFORE any section completes — no syntactic close can
+ *  produce a script (sections would be empty), so this is the true
+ *  unrecoverable case: it must still 502, honestly. */
+const EARLY_CUT =
+  '{"title": "Nvidia Nemeton Explained", "hooks": ["Nvidia ka sabse powerful tool", "AI model banane ka secret"], "chosenHook": "Nvidia ka sabse powerful tool", "sections": [';
 
 const PROSE =
   'Sure! Here is your viral script for Nvidia Nemeton. First, hook your viewers with a bold claim, then show the tool in action.';
@@ -158,11 +191,75 @@ describe('stitchAndParse', () => {
   it('parses when the continuation re-emits the whole object', () => {
     expect(stitchAndParse(TRUNCATED, COMPLETE)).not.toBeNull();
   });
-  it('returns null when the continuation is garbage too', () => {
-    expect(stitchAndParse(TRUNCATED, PROSE)).toBeNull();
+  it('a garbage continuation still salvages the truncated partial (close the braces)', () => {
+    // Round 2: the partial already holds title, hooks, 3 sections and the
+    // caption — closing its open array/object beats a 502.
+    const script = stitchAndParse(TRUNCATED, PROSE);
+    expect(script).not.toBeNull();
+    expect(script!.sections).toHaveLength(3);
+    expect(script!.hashtags).toEqual(['#Nvidia', '#Nemeton']);
+    expect(script!.shootingTips).toEqual([]);
   });
   it('the stitched script matches the direct parse of the complete JSON', () => {
     expect(stitchAndParse(TRUNCATED, CONTINUATION)).toEqual(parseGeneratedScript(COMPLETE));
+  });
+});
+
+describe('closeUnclosedJson / salvageTruncatedJson', () => {
+  it('closes the observed mid-array cut into valid JSON', () => {
+    const closed = closeUnclosedJson(TRUNCATED);
+    expect(closed).not.toBeNull();
+    const parsed = JSON.parse(closed!) as { sections: unknown[]; hashtags: string[] };
+    expect(parsed.sections).toHaveLength(3);
+    expect(parsed.hashtags).toEqual(['#Nvidia', '#Nemeton']);
+  });
+  it('closes a cut inside an open string', () => {
+    const cutMidString = TRUNCATED.slice(0, TRUNCATED.lastIndexOf('"#Nemeton')) + '"#Nemeton';
+    const script = salvageTruncatedJson(cutMidString);
+    expect(script).not.toBeNull();
+    expect(script!.sections).toHaveLength(3);
+    expect(script!.hashtags).toContain('#Nemeton');
+  });
+  it('salvages the observed truncation into a usable script', () => {
+    const script = salvageTruncatedJson(TRUNCATED);
+    expect(script).not.toBeNull();
+    expect(script!.title).toBe('Nvidia Nemeton Explained');
+    expect(script!.sections).toHaveLength(3);
+    expect(script!.caption).toContain('Nvidia Nemeton');
+    expect(script!.hashtags).toEqual(['#Nvidia', '#Nemeton']);
+  });
+  it('a complete JSON is returned unchanged', () => {
+    expect(closeUnclosedJson(COMPLETE)).toBe(COMPLETE);
+    expect(salvageTruncatedJson(COMPLETE)).toEqual(parseGeneratedScript(COMPLETE));
+  });
+  it('prose with no JSON object cannot be salvaged', () => {
+    expect(closeUnclosedJson(PROSE)).toBeNull();
+    expect(salvageTruncatedJson(PROSE)).toBeNull();
+  });
+  it('a cut before any section completes cannot be salvaged', () => {
+    expect(looksTruncatedJson(EARLY_CUT)).toBe(true);
+    expect(salvageTruncatedJson(EARLY_CUT)).toBeNull();
+  });
+});
+
+describe('stitchWithMethod — which repair fired', () => {
+  it('a full remainder stitches directly', () => {
+    expect(stitchWithMethod(TRUNCATED, CONTINUATION)?.method).toBe('direct');
+  });
+  it('a continuation that stops early again is closed, not dropped', () => {
+    // The model emitted EOS a second time, after only two more tags.
+    const partialContinuation = ' "#Altools", "#TechTips"';
+    const result = stitchWithMethod(TRUNCATED, partialContinuation);
+    expect(result).not.toBeNull();
+    expect(result!.method).toBe('close-stitched');
+    expect(result!.script.sections).toHaveLength(3);
+    expect(result!.script.hashtags).toEqual(['#Nvidia', '#Nemeton', '#Altools', '#TechTips']);
+  });
+  it('a garbage continuation falls back to closing the truncated head', () => {
+    expect(stitchWithMethod(TRUNCATED, PROSE)?.method).toBe('close-truncated');
+  });
+  it('an unrecoverable cut fails on every method', () => {
+    expect(stitchWithMethod(EARLY_CUT, PROSE)).toBeNull();
   });
 });
 
@@ -196,6 +293,7 @@ describe('POST /api/script-writer — truncated-output recovery', () => {
     mockGetAuthenticatedUser.mockReset();
     mockGenerateWithAi.mockReset();
     mockWorkersAiBindingStatus.mockReset();
+    mockLoggers.forEach((l) => l.warn.mockClear());
     mockGetAuthenticatedUser.mockResolvedValue({ id: 'sw-user-1', email: 'a@example.test' });
   });
 
@@ -218,9 +316,38 @@ describe('POST /api/script-writer — truncated-output recovery', () => {
     expect(contMessages[contMessages.length - 1]).toEqual({ role: 'assistant', content: TRUNCATED });
   });
 
-  it('a truncated reply whose continuation also fails 502s with the honest cut-off message', async () => {
+  it('a truncated reply whose continuation is prose still returns the salvaged partial, not a 502', async () => {
+    // Round 2: the continuation added nothing usable, but the partial
+    // already holds the script — closing it beats failing the user.
     mockGenerateWithAi
       .mockResolvedValueOnce({ text: TRUNCATED, provider: 'workers-ai', model: MODEL })
+      .mockResolvedValueOnce({ text: PROSE, provider: 'workers-ai', model: MODEL });
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { script: { title: string; sections: unknown[]; hashtags: string[] } };
+    expect(body.script.title).toBe('Nvidia Nemeton Explained');
+    expect(body.script.sections).toHaveLength(3);
+    expect(body.script.hashtags).toEqual(['#Nvidia', '#Nemeton']);
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+  });
+
+  it('a truncated reply whose continuation call returns null is salvaged with no third generation', async () => {
+    // Round 2: the binding call itself can fail (returns null) — the
+    // partial is still closed into a usable script, still 2 calls total.
+    mockGenerateWithAi
+      .mockResolvedValueOnce({ text: TRUNCATED, provider: 'workers-ai', model: MODEL })
+      .mockResolvedValueOnce(null);
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { script: { title: string; sections: unknown[]; hashtags: string[] } };
+    expect(body.script.title).toBe('Nvidia Nemeton Explained');
+    expect(body.script.sections).toHaveLength(3);
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+  });
+
+  it('an unrecoverable cut with a prose continuation 502s honestly and logs stitch-failed distinctly', async () => {
+    mockGenerateWithAi
+      .mockResolvedValueOnce({ text: EARLY_CUT, provider: 'workers-ai', model: MODEL })
       .mockResolvedValueOnce({ text: PROSE, provider: 'workers-ai', model: MODEL });
     const res = await POST(postRequest(VALID_BODY));
     expect(res.status).toBe(502);
@@ -229,6 +356,29 @@ describe('POST /api/script-writer — truncated-output recovery', () => {
     expect(body.message).toContain('cut off');
     expect(body.message).toContain('automatic repair');
     expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+    const warn = scriptWriterWarn();
+    expect(warn).toBeDefined();
+    expect(warn!.recovery).toBe('none');
+    expect(warn!.recoveryDetail).toBe('stitch-failed');
+    expect(warn!.continuationLen).toBe(PROSE.length);
+    expect(warn!.continuationHead).toBe(PROSE.slice(0, 200));
+  });
+
+  it('an unrecoverable cut with a null continuation 502s honestly and logs continuation-null distinctly', async () => {
+    mockGenerateWithAi
+      .mockResolvedValueOnce({ text: EARLY_CUT, provider: 'workers-ai', model: MODEL })
+      .mockResolvedValueOnce(null);
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string; message: string };
+    expect(body.error).toBe('bad_model_output');
+    expect(body.message).toContain('cut off');
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+    const warn = scriptWriterWarn();
+    expect(warn).toBeDefined();
+    expect(warn!.recovery).toBe('none');
+    expect(warn!.recoveryDetail).toBe('continuation-null');
+    expect(warn!.continuationLen).toBe(0);
   });
 
   it('a non-JSON reply on auto still tries the Groq fallback, then 502s with the original message', async () => {
@@ -284,5 +434,35 @@ describe('GET /api/script-writer — probed binding status', () => {
     const res = await GET(getRequest());
     const body = (await res.json()) as { workersAiBinding: string };
     expect(body.workersAiBinding).toBe('unknown');
+  });
+});
+
+describe('Script Writer page — long generate timeout (round 2)', () => {
+  // The 15 s global apiClient default aborts every generate: the 70B model
+  // takes 40–70 s per generation live, and a truncated reply costs a
+  // second sequential continuation call. Only this page's generate call
+  // gets a long timeout; the global default stays 15 s.
+  const pageSrc = readFileSync(
+    path.resolve(process.cwd(), 'src/app/(main)/script-writer/page.tsx'),
+    'utf8',
+  );
+  const clientSrc = readFileSync(
+    path.resolve(process.cwd(), 'src/lib/api/client.ts'),
+    'utf8',
+  );
+
+  it('the generate call passes a 180 s timeout (two 70B generations + overhead)', () => {
+    expect(pageSrc).toContain('SCRIPT_WRITER_GENERATE_TIMEOUT_MS = 180_000');
+    expect(pageSrc).toContain('timeoutMs: SCRIPT_WRITER_GENERATE_TIMEOUT_MS');
+  });
+
+  it('a timeout surfaces its own message, not a generic network error', () => {
+    expect(pageSrc).toContain('ApiTimeoutError');
+    expect(pageSrc).toContain('kind: "timeout"');
+  });
+
+  it('the global apiClient default stays 15 s', () => {
+    expect(clientSrc).toContain('API_REQUEST_TIMEOUT_MS = 15_000');
+    expect(pageSrc).not.toContain('timeoutMs: 15_000');
   });
 });
