@@ -4,10 +4,13 @@
  * the frontend navigates the browser there.
  *
  * GATE: needs a Threads app (created through the Meta developer
- * console) with threads_content_publish approved in App Review and
- * THREADS_CLIENT_ID / THREADS_CLIENT_SECRET set as worker vars,
- * redirect URI {appUrl}/api/threads/callback. Until then this route
- * answers 409 'threads_not_configured' — it never pretends to work.
+ * console) with THREADS_CLIENT_ID / THREADS_CLIENT_SECRET set as
+ * worker vars, redirect URI {appUrl}/api/threads/callback. In
+ * Development mode, Threads testers added to the app can connect
+ * (verified live 2026-12-05); App Review granting Advanced Access
+ * for threads_content_publish is only needed for other users /
+ * going Live. Until then this route answers 409
+ * 'threads_not_configured' — it never pretends to work.
  */
 
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';

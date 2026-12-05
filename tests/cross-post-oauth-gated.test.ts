@@ -13,9 +13,12 @@ import {
 } from '../src/lib/tiktok/oauth';
 import {
   THREADS_SCOPES,
+  THREADS_LONG_LIVED_TOKEN_TTL_SECONDS,
   buildThreadsOAuthUrl,
   exchangeThreadsCodeForTokens,
+  exchangeThreadsShortLivedForLongLived,
   getThreadsUser,
+  threadsTokenExpiresAtIso,
 } from '../src/lib/threads/oauth';
 import {
   PINTEREST_SCOPES,
@@ -128,11 +131,14 @@ describe('Threads OAuth', () => {
     expect(url.searchParams.get('state')).toBe('state-2');
   });
 
-  it('exchanges a code for tokens against graph.threads.net', async () => {
+  it('exchanges a code for a SHORT-lived token (no expires_in — real shape)', async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ access_token: 'th-at', expires_in: 5184000, user_id: 'th-user-1' }),
+      // Threads' short-lived code exchange returns NO expires_in
+      // (verified live 2026-12-05 — the callback used to compute the
+      // expiry from this missing field and threw "Invalid time value").
+      json: async () => ({ access_token: 'th-at-short', user_id: 'th-user-1' }),
     } as never);
     const tokens = await exchangeThreadsCodeForTokens(
       'code-1',
@@ -140,8 +146,9 @@ describe('Threads OAuth', () => {
       'th-secret',
       'https://opendm.in/api/threads/callback'
     );
-    expect(tokens.access_token).toBe('th-at');
+    expect(tokens.access_token).toBe('th-at-short');
     expect(tokens.user_id).toBe('th-user-1');
+    expect(tokens.expires_in).toBeUndefined();
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(String(url)).toBe('https://graph.threads.net/oauth/access_token');
     const body = new URLSearchParams(String(init?.body));
@@ -149,6 +156,58 @@ describe('Threads OAuth', () => {
     expect(body.get('client_id')).toBe('th-id');
     expect(body.get('client_secret')).toBe('th-secret');
     expect(body.get('code')).toBe('code-1');
+  });
+
+  it('exchanges a short-lived token for a LONG-lived one (60 days)', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ access_token: 'th-at-long', token_type: 'bearer', expires_in: 5184000 }),
+    } as never);
+    const tokens = await exchangeThreadsShortLivedForLongLived('th-at-short', 'th-secret');
+    expect(tokens.access_token).toBe('th-at-long');
+    expect(tokens.expires_in).toBe(5184000);
+    const [url] = fetchMock.mock.calls[0]!;
+    const parsed = new URL(String(url));
+    expect(`${parsed.origin}${parsed.pathname}`).toBe('https://graph.threads.net/access_token');
+    expect(parsed.searchParams.get('grant_type')).toBe('th_exchange_token');
+    expect(parsed.searchParams.get('client_secret')).toBe('th-secret');
+    expect(parsed.searchParams.get('access_token')).toBe('th-at-short');
+  });
+
+  it('throws the exact error format on a long-lived exchange failure', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 400, text: async () => 'invalid token' } as never);
+    await expect(exchangeThreadsShortLivedForLongLived('bad', 'th-secret')).rejects.toThrow(
+      'Threads long-lived token exchange failed: 400 invalid token'
+    );
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+    await expect(exchangeThreadsShortLivedForLongLived('th-at-short', 'th-secret')).rejects.toThrow(
+      'network down'
+    );
+  });
+
+  it('throws when the long-lived exchange returns no access_token', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ expires_in: 5184000 }) } as never);
+    await expect(exchangeThreadsShortLivedForLongLived('th-at-short', 'th-secret')).rejects.toThrow(
+      'no access_token'
+    );
+  });
+
+  it('computes the token expiry from expires_in, falling back to 60 days', () => {
+    expect(THREADS_LONG_LIVED_TOKEN_TTL_SECONDS).toBe(5184000);
+    const before = Date.now();
+    const explicit = new Date(threadsTokenExpiresAtIso(3600)).getTime();
+    expect(explicit).toBeGreaterThanOrEqual(before + 3600 * 1000);
+    expect(explicit).toBeLessThan(before + 3600 * 1000 + 5000);
+    // Missing / bad values must NEVER produce an Invalid Date.
+    for (const bad of [undefined, null, NaN, 0, -10, '5184000', Infinity]) {
+      const at = new Date(threadsTokenExpiresAtIso(bad)).getTime();
+      expect(Number.isFinite(at)).toBe(true);
+      expect(at).toBeGreaterThanOrEqual(before + 5184000 * 1000);
+      expect(at).toBeLessThan(before + 5184000 * 1000 + 5000);
+    }
   });
 
   it('throws the exact error format on a 4xx exchange failure', async () => {

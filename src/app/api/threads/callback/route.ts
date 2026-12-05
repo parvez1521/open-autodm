@@ -15,7 +15,13 @@ import { encrypt } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { verifyOAuthState } from '@/lib/instagram/oauth';
 import { codeVerifierFromState } from '@/lib/publish/pkce';
-import { THREADS_SCOPES, exchangeThreadsCodeForTokens, getThreadsUser } from '@/lib/threads/oauth';
+import {
+  THREADS_SCOPES,
+  exchangeThreadsCodeForTokens,
+  exchangeThreadsShortLivedForLongLived,
+  getThreadsUser,
+  threadsTokenExpiresAtIso,
+} from '@/lib/threads/oauth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,7 +51,18 @@ export async function GET(request: Request): Promise<Response> {
   const redirectUri = `${appUrl}/api/threads/callback`;
   try {
     // P1-5: PKCE — present the verifier captured at connect time.
-    const tokens = await exchangeThreadsCodeForTokens(code, clientId, clientSecret, redirectUri, codeVerifierFromState(stateResult));
+    const shortLived = await exchangeThreadsCodeForTokens(
+      code,
+      clientId,
+      clientSecret,
+      redirectUri,
+      codeVerifierFromState(stateResult)
+    );
+    // The code exchange returns a short-lived token with NO
+    // `expires_in` (2026-12-05: computing the expiry from it threw
+    // "Invalid time value" on every connect). Exchange it for the
+    // 60-day long-lived token and store THAT one.
+    const tokens = await exchangeThreadsShortLivedForLongLived(shortLived.access_token, clientSecret);
     const profile = await getThreadsUser(tokens.access_token);
 
     const db = createServiceClient();
@@ -54,7 +71,10 @@ export async function GET(request: Request): Promise<Response> {
     if (await isSocialAccountOwnedByAnotherUser(db, 'threads', profile.id, userId)) {
       return publishRedirect('threads_error=already_connected');
     }
-    const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
+    // The long-lived `expires_in` (5184000 s = 60 days); the helper
+    // falls back to 60 days if the field is ever missing, so a bad
+    // expiry can never throw "Invalid time value" again.
+    const expiresAt = threadsTokenExpiresAtIso(tokens.expires_in);
     const { error: upsertError } = await db.from('social_accounts').upsert(
       {
         user_id: userId,

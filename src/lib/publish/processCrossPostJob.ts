@@ -40,7 +40,7 @@ import { refreshYouTubeAccessToken } from '@/lib/youtube/oauth';
 import { uploadYouTubeVideo, assertYouTubeDailyCap } from '@/lib/youtube/publish';
 import { refreshTikTokAccessToken } from '@/lib/tiktok/oauth';
 import { initTikTokVideoPublish, getTikTokPublishStatus } from '@/lib/tiktok/publish';
-import { refreshThreadsAccessToken } from '@/lib/threads/oauth';
+import { refreshThreadsAccessToken, threadsTokenExpiresAtIso } from '@/lib/threads/oauth';
 import { createThreadsContainer, getThreadsContainerStatus, publishThreadsContainer } from '@/lib/threads/publish';
 import {
   buildFacebookDescription,
@@ -1023,7 +1023,9 @@ async function processThreadsTarget(
         .from('social_accounts')
         .update({
           access_token_encrypted: encrypt(accessToken, env.TOKEN_ENCRYPTION_KEY),
-          token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
+          // Same defensive fallback as the callback: a missing
+          // `expires_in` falls back to 60 days, never Invalid Date.
+          token_expires_at: threadsTokenExpiresAtIso(refreshed.expires_in),
         })
         .eq('id', accountRow.id);
     } catch (err) {
