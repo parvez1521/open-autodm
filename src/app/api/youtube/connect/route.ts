@@ -1,6 +1,6 @@
 /**
  * GET /api/youtube/connect — build the Google consent URL for the
- * YouTube Data API (upload scope). Returns { url }; the frontend
+ * YouTube Data API (upload + readonly scopes). Returns { url }; the frontend
  * navigates the browser there.
  *
  * GATE (P2, 2026-11-30): needs a Google Cloud project with the

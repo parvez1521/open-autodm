@@ -14,7 +14,7 @@ import { isSocialAccountOwnedByAnotherUser } from '@/lib/publish/socialAccountOw
 import { encrypt } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { verifyOAuthState } from '@/lib/instagram/oauth';
-import { exchangeYouTubeCodeForTokens, getYouTubeChannel } from '@/lib/youtube/oauth';
+import { exchangeYouTubeCodeForTokens, getYouTubeChannel, YOUTUBE_SCOPES } from '@/lib/youtube/oauth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,7 +66,7 @@ export async function GET(request: Request): Promise<Response> {
           ? encrypt(tokens.refresh_token, env.TOKEN_ENCRYPTION_KEY)
           : null,
         token_expires_at: expiresAt,
-        scopes: 'https://www.googleapis.com/auth/youtube.upload',
+        scopes: YOUTUBE_SCOPES,
         is_active: true,
         last_error: null,
       },

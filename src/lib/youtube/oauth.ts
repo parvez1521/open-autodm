@@ -1,7 +1,12 @@
 /**
  * YouTube OAuth (cross-post Publish, P2 2026-11-30).
  *
- * Free: YouTube Data API v3, scope youtube.upload. The owner must
+ * Free: YouTube Data API v3, scopes youtube.upload + youtube.readonly.
+ * Upload covers videos.insert (publishing); readonly covers
+ * channels.list (the callback fetches the channel via
+ * GET /channels?part=snippet&mine=true, which needs readonly —
+ * requesting upload alone fails the callback with 403
+ * ACCESS_TOKEN_SCOPE_INSUFFICIENT, 2026-12-05). The owner must
  * create a Google Cloud project, enable the YouTube Data API v3,
  * create an OAuth 2.0 client (web application) and set
  * GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET as worker vars, with the
@@ -19,7 +24,13 @@ const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
 
 export const YOUTUBE_UPLOAD_SCOPE = 'https://www.googleapis.com/auth/youtube.upload';
 
-/** Builds the Google consent URL for the YouTube upload scope. */
+/** Read-only scope: needed by channels.list in the OAuth callback. */
+export const YOUTUBE_READONLY_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+
+/** Both scopes, space-separated (Google's format), requested at authorize time. */
+export const YOUTUBE_SCOPES = `${YOUTUBE_UPLOAD_SCOPE} ${YOUTUBE_READONLY_SCOPE}`;
+
+/** Builds the Google consent URL for the YouTube upload + readonly scopes. */
 export function buildYouTubeOAuthUrl(
   clientId: string,
   redirectUri: string,
@@ -29,7 +40,7 @@ export function buildYouTubeOAuthUrl(
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
-    scope: YOUTUBE_UPLOAD_SCOPE,
+    scope: YOUTUBE_SCOPES,
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'true',

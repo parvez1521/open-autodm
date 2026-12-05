@@ -114,15 +114,24 @@ describe('mimeTypeForVideoPath', () => {
 });
 
 describe('YouTube OAuth', () => {
-  it('builds a consent URL with offline access for the upload scope', () => {
+  it('builds a consent URL with offline access for the upload + readonly scopes', () => {
     const url = new URL(buildYouTubeOAuthUrl('cid', 'https://opendm.in/api/youtube/callback', 'state-1'));
     expect(url.hostname).toBe('accounts.google.com');
     expect(url.searchParams.get('client_id')).toBe('cid');
-    expect(url.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/youtube.upload');
+    expect(url.searchParams.get('scope')).toBe(
+      'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly'
+    );
     expect(url.searchParams.get('access_type')).toBe('offline');
     expect(url.searchParams.get('prompt')).toBe('consent');
     expect(url.searchParams.get('redirect_uri')).toBe('https://opendm.in/api/youtube/callback');
     expect(url.searchParams.get('state')).toBe('state-1');
+  });
+
+  it('requests BOTH youtube.upload and youtube.readonly (2026-12-05: callback needs readonly for channels.list)', () => {
+    const url = new URL(buildYouTubeOAuthUrl('cid', 'https://opendm.in/api/youtube/callback', 'state-1'));
+    const scopes = url.searchParams.get('scope')?.split(' ') ?? [];
+    expect(scopes).toContain('https://www.googleapis.com/auth/youtube.upload');
+    expect(scopes).toContain('https://www.googleapis.com/auth/youtube.readonly');
   });
 
   it('exchanges a code for access + refresh tokens', async () => {
