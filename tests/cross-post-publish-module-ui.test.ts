@@ -724,3 +724,160 @@ describe('TikTok privacy defaults to SELF_ONLY (source pins)', () => {
     expect(src).toContain('TikTok posts as private (Only me) until the TikTok audit passes.');
   });
 });
+
+type PremiumSelectModule = {
+  PremiumSelect: (props: {
+    options: { id: string; label: string }[];
+    value: string;
+    onChange: (id: string) => void;
+    placeholder?: string;
+    label: string;
+    disabled?: boolean;
+    defaultOpen?: boolean;
+  }) => React.ReactElement;
+};
+
+let premiumSelectModule: PremiumSelectModule;
+
+async function loadPremiumSelect(): Promise<PremiumSelectModule> {
+  const src = readFileSync(path.resolve(process.cwd(), 'src/components/publish/PremiumSelect.tsx'), 'utf8');
+  const code = transformSync(src, { loader: 'tsx', jsx: 'automatic', format: 'esm', target: 'es2022' }).code;
+  mkdirSync(TMP_DIR, { recursive: true });
+  const rand = Math.random().toString(36).slice(2);
+  const name = `premium-select-${rand}.mjs`;
+  const file = path.join(TMP_DIR, name);
+  writeFileSync(file, code);
+  try {
+    return (await import(`./.selector-tmp/${name}`)) as PremiumSelectModule;
+  } finally {
+    unlinkSync(file);
+  }
+}
+
+const PICKER_OPTIONS = [
+  { id: 'fb-page-1', label: 'Tech Hacks AI' },
+  { id: 'fb-page-2', label: 'Parvez Edits' },
+];
+
+function renderPremiumSelect(overrides: Record<string, unknown> = {}) {
+  return renderToStaticMarkup(
+    React.createElement(premiumSelectModule.PremiumSelect, {
+      options: PICKER_OPTIONS,
+      value: '',
+      onChange: vi.fn(),
+      placeholder: 'Choose an account…',
+      label: 'Facebook account',
+      ...overrides,
+    })
+  );
+}
+
+describe('Premium account picker (rendered)', () => {
+  beforeAll(async () => {
+    premiumSelectModule = await loadPremiumSelect();
+  });
+
+  it('renders a custom button dropdown, not a native <select>', () => {
+    const html = renderPremiumSelect();
+    expect(html).not.toContain('<select');
+    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-label="Facebook account"');
+    // Chevron (inline SVG) + pointer cursor on the trigger.
+    expect(html).toContain('<svg');
+    expect(html).toContain('cursor-pointer');
+  });
+
+  it('shows the placeholder when nothing is chosen, and no listbox while closed', () => {
+    const html = renderPremiumSelect();
+    expect(html).toContain('Choose an account…');
+    expect(html).not.toContain('role="listbox"');
+    expect(html).not.toContain('Tech Hacks AI');
+  });
+
+  it('shows the selected account label instead of the placeholder', () => {
+    const html = renderPremiumSelect({ value: 'fb-page-2' });
+    expect(html).toContain('Parvez Edits');
+    expect(html).not.toContain('Choose an account…');
+  });
+
+  it('opens the option panel with every account, the selected one checked', () => {
+    const html = renderPremiumSelect({ value: 'fb-page-1', defaultOpen: true });
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('role="listbox"');
+    expect(html).toContain('role="option"');
+    expect(html).toContain('Tech Hacks AI');
+    expect(html).toContain('Parvez Edits');
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('aria-selected="false"');
+    // Selected option carries the check mark (inline SVG, brand-orange).
+    expect(html).toContain('text-orange-500');
+  });
+
+  it('renders a disabled trigger with no options and no panel', () => {
+    const html = renderPremiumSelect({ options: [] });
+    expect(html).toContain('disabled');
+    expect(html).toContain('Choose an account…');
+    expect(html).not.toContain('role="listbox"');
+  });
+});
+
+describe('Premium account picker wiring (source pins)', () => {
+  const readSrc = (rel: string): string =>
+    readFileSync(path.resolve(process.cwd(), 'src', rel), 'utf8');
+
+  it('the panel is a motion.dev AnimatePresence panel with the shared spring', () => {
+    const src = readSrc('components/publish/PremiumSelect.tsx');
+    expect(src).toContain("from 'motion/react'");
+    expect(src).toContain('<AnimatePresence>');
+    expect(src).toContain('<motion.div');
+    expect(src).toContain('SPRING_SNAPPY');
+    expect(src).toContain('role="listbox"');
+    expect(src).toContain('role="option"');
+    // No native select anywhere in the component.
+    expect(src).not.toContain('<select');
+  });
+
+  it('closes on Escape and outside click, and supports arrow-key selection', () => {
+    const src = readSrc('components/publish/PremiumSelect.tsx');
+    expect(src).toContain("e.key === 'Escape'");
+    expect(src).toContain("document.addEventListener('mousedown'");
+    expect(src).toContain("e.key === 'ArrowDown'");
+    expect(src).toContain("e.key === 'ArrowUp'");
+    expect(src).toContain("e.key === 'Enter'");
+    expect(src).toContain('aria-expanded={open}');
+    expect(src).toContain('aria-haspopup="listbox"');
+    // Static render under prefers-reduced-motion.
+    expect(src).toContain('useReducedMotion()');
+  });
+
+  it('selecting an option calls onChange with that account id, then closes', () => {
+    // The suite runs in node (no DOM to click with), so the click is
+    // pinned by its handler wiring, not a simulated event.
+    const src = readSrc('components/publish/PremiumSelect.tsx');
+    expect(src).toContain('onClick={() => selectOption(opt.id)}');
+    expect(src).toContain('const selectOption = (id: string) => {');
+    expect(src).toContain('onChange(id);');
+    expect(src).toContain('setOpen(false);');
+  });
+
+  it('ComposeTab uses the premium picker for the per-platform account, nothing else changes', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain("<PremiumSelect");
+    expect(src).toContain("label={`${name} account`}");
+    expect(src).toContain('onChange={onAccountChange}');
+    expect(src).toContain('placeholder="Choose an account…"');
+    // The native account select is gone from the platform editor…
+    expect(src).not.toContain('<select value={accountId}');
+    // …but the media-library and privacy selects stay native (out of scope).
+    expect(src).toContain('id="compose-library-pick"');
+    expect(src).toContain('<option value="PUBLIC_TO_EVERYONE">Everyone</option>');
+  });
+
+  it('publish validation still blocks a selected platform with no account chosen', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain('const accountId = accountByPlatform[platform];');
+    expect(src).toContain('if (!accountId) {');
+    expect(src).toContain('Choose a connected');
+  });
+});

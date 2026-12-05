@@ -50,6 +50,7 @@ import { FadeIn } from '@/components/motion/primitives';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from './publishStyles';
 import { PlatformSelector } from './PlatformSelector';
 import { MediaDropzone } from './MediaDropzone';
+import { PremiumSelect } from './PremiumSelect';
 
 type PostKind = 'video' | 'image' | 'text';
 type Overrides = Record<string, Record<string, unknown>>;
@@ -1011,14 +1012,14 @@ function PlatformEditor({
       </h3>
       <div>
         <label className="mb-1.5 block text-[13px] font-medium">{name} account</label>
-        <select value={accountId} onChange={(e) => onAccountChange(e.target.value)} className={inputClass}>
-          <option value="">Choose an account…</option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        <PremiumSelect
+          label={`${name} account`}
+          options={options}
+          value={accountId}
+          onChange={onAccountChange}
+          placeholder="Choose an account…"
+          disabled={options.length === 0}
+        />
         {options.length === 0 && (
           <p className="mt-1.5 text-[13px] text-muted-foreground">
             No connected {name} account yet — connect one in the Accounts tab first.
