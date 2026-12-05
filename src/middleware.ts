@@ -234,19 +234,28 @@ export async function middleware(request: NextRequest) {
   const country =
     request.headers.get('x-vercel-ip-country') ?? request.headers.get('cf-ipcountry');
   if (country) {
-    // SiteOne audit 2026-12-04: this display-only cookie was set
-    // with SameSite=lax and nothing else. Secure + HttpOnly are
-    // now both set. HttpOnly is safe here: the browser still
-    // SENDS the cookie to the server (so SSR keeps rendering
-    // the right currency), and the client pricing surfaces
-    // already fall back to timezone, then INR, when they cannot
-    // read it (src/lib/billing/useDisplayCurrency.ts).
+    // SiteOne audit 2026-12-04 set Secure + HttpOnly on this
+    // cookie. HttpOnly was WRONG here and is deliberately NOT set
+    // (fix, 2026-12-05): this is a DISPLAY-ONLY currency code, not
+    // a credential — there is nothing sensitive in it — and its
+    // ONLY client reader is document.cookie
+    // (lib/billing/useDisplayCurrency), which cannot read an
+    // HttpOnly cookie. With HttpOnly the display fell back to the
+    // browser TIMEZONE, which is not a location signal: a visitor
+    // whose IP geolocates outside India but whose Mac runs
+    // Asia/Kolkata saw ₹ while the checkout route (which reads the
+    // same edge header server-side) refused INR with
+    // CURRENCY_MISMATCH — the dismissible "Prices for your region
+    // are in USD" banner the owner hit on /billing. The cookie and
+    // the checkout route must read the SAME edge header, and the
+    // client must be able to read the cookie, or the two sides can
+    // disagree. Secure + SameSite=lax stay; checkout never reads
+    // this cookie as a charge currency (serverCurrencyForRequest).
     supabaseResponse.cookies.set(GEO_CURRENCY_COOKIE, currencyForCountry(country), {
       path: '/',
       maxAge: 60 * 60 * 24 * 30,
       sameSite: 'lax',
       secure: true,
-      httpOnly: true,
     });
   }
 

@@ -286,8 +286,17 @@ const ENTERPRISE_FACTS: readonly string[] = [
 /** Exported for tests: the per-plan column (incl. its CTA split) renders
  *  from props alone, so the trial-only-on-Starter rule is pinnable
  *  without a signed-in browser session. */
-export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable, onEnterpriseContact }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean; trialAvailable: boolean; onEnterpriseContact: () => void }) {
+export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAvailable, currentPlanId = null, onEnterpriseContact }: { plan: Plan; currency: CurrencyCode; signedIn: boolean; welcome?: boolean; trialAvailable: boolean; currentPlanId?: string | null; onEnterpriseContact: () => void }) {
   const highlighted = plan.id === "creator-pro";
+  // Current-plan fix (2026-12-05): the column matching the
+  // workspace's billing status (GET /api/billing/status,
+  // entitlement.planId — the SAME read /billing renders) shows the
+  // "Current plan" marker. Before this the page never read the
+  // status: every signed-in user saw Free marked current and
+  // Starter offering a trial — even a user already trialling
+  // Starter. null = status unknown (not loaded / fetch failed):
+  // the columns keep their old fallback rather than hiding.
+  const isCurrent = currentPlanId !== null && plan.id === currentPlanId;
   const columnClassName = `flex h-full flex-col p-6 ${
     highlighted ? "border-2 border-primary" : "border border-border"
   }`;
@@ -312,16 +321,27 @@ export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAva
             For Business / Agency — tell us how many accounts you run and we will put a
             number on it, no checkout, no card.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (welcome && signedIn) recordPlanChoice();
-              onEnterpriseContact();
-            }}
-            className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-          >
-            Contact us
-          </button>
+          {isCurrent ? (
+            // Current-plan fix (2026-12-05): this workspace already
+            // holds Enterprise — no inquiry to send.
+            <span
+              aria-disabled="true"
+              className="mt-5 flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground"
+            >
+              Current plan
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (welcome && signedIn) recordPlanChoice();
+                onEnterpriseContact();
+              }}
+              className="mt-5 flex h-10 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+            >
+              Contact us
+            </button>
+          )}
         </div>
         <div className="mt-6 border-t border-border pt-6">
           <ul className="space-y-2.5 text-[13px]">
@@ -366,7 +386,17 @@ export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAva
           </p>
         )}
         {signedIn ? (
-          plan.id === "free" ? (
+          isCurrent ? (
+            // Current-plan fix (2026-12-05): this column IS the
+            // workspace's plan (trial or paid) — the marker, never
+            // a trial or Subscribe CTA for a plan already held.
+            <span
+              aria-disabled="true"
+              className="mt-5 flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground"
+            >
+              Current plan
+            </span>
+          ) : plan.id === "free" ? (
             welcome ? (
               // Plan picker (2026-11-10): in welcome mode Free is a
               // real CHOICE, not just the current state — choosing
@@ -380,12 +410,25 @@ export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAva
               >
                 Continue with Free
               </button>
+            ) : currentPlanId ? (
+              // Current-plan fix (2026-12-05): the workspace holds
+              // a paid plan or trial, so Free is NOT current — and
+              // there is no downgrade path to offer. Mirrors
+              // /billing's "Free — no checkout" label.
+              <span
+                aria-disabled="true"
+                className="mt-5 flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground"
+              >
+                No checkout
+              </span>
             ) : (
             // QA fix (2026-11-08): the Free column used to offer "Manage
             // billing" — a promise of a working billing console while
             // BILLING_ENABLED is off and /billing renders its inert
             // state. A signed-in user without a paid subscription IS
             // on Free, so the honest state is a non-action marker.
+            // (Kept as the fallback while the status is unknown —
+            // not loaded or the read failed.)
             <span
               aria-disabled="true"
               className="mt-5 flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground"
@@ -457,6 +500,11 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
   const currency = useDisplayCurrency();
   const [signedIn, setSignedIn] = useState(false);
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
+  // Current plan (2026-12-05): the workspace's plan id from the
+  // billing status, or null while unknown. null is NOT "free" —
+  // the columns fall back to their old behaviour until the read
+  // resolves, and welcome mode never sets it at all.
+  const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
 
   // Session probe (client-only; static renders stay signed-out):
   // GET /api/workspaces authenticates first — 401 means signed out,
@@ -475,6 +523,37 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
       cancelled = true;
     };
   }, []);
+
+  // Current-plan read (2026-12-05): /pricing used to hard-code the
+  // Free column as "Current plan" for every signed-in user and offer
+  // "Start free trial" on Starter even to a user already trialling
+  // it — the page never read the billing status. It now reads the
+  // SAME endpoint /billing renders (GET /api/billing/status) and
+  // marks the column matching entitlement.planId. Plain fetch, like
+  // the session probe above — no workspace provider lives on this
+  // shell, and the route resolves the workspace itself (selector
+  // or single-membership default). Welcome mode skips it: the
+  // picker must keep "Continue with Free" for a brand-new user.
+  // A failed read leaves the plan unknown and the columns keep
+  // their old fallback — the page still works, /billing shows the
+  // truth.
+  useEffect(() => {
+    if (!signedIn || welcome) return;
+    let cancelled = false;
+    fetch("/api/billing/status")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const planId = (data as { entitlement?: { planId?: unknown } } | null)?.entitlement
+          ?.planId;
+        if (!cancelled && typeof planId === "string") setCurrentPlanId(planId);
+      })
+      .catch(() => {
+        /* unknown plan: the columns keep their fallback */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, welcome]);
   return (
     <div className="space-y-6">
       <motion.div variants={fadeUp} initial="hidden" animate="show">
@@ -529,7 +608,7 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
           animate="show"
         >
           {PLANS.map((plan) => (
-            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} trialAvailable={trialAvailable} onEnterpriseContact={() => setEnterpriseOpen(true)} />
+            <PlanColumn key={plan.id} plan={plan} currency={currency} signedIn={signedIn} welcome={welcome} trialAvailable={trialAvailable} currentPlanId={currentPlanId} onEnterpriseContact={() => setEnterpriseOpen(true)} />
           ))}
         </motion.div>
       </div>

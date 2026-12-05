@@ -15,8 +15,13 @@
  *  - no header + existing cookie → untouched (no set);
  *  - no header + no cookie → no cookie set;
  *  - no cookie + header → set (the original behaviour);
- *  - flags unchanged: Secure + HttpOnly + SameSite=lax, path /,
- *    maxAge 30 days.
+ *  - flags: Secure + SameSite=lax, path /, maxAge 30 days — and
+ *    NO HttpOnly (fix, 2026-12-05): the display-only currency
+ *    code must stay readable by document.cookie. HttpOnly (set
+ *    2026-12-04) forced the display onto the timezone fallback,
+ *    which disagreed with the server's IP geo — a visitor whose
+ *    IP is outside India but whose Mac runs Asia/Kolkata saw ₹
+ *    while checkout refused INR (CURRENCY_MISMATCH banner).
  *
  * The middleware module is imported dynamically (after the env the
  * module reads at import time is set); next/server and
@@ -113,7 +118,12 @@ const EXPECTED_FLAGS = {
   maxAge: 60 * 60 * 24 * 30,
   sameSite: 'lax',
   secure: true,
-  httpOnly: true,
+  // NO httpOnly (fix, 2026-12-05): this display-only currency code
+  // must be readable by document.cookie — its only client reader.
+  // HttpOnly (set 2026-12-04) made the display fall back to the
+  // browser timezone, which disagreed with the server's IP geo and
+  // produced the CURRENCY_MISMATCH banner on /billing. The flags
+  // object is asserted whole, so a re-added httpOnly fails here.
 };
 
 describe('middleware geo-currency refresh (2026-12-05)', () => {

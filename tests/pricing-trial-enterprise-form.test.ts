@@ -80,7 +80,7 @@ async function renderNamedComponent(
   }
 }
 
-function planColumnHtml(planId: string, signedIn: boolean, trialAvailable = true): Promise<string> {
+function planColumnHtml(planId: string, signedIn: boolean, trialAvailable = true, currentPlanId: string | null = null): Promise<string> {
   const plan = PLANS.find((p) => p.id === planId)!;
   return renderNamedComponent('src/components/pricing/PricingClient.tsx', 'PlanColumn', {
     plan,
@@ -88,6 +88,20 @@ function planColumnHtml(planId: string, signedIn: boolean, trialAvailable = true
     signedIn,
     welcome: false,
     trialAvailable,
+    currentPlanId,
+    onEnterpriseContact: () => {},
+  });
+}
+
+function planColumnHtmlWelcome(planId: string, signedIn: boolean, currentPlanId: string | null = null): Promise<string> {
+  const plan = PLANS.find((p) => p.id === planId)!;
+  return renderNamedComponent('src/components/pricing/PricingClient.tsx', 'PlanColumn', {
+    plan,
+    currency: 'INR',
+    signedIn,
+    welcome: true,
+    trialAvailable: true,
+    currentPlanId,
     onEnterpriseContact: () => {},
   });
 }
@@ -255,6 +269,56 @@ describe('pricing page CTAs (owner order, 2026-12-04)', () => {
     });
     expect(html).toContain('Contact us');
     expect(html).not.toContain('mailto:support@opendm.in');
+  });
+});
+
+describe('current plan marking follows the billing status (2026-12-05)', () => {
+  it('a Starter trial marks Starter current — Free is not current, no trial CTA is offered', async () => {
+    const starter = await planColumnHtml('starter', true, true, 'starter');
+    expect(starter).toContain('Current plan');
+    expect(starter).not.toContain('Start free trial');
+    expect(starter).not.toContain('/billing?plan=starter');
+
+    const free = await planColumnHtml('free', true, true, 'starter');
+    expect(free).not.toContain('Current plan');
+    expect(free).toContain('No checkout');
+  });
+
+  it('a paid Growth plan marks Growth current and offers no Subscribe', async () => {
+    const growth = await planColumnHtml('creator-pro', true, true, 'creator-pro');
+    expect(growth).toContain('Current plan');
+    expect(growth).not.toContain('Subscribe — ₹499 / mo');
+    expect(growth).not.toContain('direct=checkout');
+  });
+
+  it('a Pro plan (catalogue id "agency") marks Pro current', async () => {
+    const pro = await planColumnHtml('agency', true, true, 'agency');
+    expect(pro).toContain('Current plan');
+    expect(pro).not.toContain('Subscribe — ₹799 / mo');
+  });
+
+  it('an Enterprise plan marks Enterprise current instead of Contact us', async () => {
+    const enterprise = await planColumnHtml('enterprise', true, true, 'enterprise');
+    expect(enterprise).toContain('Current plan');
+    expect(enterprise).not.toContain('Contact us');
+  });
+
+  it('a Free plan still marks Free current (unchanged behaviour)', async () => {
+    const free = await planColumnHtml('free', true, true, 'free');
+    expect(free).toContain('Current plan');
+  });
+
+  it('unknown status (null) keeps the old fallback — Free current, Starter trial CTA', async () => {
+    const free = await planColumnHtml('free', true, true, null);
+    expect(free).toContain('Current plan');
+    const starter = await planColumnHtml('starter', true, true, null);
+    expect(starter).toContain('Start free trial');
+  });
+
+  it('welcome mode keeps "Continue with Free" on the Free column', async () => {
+    const free = await planColumnHtmlWelcome('free', true, null);
+    expect(free).toContain('Continue with Free');
+    expect(free).not.toContain('Current plan');
   });
 });
 

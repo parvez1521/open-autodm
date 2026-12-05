@@ -115,8 +115,16 @@ describe("SiteOne 2026-12-04 — cookies carry Secure", () => {
     expect(middleware).toContain("secure: true");
   });
 
-  it("geo display cookie is Secure AND HttpOnly (client falls back to timezone)", () => {
-    expect(middleware).toContain("httpOnly: true");
+  it("geo display cookie is Secure but NOT HttpOnly (client reads it via document.cookie)", () => {
+    // Fix (2026-12-05, supersedes the SiteOne 2026-12-04 pin):
+    // HttpOnly made the display fall back to the browser timezone,
+    // which is not a location signal — a visitor whose IP is
+    // outside India but whose Mac runs Asia/Kolkata saw ₹ while
+    // checkout refused INR (CURRENCY_MISMATCH banner on /billing).
+    // The display-only currency code must stay readable by
+    // document.cookie; Secure + SameSite=lax still apply.
+    expect(middleware).not.toContain("httpOnly: true");
+    expect(middleware).toContain("HttpOnly was WRONG here and is deliberately NOT set");
   });
 
   it("documents why HttpOnly is not set on the Supabase session cookie", () => {
