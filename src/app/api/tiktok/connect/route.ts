@@ -48,10 +48,11 @@ export async function GET(request: Request): Promise<Response> {
   const { state, codeChallenge } = await signOAuthStateWithPkce(user.id);
   return Response.json({
     url: buildTikTokOAuthUrl(clientKey, redirectUri, state, codeChallenge),
-    // P0-6: Direct Post uses PULL_FROM_URL — TikTok downloads the video
-    // from OpenDM's public media URL, so that domain must be verified
-    // in the TikTok developer app or video/init is rejected at publish time.
+    // FILE_UPLOAD (2026-12-05): Direct Post uploads the video bytes
+    // straight to TikTok — no domain ownership verification is needed
+    // (PULL_FROM_URL was rejected with 403 url_ownership_unverified
+    // because the video lives on a Supabase storage URL).
     prerequisite:
-      'Direct Post downloads the video from OpenDM (PULL_FROM_URL). Verify the OpenDM media domain in your TikTok developer app before publishing, or TikTok will reject the upload.',
+      'Direct Post uploads the video straight to TikTok (FILE_UPLOAD) — no domain verification is needed before publishing.',
   });
 }

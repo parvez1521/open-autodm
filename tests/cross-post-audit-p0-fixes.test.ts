@@ -318,7 +318,15 @@ describe('P0-6 TikTok creator_info/query gates the privacy level', () => {
           data: { privacy_level_options: ['SELF_ONLY', 'PUBLIC_TO_EVERYONE'], max_video_duration_sec: 600 },
         }),
       } as never)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { publish_id: 'pub-1' } }) } as never);
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(8),
+      } as never)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: { publish_id: 'pub-1', upload_url: 'https://upload.example/v' } }),
+      } as never)
+      .mockResolvedValueOnce({ ok: true, status: 201 } as never);
     const result = await initTikTokVideoPublish({
       accessToken: 'tt-at',
       videoUrl: 'https://example.com/clip.mp4',
@@ -326,7 +334,7 @@ describe('P0-6 TikTok creator_info/query gates the privacy level', () => {
     });
     expect(result).toEqual({ publishId: 'pub-1' });
     expect(String(fetchMock.mock.calls[0]![0])).toContain('creator_info/query');
-    const initBody = JSON.parse(String(fetchMock.mock.calls[1]![1]?.body));
+    const initBody = JSON.parse(String(fetchMock.mock.calls[2]![1]?.body));
     expect(initBody.post_info.privacy_level).toBe('SELF_ONLY');
   });
 
@@ -337,14 +345,22 @@ describe('P0-6 TikTok creator_info/query gates the privacy level', () => {
         ok: true,
         json: async () => ({ data: { privacy_level_options: ['SELF_ONLY'] } }),
       } as never)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { publish_id: 'pub-2' } }) } as never);
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(8),
+      } as never)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: { publish_id: 'pub-2', upload_url: 'https://upload.example/v' } }),
+      } as never)
+      .mockResolvedValueOnce({ ok: true, status: 201 } as never);
     await initTikTokVideoPublish({
       accessToken: 'tt-at',
       videoUrl: 'https://example.com/clip.mp4',
       title: 'Clip',
       privacyLevel: 'PUBLIC_TO_EVERYONE',
     });
-    const initBody = JSON.parse(String(fetchMock.mock.calls[1]![1]?.body));
+    const initBody = JSON.parse(String(fetchMock.mock.calls[2]![1]?.body));
     expect(initBody.post_info.privacy_level).toBe('SELF_ONLY');
   });
 
