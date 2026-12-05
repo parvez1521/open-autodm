@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { GeneratedScript } from "@/lib/script-writer/prompt";
+import { freeAiBadge, type WorkersAiBindingStatus } from "@/lib/script-writer/status";
 
 const NICHES = [
   "Tech & AI Tools", "Education", "Fitness", "Finance & Business",
@@ -47,6 +48,7 @@ interface GenerateResponse {
 interface StatusResponse {
   workersAiRest: boolean;
   groq: boolean;
+  workersAiBinding: WorkersAiBindingStatus;
 }
 
 interface HistoryEntry {
@@ -175,6 +177,7 @@ export default function ScriptWriterPage() {
   }
 
   const script = result?.script;
+  const badge = status ? freeAiBadge(status) : null;
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-4 pb-16">
@@ -190,11 +193,13 @@ export default function ScriptWriterPage() {
             keyword, ready to become an automation.
           </p>
         </div>
-        {status && (
+        {status && badge && (
           <div className="hidden sm:flex flex-col items-end gap-1 shrink-0" data-no-reveal>
             <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <span className={cn("w-1.5 h-1.5 rounded-full", status.groq || status.workersAiRest ? "bg-secondary" : "bg-muted-foreground/50")} />
-              {status.workersAiRest || status.groq ? "Free AI ready" : "Free AI unavailable"}
+              {/* "unknown" binding is not "unavailable" — the badge says
+                  so only when the binding was probed and is provably absent. */}
+              <span className={cn("w-1.5 h-1.5 rounded-full", badge.tone === "ready" ? "bg-secondary" : badge.tone === "unavailable" ? "bg-muted-foreground/50" : "bg-amber-500")} />
+              {badge.label}
             </span>
           </div>
         )}

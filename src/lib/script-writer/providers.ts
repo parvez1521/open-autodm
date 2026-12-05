@@ -22,6 +22,7 @@
  */
 
 import { createLogger } from "@/lib/logger";
+import type { WorkersAiBindingStatus } from "./status";
 
 const logger = createLogger("script-writer");
 
@@ -37,6 +38,9 @@ type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 const WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
+/** Default cap for a full script (the prompt's JSON shape is ~1500-2500 tokens); continuations need far less. */
+const DEFAULT_MAX_TOKENS = 3000;
+
 /* Groq free-tier models, best first. This mirrors the model list the
    Creator Studio Groq client (lib/studio/groq.ts) runs against the
    same account: the older llama names were retired by Groq and answer
@@ -51,8 +55,30 @@ export function providerStatus(): { workersAiRest: boolean; groq: boolean } {
   };
 }
 
+/**
+ * Probe the Workers AI binding state. The binding exists only when the
+ * app runs on Cloudflare via OpenNext, so env vars cannot confirm it:
+ * "available" when the Cloudflare context carries a working AI binding,
+ * "unavailable" when the context exists but carries no binding,
+ * "unknown" off-Cloudflare or when the probe itself fails. Never throws.
+ */
+export async function workersAiBindingStatus(): Promise<WorkersAiBindingStatus> {
+  try {
+    const mod = (await import("@opennextjs/cloudflare")) as unknown as {
+      getCloudflareContext?: (opts?: { async?: boolean }) => Promise<{ env?: Record<string, unknown> }>;
+    };
+    if (!mod.getCloudflareContext) return "unknown";
+    const ctx = await mod.getCloudflareContext({ async: true });
+    const ai = ctx?.env?.AI as { run?: unknown } | undefined;
+    if (ai && typeof ai.run === "function") return "available";
+    return ctx?.env ? "unavailable" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 /** Try the Workers AI binding via OpenNext's Cloudflare context. */
-async function tryWorkersAiBinding(messages: ChatMessage[]): Promise<AiResult | null> {
+async function tryWorkersAiBinding(messages: ChatMessage[], maxTokens: number): Promise<AiResult | null> {
   try {
     // Dynamic import: this package is only present/meaningful on
     // Cloudflare builds. On Vercel or local Node it throws and we
@@ -66,7 +92,7 @@ async function tryWorkersAiBinding(messages: ChatMessage[]): Promise<AiResult | 
       | { run: (model: string, input: { messages: ChatMessage[]; max_tokens?: number }) => Promise<{ response?: string }> }
       | undefined;
     if (!ai || typeof ai.run !== "function") return null;
-    const out = await ai.run(WORKERS_AI_MODEL, { messages, max_tokens: 3000 });
+    const out = await ai.run(WORKERS_AI_MODEL, { messages, max_tokens: maxTokens });
     const rawResponse: unknown = (out as { response?: unknown } | undefined)?.response;
     const text =
       typeof rawResponse === "string" ? rawResponse : rawResponse ? JSON.stringify(rawResponse) : "";
@@ -77,7 +103,7 @@ async function tryWorkersAiBinding(messages: ChatMessage[]): Promise<AiResult | 
   }
 }
 
-async function tryWorkersAiRest(messages: ChatMessage[]): Promise<AiResult | null> {
+async function tryWorkersAiRest(messages: ChatMessage[], maxTokens: number): Promise<AiResult | null> {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
   if (!accountId || !token) return null;
@@ -86,7 +112,7 @@ async function tryWorkersAiRest(messages: ChatMessage[]): Promise<AiResult | nul
     {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages, max_tokens: 3000 }),
+      body: JSON.stringify({ messages, max_tokens: maxTokens }),
     },
   );
   if (!res.ok) {
@@ -102,7 +128,7 @@ async function tryWorkersAiRest(messages: ChatMessage[]): Promise<AiResult | nul
   return { text, provider: "workers-ai", model: WORKERS_AI_MODEL };
 }
 
-async function tryGroq(messages: ChatMessage[]): Promise<AiResult | null> {
+async function tryGroq(messages: ChatMessage[], maxTokens: number): Promise<AiResult | null> {
   const key = process.env.GROQ_API_KEY;
   if (!key) return null;
   for (const model of GROQ_MODELS) {
@@ -117,7 +143,7 @@ async function tryGroq(messages: ChatMessage[]): Promise<AiResult | null> {
         // their content can be used. The system prompt already demands
         // a bare JSON object and parseGeneratedScript tolerates fences
         // and surrounding prose. Same pattern as lib/studio/groq.ts.
-        max_tokens: 3000,
+        max_tokens: maxTokens,
         temperature: 0.8,
       }),
     });
@@ -136,20 +162,24 @@ async function tryGroq(messages: ChatMessage[]): Promise<AiResult | null> {
 /**
  * Generate with the requested strategy. "auto" = Workers AI primary,
  * Groq fallback - the configuration the product ships with.
+ * `opts.maxTokens` caps the reply (default 3000); continuations pass a
+ * smaller cap since only the remainder of the JSON is still missing.
  */
 export async function generateWithAi(
   messages: ChatMessage[],
   preference: "auto" | "workers-ai" | "groq",
+  opts?: { maxTokens?: number },
 ): Promise<AiResult | null> {
+  const maxTokens = opts?.maxTokens ?? DEFAULT_MAX_TOKENS;
   if (preference === "workers-ai") {
-    return (await tryWorkersAiBinding(messages)) ?? (await tryWorkersAiRest(messages));
+    return (await tryWorkersAiBinding(messages, maxTokens)) ?? (await tryWorkersAiRest(messages, maxTokens));
   }
   if (preference === "groq") {
-    return tryGroq(messages);
+    return tryGroq(messages, maxTokens);
   }
-  const workers = (await tryWorkersAiBinding(messages)) ?? (await tryWorkersAiRest(messages));
+  const workers = (await tryWorkersAiBinding(messages, maxTokens)) ?? (await tryWorkersAiRest(messages, maxTokens));
   if (workers) return workers;
-  return tryGroq(messages);
+  return tryGroq(messages, maxTokens);
 }
 
 export const NO_PROVIDER_MESSAGE =

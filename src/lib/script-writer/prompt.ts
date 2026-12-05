@@ -113,7 +113,64 @@ Hashtags: 8-12, a mix of niche and broad reach tags, no spaces inside a tag. On-
   ];
 }
 
-/** Parse a model response into a GeneratedScript. Tolerates code fences. */
+export type ScriptChatMessage = { role: "system" | "user" | "assistant"; content: string };
+
+/**
+ * True when the model output starts as a script JSON object but never
+ * closes it — the truncated-output failure observed 2026-12-06
+ * (1900 chars, cut mid-array in "hashtags", ~475 tokens, far under the
+ * 3000 cap: the model emitted EOS early, it did not hit the token cap).
+ * Complete JSON returns false; non-JSON prose returns false.
+ */
+export function looksTruncatedJson(raw: string): boolean {
+  const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+  if (!cleaned.startsWith("{")) return false;
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  try {
+    JSON.parse(cleaned.slice(start, end + 1));
+    return false; // parses: complete, not truncated
+  } catch {
+    return true; // starts as JSON, never closes: truncated (or malformed — continuation is still the best repair)
+  }
+}
+
+/**
+ * Continuation messages for a truncated reply: replay the original
+ * prompt, then hand the model its own partial output back as the
+ * assistant's last message, so the next tokens continue the JSON
+ * exactly where it stopped instead of restarting it.
+ */
+export function buildContinuationMessages(
+  messages: { role: "system" | "user"; content: string }[],
+  truncated: string,
+): ScriptChatMessage[] {
+  return [...messages, { role: "assistant", content: truncated }];
+}
+
+/** Drop a repeated overlap between the end of `a` and the start of `b` (min 8 chars — shorter matches are ambiguous: a lone `"` may be the closing quote of the still-open string). */
+function stripOverlap(a: string, b: string): string {
+  const max = Math.min(a.length, b.length);
+  for (let len = max; len >= 8; len--) {
+    if (a.endsWith(b.slice(0, len))) return b.slice(len);
+  }
+  return b;
+}
+
+/**
+ * Repair a truncated reply with its continuation. Tries, in order:
+ * direct stitch, stitch with a repeated overlap removed, and the
+ * continuation on its own (the model may have re-emitted the whole
+ * object instead of only the remainder).
+ */
+export function stitchAndParse(truncated: string, continuation: string): GeneratedScript | null {
+  return (
+    parseGeneratedScript(truncated + continuation) ??
+    parseGeneratedScript(truncated + stripOverlap(truncated, continuation)) ??
+    parseGeneratedScript(continuation)
+  );
+}
+
 export function parseGeneratedScript(raw: string): GeneratedScript | null {
   const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
   const start = cleaned.indexOf("{");

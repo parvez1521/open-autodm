@@ -14,8 +14,20 @@
 import { z } from "zod";
 import { getAuthenticatedUser, unauthorized } from "@/lib/auth";
 import { createLogger } from "@/lib/logger";
-import { buildScriptMessages, parseGeneratedScript } from "@/lib/script-writer/prompt";
-import { generateWithAi, providerStatus, NO_PROVIDER_MESSAGE } from "@/lib/script-writer/providers";
+import {
+  buildContinuationMessages,
+  buildScriptMessages,
+  looksTruncatedJson,
+  parseGeneratedScript,
+  stitchAndParse,
+} from "@/lib/script-writer/prompt";
+import {
+  generateWithAi,
+  providerStatus,
+  workersAiBindingStatus,
+  NO_PROVIDER_MESSAGE,
+} from "@/lib/script-writer/providers";
+import type { ScriptWriterStatus } from "@/lib/script-writer/status";
 import { createPerUserRateLimiter } from "@/lib/studio/groq";
 
 export const runtime = "nodejs";
@@ -51,13 +63,15 @@ const GenerateSchema = z.object({
 export async function GET(request: Request): Promise<Response> {
   const user = await getAuthenticatedUser(request);
   if (!user) return unauthorized();
-  const status = providerStatus();
-  return Response.json({
-    ...status,
-    // On Cloudflare the binding may exist even when REST vars are unset;
-    // the UI treats "unknown" honestly instead of claiming it is off.
-    workersAiBinding: "unknown" as const,
-  });
+  const status: ScriptWriterStatus = {
+    ...providerStatus(),
+    // The binding cannot be confirmed from env vars, so probe it:
+    // "available" on Cloudflare with the binding, "unavailable" when
+    // the context exists without one, "unknown" anywhere else. The UI
+    // must not read "unknown" as "unavailable".
+    workersAiBinding: await workersAiBindingStatus(),
+  };
+  return Response.json(status);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -102,27 +116,76 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "ai_unavailable", message: NO_PROVIDER_MESSAGE }, { status: 503 });
   }
 
+  // Recovery on an unparseable reply — at most ONE extra generation, so
+  // a request never costs more than 2 generations (per-user limiter is
+  // per request, and the free neurons quota is shared).
   let used = result;
   let script = parseGeneratedScript(result.text);
-  if (!script && parsed.data.provider === "auto") {
-    // "Auto" promises a fallback chain: if the primary provider
-    // answered with output the parser cannot use, give the fallback
-    // provider one chance before reporting bad_model_output.
-    const fallback = await generateWithAi(messages, "groq");
-    if (fallback && fallback.provider !== result.provider) {
-      const retry = parseGeneratedScript(fallback.text);
-      if (retry) {
-        used = fallback;
-        script = retry;
+  let recovery: "none" | "continuation" | "groq-fallback" | "fresh-retry" = "none";
+  if (!script) {
+    if (looksTruncatedJson(result.text)) {
+      // The model stopped mid-JSON (~475 tokens in the observed case,
+      // far under the 3000 cap: it emitted EOS early). Ask the SAME
+      // provider to finish the JSON it started — a continuation, not a
+      // fresh prompt that may stop at the same place. Small cap: only
+      // the remainder of the JSON is still missing.
+      const continuation = await generateWithAi(
+        buildContinuationMessages(messages, result.text),
+        result.provider,
+        { maxTokens: 1000 },
+      );
+      if (continuation) {
+        const stitched = stitchAndParse(result.text, continuation.text);
+        if (stitched) {
+          used = continuation;
+          script = stitched;
+          recovery = "continuation";
+        }
+      }
+    } else if (parsed.data.provider === "auto") {
+      // "Auto" promises a fallback chain: if the primary provider
+      // answered with output the parser cannot use, give the fallback
+      // provider one chance before reporting bad_model_output.
+      // (Dead today without GROQ_API_KEY — kept so the chain revives
+      // the moment a key is configured.)
+      const fallback = await generateWithAi(messages, "groq");
+      if (fallback && fallback.provider !== result.provider) {
+        const retry = parseGeneratedScript(fallback.text);
+        if (retry) {
+          used = fallback;
+          script = retry;
+          recovery = "groq-fallback";
+        }
+      }
+    } else {
+      // Explicit provider, non-JSON output: one fresh attempt on the
+      // same provider — a second sample may complete where the first
+      // did not.
+      const retryResult = await generateWithAi(messages, parsed.data.provider);
+      if (retryResult) {
+        const retry = parseGeneratedScript(retryResult.text);
+        if (retry) {
+          used = retryResult;
+          script = retry;
+          recovery = "fresh-retry";
+        }
       }
     }
   }
   if (!script) {
-    logger.warn({ provider: used.provider, model: used.model }, "Model returned unparseable output");
+    logger.warn(
+      { provider: used.provider, model: used.model, truncated: looksTruncatedJson(result.text), recovery },
+      "Model returned unparseable output",
+    );
+    // Honest error: a truncated reply says so (the repair was tried
+    // and failed); a non-JSON reply keeps the original wording.
+    const message = looksTruncatedJson(result.text)
+      ? "The AI model's reply was cut off before the script was complete, and the automatic repair could not finish it. Please try Generate again."
+      : "The AI model returned a response that could not be parsed as a script. Please try Generate again.";
     return Response.json(
       {
         error: "bad_model_output",
-        message: "The AI model returned a response that could not be parsed as a script. Please try Generate again.",
+        message,
         raw: result.text.slice(0, 4000),
       },
       { status: 502 },
