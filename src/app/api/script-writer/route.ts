@@ -17,6 +17,7 @@ import { createLogger } from "@/lib/logger";
 import {
   buildContinuationMessages,
   buildScriptMessages,
+  looksLikeFreshRestart,
   looksTruncatedJson,
   parseGeneratedScript,
   salvageTruncatedJson,
@@ -122,7 +123,13 @@ export async function POST(request: Request): Promise<Response> {
   // per request, and the free neurons quota is shared).
   let used = result;
   let script = parseGeneratedScript(result.text);
-  let recovery: "none" | "continuation" | "groq-fallback" | "fresh-retry" | "salvage-close" = "none";
+  let recovery:
+    | "none"
+    | "continuation"
+    | "groq-fallback"
+    | "fresh-retry"
+    | "salvage-close"
+    | "salvage-after-stitch" = "none";
   // Why the repair failed, when it did — the round-1 warn only logged
   // `recovery: "none"` for both a dead continuation call and a failed
   // stitch, so the next diagnosis had to guess. "stitch-exact" /
@@ -144,21 +151,56 @@ export async function POST(request: Request): Promise<Response> {
       );
       if (continuation) {
         continuationLen = continuation.text.length;
-        const stitched = stitchWithMethod(result.text, continuation.text);
-        if (stitched) {
+        // A continuation that parses on its own is a full re-emission:
+        // take it as-is (the pre-round-3 "continuation-only" path).
+        const alone = parseGeneratedScript(continuation.text);
+        if (alone) {
           used = continuation;
-          script = stitched.script;
+          script = alone;
           recovery = "continuation";
-          recoveryDetail =
-            stitched.method === "direct" || stitched.method === "overlap" || stitched.method === "continuation-only"
-              ? "stitch-exact"
-              : "stitch-close";
-        } else {
-          // Every stitch attempt failed — including closing the braces
-          // on the stitched and truncated strings. Log what the model
-          // actually returned so the next diagnosis can see it.
-          recoveryDetail = "stitch-failed";
+          recoveryDetail = "continuation-only";
+        } else if (looksLikeFreshRestart(continuation.text)) {
+          // Live 2026-12-06 (19:30:16Z / 19:31:24Z): the model does NOT
+          // continue — it restarts a brand-new object and truncates
+          // again mid-sections (1684 / 1839 chars). A restart carries
+          // no remainder, so every stitch variant can only corrupt the
+          // primary: the close-stitched hybrid embeds the fresh object
+          // inside "hashtags" as "[object Object]". Ignore the restart
+          // and salvage the primary alone instead.
+          recoveryDetail = "continuation-restart";
           continuationHead = continuation.text.slice(0, 200);
+          const salvaged = salvageTruncatedJson(result.text);
+          if (salvaged) {
+            script = salvaged;
+            recovery = "salvage-after-stitch";
+          }
+        } else {
+          const stitched = stitchWithMethod(result.text, continuation.text);
+          if (stitched) {
+            used = continuation;
+            script = stitched.script;
+            recovery = "continuation";
+            recoveryDetail =
+              stitched.method === "direct" || stitched.method === "overlap" || stitched.method === "continuation-only"
+                ? "stitch-exact"
+                : "stitch-close";
+          } else {
+            // Every stitch attempt failed — including closing the braces
+            // on the stitched and truncated strings. Log what the model
+            // actually returned so the next diagnosis can see it.
+            recoveryDetail = "stitch-failed";
+            continuationHead = continuation.text.slice(0, 200);
+            // Explicit route-level fallback: the primary alone may
+            // already hold the script. stitchWithMethod tries this
+            // last as "close-truncated", so this only fires if that
+            // path is ever bypassed — one cheap call, and it is the
+            // path the "salvage-after-stitch" recovery value names.
+            const salvaged = salvageTruncatedJson(result.text);
+            if (salvaged) {
+              script = salvaged;
+              recovery = "salvage-after-stitch";
+            }
+          }
         }
       } else {
         // The continuation call itself answered nothing (binding error
@@ -233,5 +275,13 @@ export async function POST(request: Request): Promise<Response> {
   // so a drifting model can never break the automation connection.
   script.ctaKeyword = parsed.data.ctaKeyword;
 
-  return Response.json({ script, provider: used.provider, model: used.model });
+  // Which repair (if any) saved the script — surfaced so the client and
+  // tests can tell a salvaged script from a clean first-attempt one.
+  // "none" is omitted: a direct parse needs no explanation.
+  return Response.json({
+    script,
+    provider: used.provider,
+    model: used.model,
+    ...(recovery !== "none" ? { recovery } : {}),
+  });
 }

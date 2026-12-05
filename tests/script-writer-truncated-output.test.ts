@@ -60,6 +60,8 @@ import {
   buildScriptMessages,
   closeAndParseTruncatedJson,
   closeUnclosedJson,
+  CONTINUATION_INSTRUCTION,
+  looksLikeFreshRestart,
   looksTruncatedJson,
   parseGeneratedScript,
   salvageTruncatedJson,
@@ -98,6 +100,23 @@ const EARLY_CUT =
 
 const PROSE =
   'Sure! Here is your viral script for Nvidia Nemeton. First, hook your viewers with a bold claim, then show the tool in action.';
+
+/**
+ * Round 3 — the live continuation RESTARTS instead of continuing
+ * (2026-12-06 19:30:16Z / 19:31:24Z, browser task 772c0cb1). Both
+ * continuations begin a brand-new JSON object from `{"title": ...`
+ * and truncate again mid-sections (~1684 / ~1839 chars). The heads
+ * below are verbatim from the live warn logs (continuationHead, first
+ * 200 chars); the sections after them are reconstructed in the same
+ * shape — two complete sections, then a third cut off mid-spoken.
+ * Neither fixture is a remainder: stitching them can only corrupt.
+ */
+const FRESH_RESTART_A =
+  '{\n "title": "Nvidia Nemeton",\n "hooks": ["Nvidia ka sabse powerful tool", "AI ki duniya mein revolution", "Nemeton ke saath 10x fast"],\n "chosenHook": "Nvidia ka sabse powerful tool",\n "sections": [{"label": "Hook", "time": "0-3s", "spoken": "Nvidia ka Nemeton tumhara AI workflow badal dega, ye tool bilkul free hai aur tumhara kaam 10x fast kar dega, bas apna data upload karo aur model taiyaar, iske liye koi coding nahi chahiye aur na hi koi setup, bas link par click karo aur shuru ho jao, tumhe koi bhi technical knowledge nahi chahiye, sab kuch ek hi dashboard me mil jayega", "onScreen": "Nvidia Nemeton Explained", "broll": "Laptop screen par Nemeton dashboard khula hua, creator mouse se features dikha raha hai aur camera ki taraf smile kar raha hai, screen par alag alag AI models ki list dikh rahi hai aur training progress bhi dikh raha hai"}, {"label": "Open Loop", "time": "3-8s", "spoken": "Aur last wala point sabse important hai, end tak dekho kyunki wahi point tumhara poora workflow badal dega aur tumhe sabse zyada time bachayega, isliye video ko skip mat karo, kyunki aakhri point me main tumhe woh secret trick bataunga jo mere khud ke videos ko viral karta hai", "onScreen": "Last point = game changer", "broll": "Creator camera ki taraf dekh raha hai, haath se last point ki taraf ishaara kar raha hai aur energy high hai, peeche laptop par Nemeton ka dashboard aur ek coffee mug dikh raha hai"}, {"label": "Value", "time": "8-20s", "spoken": "Nemeton se tum apna khud ka AI model train kar sakte ho, bina coding ke, bas apna data upload karo aur model taiyaar hai, isme tum apne custom dataset se apna model bana sakte ho aur use';
+
+/** Same restart shape, longer content — live continuation 2 (1839 chars). */
+const FRESH_RESTART_B =
+  '{"title": "Nvidia Nemeton", "hooks": ["Nvidia ka sabse powerful tool", "AI ki duniya mein revolution", "Nemeton ke saath 10x speed"], "chosenHook": "Nvidia ka sabse powerful tool", "sections": [{"label": "Hook", "time": "0-3s", "spoken": "Nvidia ka Nemeton tumhara AI workflow badal dega, ye tool bilkul free hai aur tumhara kaam 10x fast kar dega, bas apna data upload karo aur model taiyaar, iske liye koi coding nahi chahiye aur na hi koi complicated setup karna padta hai, bas link par click karo aur shuru ho jao, tumhe koi bhi technical knowledge nahi chahiye, sab kuch ek hi dashboard me mil jayega aur support bhi free hai", "onScreen": "Nvidia Nemeton Explained", "broll": "Laptop screen par Nemeton dashboard khula hua, creator mouse se features dikha raha hai aur camera ki taraf smile kar raha hai, screen par alag alag AI models ki list dikh rahi hai aur training progress bhi dikh raha hai, creator khush dikh raha hai"}, {"label": "Open Loop", "time": "3-8s", "spoken": "Aur last wala point sabse important hai, end tak dekho kyunki wahi point tumhara poora workflow badal dega aur tumhe sabse zyada time bachayega, isliye video ko skip mat karo aur end tak bane raho, kyunki aakhri point me main tumhe woh secret trick bataunga jo mere khud ke videos ko viral karta hai aur tumhare views badhayega", "onScreen": "Last point = game changer", "broll": "Creator camera ki taraf dekh raha hai, haath se last point ki taraf ishaara kar raha hai aur energy high hai, background me laptop screen dikh rahi hai, peeche laptop par Nemeton ka dashboard aur ek coffee mug dikh raha hai, room ki lighting bhi perfect hai"}, {"label": "Value", "time": "8-20s", "spoken": "Nemeton se tum apna khud ka AI model train kar sakte ho, bina coding ke, bas apna data upload karo aur model taiyaar hai, isme tum apne custom dataset se apna model bana sakte ho aur use';
 
 const VALID_BODY = {
   topic: 'nvidia nemetron',
@@ -144,7 +163,7 @@ describe('looksTruncatedJson', () => {
 });
 
 describe('buildContinuationMessages', () => {
-  it('replays the original messages and appends the partial output as the assistant turn', () => {
+  it('replays the original messages, appends the partial output as the assistant turn, then tells the model to continue only', () => {
     const messages = buildScriptMessages({
       topic: 'nvidia nemetron',
       niche: 'Tech & AI Tools',
@@ -155,11 +174,45 @@ describe('buildContinuationMessages', () => {
       ctaKeyword: 'LINK',
     });
     const continued = buildContinuationMessages(messages, TRUNCATED);
-    expect(continued).toHaveLength(messages.length + 1);
+    expect(continued).toHaveLength(messages.length + 2);
     expect(continued.slice(0, messages.length)).toEqual(messages);
+    const assistantTurn = continued[messages.length]!;
+    expect(assistantTurn.role).toBe('assistant');
+    expect(assistantTurn.content).toBe(TRUNCATED);
+    // Round 3: a bare assistant turn let the model restart the object
+    // live — the trailing instruction must forbid exactly that.
     const last = continued[continued.length - 1]!;
-    expect(last.role).toBe('assistant');
-    expect(last.content).toBe(TRUNCATED);
+    expect(last.role).toBe('user');
+    expect(last.content).toBe(CONTINUATION_INSTRUCTION);
+    expect(last.content).toContain('Output ONLY the remaining text');
+    expect(last.content).toContain('do NOT start a new JSON object');
+    expect(last.content).toContain('do NOT emit another "{"');
+  });
+});
+
+describe('looksLikeFreshRestart', () => {
+  it('the fixtures sit in the live length band (~1684 / ~1839 chars)', () => {
+    expect(FRESH_RESTART_A.length).toBeGreaterThan(1600);
+    expect(FRESH_RESTART_A.length).toBeLessThan(1750);
+    expect(FRESH_RESTART_B.length).toBeGreaterThan(1750);
+    expect(FRESH_RESTART_B.length).toBeLessThan(1900);
+  });
+  it('the live restart heads are fresh restarts', () => {
+    expect(looksLikeFreshRestart(FRESH_RESTART_A)).toBe(true);
+    expect(looksLikeFreshRestart(FRESH_RESTART_B)).toBe(true);
+  });
+  it('a true remainder fragment is not a restart', () => {
+    expect(looksLikeFreshRestart(CONTINUATION)).toBe(false);
+  });
+  it('a section-object remainder is not a restart (it declares "label", not "title")', () => {
+    expect(looksLikeFreshRestart('{"label": "Hook", "time": "0-3s", "spoken": "Nvidia ka Nemeton')).toBe(false);
+  });
+  it('prose and an empty reply are not restarts', () => {
+    expect(looksLikeFreshRestart(PROSE)).toBe(false);
+    expect(looksLikeFreshRestart('')).toBe(false);
+  });
+  it('a complete re-emitted object counts as a restart (the route parses it first)', () => {
+    expect(looksLikeFreshRestart(COMPLETE)).toBe(true);
   });
 });
 
@@ -313,7 +366,10 @@ describe('POST /api/script-writer — truncated-output recovery', () => {
     expect(provider).toBe('workers-ai');
     expect(opts).toEqual({ maxTokens: 1000 });
     const contMessages = mockGenerateWithAi.mock.calls[1]![0] as { role: string; content: string }[];
-    expect(contMessages[contMessages.length - 1]).toEqual({ role: 'assistant', content: TRUNCATED });
+    // Round 3: assistant partial, then the do-not-restart instruction.
+    expect(contMessages[contMessages.length - 2]).toEqual({ role: 'assistant', content: TRUNCATED });
+    expect(contMessages[contMessages.length - 1]!.role).toBe('user');
+    expect(contMessages[contMessages.length - 1]!.content).toContain('do NOT start a new JSON object');
   });
 
   it('a truncated reply whose continuation is prose still returns the salvaged partial, not a 502', async () => {
@@ -409,6 +465,114 @@ describe('POST /api/script-writer — truncated-output recovery', () => {
     expect(res.status).toBe(200);
     expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
     expect(mockGenerateWithAi.mock.calls[1]![1]).toBe('workers-ai');
+  });
+});
+
+describe('POST /api/script-writer — restart continuation is salvaged (round 3)', () => {
+  beforeEach(() => {
+    mockGetAuthenticatedUser.mockReset();
+    mockGenerateWithAi.mockReset();
+    mockWorkersAiBindingStatus.mockReset();
+    mockLoggers.forEach((l) => l.warn.mockClear());
+    mockGetAuthenticatedUser.mockResolvedValue({ id: 'sw-user-1', email: 'a@example.test' });
+  });
+
+  it('a truncated reply whose continuation restarts the object returns the salvaged primary, not a 502 (live 1684-char shape)', async () => {
+    mockGenerateWithAi
+      .mockResolvedValueOnce({ text: TRUNCATED, provider: 'workers-ai', model: MODEL })
+      .mockResolvedValueOnce({ text: FRESH_RESTART_A, provider: 'workers-ai', model: MODEL });
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      script: { title: string; sections: unknown[]; hashtags: string[]; caption: string };
+      recovery?: string;
+    };
+    // The salvaged PRIMARY — not the restart's fresh object, and no
+    // "[object Object]" hybrid hashtag from a stitch.
+    expect(body.script.title).toBe('Nvidia Nemeton Explained');
+    expect(body.script.sections).toHaveLength(3);
+    expect(body.script.hashtags).toEqual(['#Nvidia', '#Nemeton']);
+    expect(body.script.caption).toContain('Nvidia Nemeton');
+    expect(body.recovery).toBe('salvage-after-stitch');
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+  });
+
+  it('the same salvage holds for the longer 1839-char restart shape', async () => {
+    mockGenerateWithAi
+      .mockResolvedValueOnce({ text: TRUNCATED, provider: 'workers-ai', model: MODEL })
+      .mockResolvedValueOnce({ text: FRESH_RESTART_B, provider: 'workers-ai', model: MODEL });
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      script: { title: string; sections: unknown[]; hashtags: string[] };
+      recovery?: string;
+    };
+    expect(body.script.title).toBe('Nvidia Nemeton Explained');
+    expect(body.script.sections).toHaveLength(3);
+    expect(body.script.hashtags).toEqual(['#Nvidia', '#Nemeton']);
+    expect(body.recovery).toBe('salvage-after-stitch');
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+  });
+
+  it('an unrecoverable cut with a restart continuation 502s honestly and logs continuation-restart distinctly', async () => {
+    mockGenerateWithAi
+      .mockResolvedValueOnce({ text: EARLY_CUT, provider: 'workers-ai', model: MODEL })
+      .mockResolvedValueOnce({ text: FRESH_RESTART_A, provider: 'workers-ai', model: MODEL });
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string; message: string };
+    expect(body.error).toBe('bad_model_output');
+    expect(body.message).toContain('cut off');
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+    const warn = scriptWriterWarn();
+    expect(warn).toBeDefined();
+    expect(warn!.recovery).toBe('none');
+    expect(warn!.recoveryDetail).toBe('continuation-restart');
+    expect(warn!.continuationLen).toBe(FRESH_RESTART_A.length);
+  });
+
+  it('a continuation that re-emits the whole object is still taken as-is (no regression from restart detection)', async () => {
+    mockGenerateWithAi
+      .mockResolvedValueOnce({ text: TRUNCATED, provider: 'workers-ai', model: MODEL })
+      .mockResolvedValueOnce({ text: COMPLETE, provider: 'workers-ai', model: MODEL });
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      script: { title: string; sections: unknown[]; hashtags: string[]; shootingTips: string[] };
+      recovery?: string;
+    };
+    expect(body.script.title).toBe('Nvidia Nemeton Explained');
+    expect(body.script.sections).toHaveLength(3);
+    expect(body.script.hashtags).toHaveLength(6);
+    expect(body.script.shootingTips).toHaveLength(3);
+    expect(body.recovery).toBe('continuation');
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(2);
+  });
+
+  it('a clean first attempt returns no recovery field', async () => {
+    mockGenerateWithAi.mockResolvedValueOnce({ text: COMPLETE, provider: 'workers-ai', model: MODEL });
+    const res = await POST(postRequest(VALID_BODY));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { recovery?: string };
+    expect(body.recovery).toBeUndefined();
+    expect(mockGenerateWithAi).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('parseGeneratedScript — hashtag sanitization', () => {
+  it('a nested object smuggled into "hashtags" is dropped, never "[object Object]"', () => {
+    // The round-3 close-stitched hybrid embeds the restarted object
+    // inside "hashtags" — String() would render it as garbage.
+    const hybrid =
+      '{"title": "T", "hooks": [], "chosenHook": "", "sections": [{"label": "Hook", "time": "0-3s", "spoken": "x", "onScreen": "y", "broll": "z"}], "caption": "c", "hashtags": ["#Nvidia", "#Nemeton", {"title": "Nvidia Nemeton"}], "ctaKeyword": "LINK", "shootingTips": []}';
+    const script = parseGeneratedScript(hybrid);
+    expect(script).not.toBeNull();
+    expect(script!.hashtags).toEqual(['#Nvidia', '#Nemeton']);
+  });
+  it('a tag without "#" is dropped too', () => {
+    const raw =
+      '{"title": "T", "hooks": [], "chosenHook": "", "sections": [{"label": "Hook", "time": "0-3s", "spoken": "x", "onScreen": "y", "broll": "z"}], "caption": "c", "hashtags": ["#Ok", "NoHash"], "ctaKeyword": "LINK", "shootingTips": []}';
+    expect(parseGeneratedScript(raw)!.hashtags).toEqual(['#Ok']);
   });
 });
 

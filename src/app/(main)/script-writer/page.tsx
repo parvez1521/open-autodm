@@ -43,6 +43,8 @@ interface GenerateResponse {
   script: GeneratedScript;
   provider: string;
   model: string;
+  /** Which repair (if any) saved the script — "salvage-after-stitch" etc. Omitted on a clean first attempt. */
+  recovery?: string;
 }
 
 interface StatusResponse {

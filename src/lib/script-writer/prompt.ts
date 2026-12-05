@@ -140,12 +140,38 @@ export function looksTruncatedJson(raw: string): boolean {
  * prompt, then hand the model its own partial output back as the
  * assistant's last message, so the next tokens continue the JSON
  * exactly where it stopped instead of restarting it.
+ *
+ * Round 3 (2026-12-06): the model did NOT continue — live, it restarted
+ * a brand-new object (`{"title": "Nvidia Nemeton", ...`) and truncated
+ * again mid-sections. A bare assistant turn gives it no instruction to
+ * continue, so the trailing user turn now says so explicitly: output
+ * ONLY the remainder, never a new object. (If it restarts anyway, the
+ * route detects the restart and salvages the primary instead.)
  */
+export const CONTINUATION_INSTRUCTION =
+  'Continue the JSON object above from exactly where it stopped. Output ONLY the remaining text that comes after the partial JSON — do NOT repeat any part of it, do NOT start a new JSON object, do NOT emit another "{" and do NOT add any commentary or markdown fences.';
+
 export function buildContinuationMessages(
   messages: { role: "system" | "user"; content: string }[],
   truncated: string,
 ): ScriptChatMessage[] {
-  return [...messages, { role: "assistant", content: truncated }];
+  return [...messages, { role: "assistant", content: truncated }, { role: "user", content: CONTINUATION_INSTRUCTION }];
+}
+
+/**
+ * True when a continuation is a fresh script object rather than the
+ * remainder of the truncated one: it opens a new object and re-declares
+ * the title. A true remainder starts mid-value (a string fragment, a
+ * closing bracket, a key) — never with a fresh object. A section-object
+ * remainder also opens with `{`, but it declares "label", not "title",
+ * so the title check is what separates a restart from a remainder.
+ * Live 2026-12-06: both observed continuations restarted this way
+ * (1684 / 1839 chars, cut mid-sections again).
+ */
+export function looksLikeFreshRestart(raw: string): boolean {
+  const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+  if (!cleaned.startsWith("{")) return false;
+  return /"title"\s*:/.test(cleaned.slice(0, 300));
 }
 
 /** Drop a repeated overlap between the end of `a` and the start of `b` (min 8 chars — shorter matches are ambiguous: a lone `"` may be the closing quote of the still-open string). */
@@ -286,7 +312,12 @@ export function parseGeneratedScript(raw: string): GeneratedScript | null {
         broll: String((s as ScriptSection).broll ?? ""),
       })),
       caption: String(obj.caption ?? ""),
-      hashtags: Array.isArray(obj.hashtags) ? obj.hashtags.map(String) : [],
+      // A stitched hybrid can smuggle a nested object into "hashtags"
+      // (a restarted continuation embedded in the array) — String()
+      // turns it into "[object Object]". Only real tags survive.
+      hashtags: Array.isArray(obj.hashtags)
+        ? obj.hashtags.map((h) => String(h).trim()).filter((h) => h.startsWith("#"))
+        : [],
       ctaKeyword: String(obj.ctaKeyword ?? ""),
       shootingTips: Array.isArray(obj.shootingTips) ? obj.shootingTips.map(String) : [],
     };
