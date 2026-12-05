@@ -203,13 +203,71 @@ describe('redesign motion + platform logos (source pins)', () => {
     expect(src).toContain('variants={pageVariants}');
   });
 
-  it('PlatformSelector rows stagger in on mount', () => {
+  it('PlatformSelector tiles stagger in on mount', () => {
     const src = readSrc('components/publish/PlatformSelector.tsx');
     expect(src).toContain(
       "import { Stagger, StaggerItem } from '@/components/motion/primitives'",
     );
-    expect(src).toContain('<Stagger className="space-y-2">');
-    expect(src).toContain('<StaggerItem key={def.id}>');
+    expect(src).toContain('<Stagger className="flex flex-wrap gap-2 sm:gap-3">');
+    expect(src).toContain('<StaggerItem key={def.id}');
+  });
+
+  it('PlatformSelector is one horizontal logo row, not a vertical list', () => {
+    const src = readSrc('components/publish/PlatformSelector.tsx');
+    expect(src).toContain('flex flex-wrap');
+    expect(src).not.toContain('space-y-2');
+    // One tile per platform in the row: logo + name + badge.
+    expect(src).toContain('<PlatformLogo platform={def.id} size={40} />');
+    expect(src).toContain('{def.name}');
+    expect(src).toContain('<AvailabilityBadge availability={def.availability}');
+  });
+
+  it('selected platform tile fills with its brand colour', () => {
+    // Fill, never outline-only and never a glow: the selected tile
+    // gets a brand-colour fill layer behind the logo + name, and
+    // the name + badge turn white on it.
+    const src = readSrc('components/publish/PlatformSelector.tsx');
+    expect(src).toContain("import { PlatformLogo, platformBrandColor } from './PlatformLogo'");
+    expect(src).toContain('platformBrandColor(def.id)');
+    expect(src).toContain("style={{ backgroundColor: brand }}");
+    expect(src).toContain("animate={{ opacity: isSelected ? 1 : 0 }}");
+    expect(src).toContain("isSelected ? 'text-white' : 'text-foreground'");
+    expect(src).not.toContain('shadow');
+    // The fill is a plain background-colour layer — no shadow or
+    // glow utility on it.
+    expect(src).toContain('className="absolute inset-0"');
+  });
+
+  it('PlatformSelector has no hover animation', () => {
+    const src = readSrc('components/publish/PlatformSelector.tsx');
+    expect(src).not.toContain('hover:');
+    // Press feedback only, on the shared PRESS spring.
+    expect(src).toContain("import { EASE_OUT, PRESS_TAP, SPRING_PRESS } from '@/lib/motion/presets'");
+    expect(src).toContain('whileTap={disabledReason ? undefined : PRESS_TAP}');
+  });
+
+  it('ComposeTab orders upload first, then the logo row, then title and caption', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    const mediaIdx = src.indexOf('id="compose-media"');
+    const rowIdx = src.indexOf('<PlatformSelector postKind={postKind}');
+    const titleIdx = src.indexOf('id="compose-title"');
+    const captionIdx = src.indexOf('id="compose-caption"');
+    const panelsIdx = src.indexOf('<AnimatePresence initial={false}>');
+    expect(mediaIdx).toBeGreaterThan(-1);
+    expect(rowIdx).toBeGreaterThan(mediaIdx);
+    expect(titleIdx).toBeGreaterThan(rowIdx);
+    expect(captionIdx).toBeGreaterThan(titleIdx);
+    expect(panelsIdx).toBeGreaterThan(captionIdx);
+  });
+
+  it('ComposeTab selected-platform panels expand/collapse with a height animation', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain("import { AnimatePresence, motion } from 'motion/react'");
+    expect(src).toContain("import { SPRING_SOFT } from '@/lib/motion/presets'");
+    expect(src).toContain('<AnimatePresence initial={false}>');
+    expect(src).toContain("animate={{ height: 'auto', opacity: 1 }}");
+    expect(src).toContain("exit={{ height: 0, opacity: 0 }}");
+    expect(src).toContain('transition={SPRING_SOFT}');
   });
 
   it('AccountsTab animates connect-state changes and shows real logos', () => {
