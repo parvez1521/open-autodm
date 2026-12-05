@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWorkspace } from '@/components/workspace/WorkspaceProvider';
@@ -306,10 +305,11 @@ export function AccountsTab() {
         <h2 className="text-[15px] font-semibold">Connect a platform</h2>
         {PLATFORMS.map((def) => {
           if (def.id === 'facebook' || def.id === 'instagram') {
-            // Add-another (owner, 2026-12-05): Settings lets you
-            // connect as many Pages/accounts as you need, so once
-            // one is connected this card says so and offers to add
-            // another instead of a first-time connect.
+            // Add-another (owner, 2026-12-05): the connect routes
+            // return the OAuth URL directly, so this card connects
+            // right here — no Settings detour. The callback inserts
+            // each newly granted Page / account, so a second connect
+            // adds another instead of replacing the first.
             const count = connectedCount(def.id);
             return (
               <StaggerItem key={def.id}>
@@ -319,12 +319,21 @@ export function AccountsTab() {
                 </p>
                 <p className="text-[13px] leading-relaxed text-muted-foreground">
                   {count > 0
-                    ? `${count} account${count === 1 ? '' : 's'} connected — add another in Settings.`
-                    : `${def.name} connects through the dashboard, not here.`}
+                    ? `${count} account${count === 1 ? '' : 's'} connected.`
+                    : `Connect your ${def.name} account to cross-post here.`}
                 </p>
-                <Link href="/settings" className={secondaryButtonClass}>
-                  {count > 0 ? 'Add another account in Settings' : 'Connect in Settings'}
-                </Link>
+                <button
+                  type="button"
+                  onClick={() => onConnectOAuth(def.id)}
+                  disabled={busyPlatform === def.id}
+                  className={secondaryButtonClass}
+                >
+                  {busyPlatform === def.id
+                    ? 'Connecting…'
+                    : count > 0
+                      ? `Add another ${def.name} account`
+                      : `Connect ${def.name}`}
+                </button>
               </div>
               </StaggerItem>
             );

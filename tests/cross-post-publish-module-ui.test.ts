@@ -333,10 +333,16 @@ describe('redesign motion + platform logos (source pins)', () => {
     expect(src).toContain('className="absolute inset-0"');
   });
 
-  it('PlatformSelector has no hover animation', () => {
+  it('PlatformSelector has no hover animation on the tiles', () => {
     const src = readSrc('components/publish/PlatformSelector.tsx');
-    expect(src).not.toContain('hover:');
-    // Press feedback only, on the shared PRESS spring.
+    // Tiles: press feedback only, on the shared PRESS spring — no
+    // hover state. The add-account pill button is the one exception
+    // (owner, 2026-12-05): it gets hover feedback, pinned in the
+    // add-account tests below.
+    const labelStart = src.indexOf('<motion.label');
+    const labelEnd = src.indexOf('</motion.label>');
+    expect(labelStart).toBeGreaterThan(-1);
+    expect(src.slice(labelStart, labelEnd)).not.toContain('hover:');
     expect(src).toContain("import { EASE_OUT, PRESS_TAP, SPRING_PRESS } from '@/lib/motion/presets'");
     expect(src).toContain('whileTap={disabledReason ? undefined : PRESS_TAP}');
   });
@@ -449,12 +455,13 @@ describe('add another account (source pins)', () => {
     expect(src).toContain('useInstagramAccountOptions');
     expect(src).toContain('accounts.filter((a) => a.platform === platform && a.is_active)');
     // Gated + operational OAuth cards relabel the button once an
-    // account exists; Facebook/Instagram keep their Settings route,
-    // relabelled. First connect keeps the old labels.
+    // account exists; Facebook/Instagram now use the same direct
+    // OAuth button (owner, 2026-12-05) — no Settings route left.
+    // First connect keeps the old labels.
     expect(src).toContain('Add another ${def.name} account');
-    expect(src).toContain('Add another account in Settings');
     expect(src).toContain('Connect ${def.name}');
-    expect(src).toContain('Connect in Settings');
+    expect(src).not.toContain('Add another account in Settings');
+    expect(src).not.toContain('Connect in Settings');
     // The connected card says how many accounts exist (one line).
     expect(src).toContain('account${count === 1 ? \'\' : \'s\'} connected.');
   });
@@ -522,6 +529,20 @@ describe('Compose add-account affordance (rendered)', () => {
     expect(html).toContain('Coming Soon');
   });
 
+  it('renders as a real pill button with hover feedback, not bare text', () => {
+    const html = renderSelector('video', [], new Set(['youtube']), vi.fn());
+    const button = html.match(/<button[^>]*>\+ Add account<\/button>/);
+    expect(button).not.toBeNull();
+    const buttonHtml = button![0];
+    expect(buttonHtml).toContain('rounded-full');
+    expect(buttonHtml).toContain('cursor-pointer');
+    expect(buttonHtml).toContain('hover:border-foreground/40');
+    expect(buttonHtml).toContain('hover:bg-muted');
+    expect(buttonHtml).toContain('hover:text-foreground');
+    // No longer the old bare full-width text style.
+    expect(buttonHtml).not.toContain('w-full text-center');
+  });
+
   it('shows no add button at all when the parent passes no handler', () => {
     const html = renderSelector('video', [], new Set(['youtube', 'facebook']));
     expect(html).not.toContain('+ Add account');
@@ -556,10 +577,23 @@ describe('Compose add-account wiring (source pins)', () => {
     );
   });
 
-  it('Facebook/Instagram add-account goes to Settings, like the Accounts tab', () => {
-    const src = readSrc('components/publish/ComposeTab.tsx');
-    expect(src).toContain("if (platform === 'facebook' || platform === 'instagram')");
-    expect(src).toContain("window.location.href = '/settings';");
+  it('Facebook/Instagram add-account connects directly — never /settings', () => {
+    // Owner, 2026-12-05: tapping + Add account on a Facebook /
+    // Instagram tile must open the add-account flow directly, not
+    // the global Settings page. Their connect routes return the
+    // OAuth URL just like the other platforms, so the tile handler
+    // has no platform special-case and no Settings navigation.
+    const composeSrc = readSrc('components/publish/ComposeTab.tsx');
+    expect(composeSrc).not.toContain("window.location.href = '/settings'");
+    expect(composeSrc).not.toContain("if (platform === 'facebook' || platform === 'instagram')");
+    // The Accounts tab's Facebook / Instagram card uses the same
+    // direct OAuth button — no Settings link left anywhere there.
+    const accountsSrc = readSrc('components/publish/AccountsTab.tsx');
+    expect(accountsSrc).not.toContain('href="/settings"');
+    expect(accountsSrc).not.toContain('Add another account in Settings');
+    expect(accountsSrc).not.toContain('Connect in Settings');
+    expect(accountsSrc).not.toContain('add another in Settings');
+    expect(accountsSrc).toContain("`Add another ${def.name} account`");
   });
 
   it('the selector renders the tile button only for connected platforms, outside the label', () => {
@@ -568,6 +602,15 @@ describe('Compose add-account wiring (source pins)', () => {
     expect(src).toContain("'+ Add account'");
     // Outside the motion.label, so clicking it never toggles the tile.
     expect(src.indexOf('</motion.label>')).toBeLessThan(src.indexOf("'+ Add account'"));
+  });
+
+  it('the add-account button is a motion pill with hover + press feedback', () => {
+    const src = readSrc('components/publish/PlatformSelector.tsx');
+    expect(src).toContain('<motion.button');
+    expect(src).toContain('whileTap={addAccountBusy === def.id ? undefined : PRESS_TAP}');
+    expect(src).toContain('hover:border-foreground/40');
+    expect(src).toContain('hover:bg-muted');
+    expect(src).toContain('hover:text-foreground');
   });
 });
 
@@ -654,5 +697,30 @@ describe('Add-media dropzone wiring (source pins)', () => {
     expect(dropSrc.toLowerCase()).not.toContain('audio');
     expect(dropSrc).not.toContain('hover:');
     expect(readSrc('components/publish/ComposeTab.tsx').toLowerCase()).not.toContain('audio');
+  });
+});
+
+describe('TikTok privacy defaults to SELF_ONLY (source pins)', () => {
+  const readSrc = (rel: string): string =>
+    readFileSync(path.resolve(process.cwd(), 'src', rel), 'utf8');
+
+  it('the TikTok panel defaults to "Only me" and the submit payload carries it untouched', () => {
+    // Root cause of the 2026-12-05 23:03 IST re-publish failure:
+    // the panel defaulted to PUBLIC_TO_EVERYONE, which TikTok
+    // rejects from an unaudited client (only SELF_ONLY is allowed
+    // until the audit passes) — even with the account set Private.
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain("value={eff(platform, 'privacyLevel', 'SELF_ONLY')}");
+    expect(src).toContain("privacyLevel: eff(platform, 'privacyLevel', 'SELF_ONLY')");
+    expect(src).not.toContain("eff(platform, 'privacyLevel', 'PUBLIC_TO_EVERYONE')");
+  });
+
+  it('all four privacy options stay selectable, with the unaudited-app note', () => {
+    const src = readSrc('components/publish/ComposeTab.tsx');
+    expect(src).toContain('<option value="PUBLIC_TO_EVERYONE">Everyone</option>');
+    expect(src).toContain('<option value="MUTUAL_FOLLOW_FRIENDS">Friends</option>');
+    expect(src).toContain('<option value="FOLLOWER_OF_CREATOR">Followers</option>');
+    expect(src).toContain('<option value="SELF_ONLY">Only me</option>');
+    expect(src).toContain('TikTok posts as private (Only me) until the TikTok audit passes.');
   });
 });

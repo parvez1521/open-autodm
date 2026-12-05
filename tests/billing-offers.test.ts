@@ -44,8 +44,8 @@ import {
 // ── Engine: windows (IST) ─────────────────────────────────────────────
 
 describe('offer engine — windows', () => {
-  const christmas = OFFERS[0];
-  const newYear = OFFERS[1];
+  const christmas = OFFERS[0]!;
+  const newYear = OFFERS[1]!;
 
   it('has exactly the two approved offers, Christmas then New Year', () => {
     expect(OFFERS.map((o) => o.id)).toEqual(['christmas-2026', 'new-year-2027']);
@@ -165,7 +165,7 @@ describe('offer engine — discount math', () => {
   });
 
   it('banner copy carries the label, the percent, the end date and the renewal truth', () => {
-    const offer = toActiveOffer(OFFERS[0]);
+    const offer = toActiveOffer(OFFERS[0]!);
     const copy = offerBannerCopy(offer);
     expect(copy.heading).toBe('Christmas offer — 25% off your first month');
     expect(copy.body).toContain('25% off the first month on every paid plan');
@@ -454,7 +454,7 @@ async function renderNamedComponent(
   fs.writeFileSync(path.join(tmpDir, name), code);
   try {
     const mod = (await import(`./.p13-tmp/${name}`)) as Record<string, React.ComponentType<Record<string, unknown>>>;
-    const Component = mod[exportName];
+    const Component = mod[exportName]!;
     return renderToStaticMarkup(React.createElement(Component, props));
   } finally {
     fs.unlinkSync(path.join(tmpDir, name));

@@ -269,13 +269,12 @@ export function ComposeTab() {
    * flow as the Accounts tab's "Add another {Name} account"
    * (AccountsTab.onConnectOAuth): the platform's normal OAuth
    * connect route, whose callback upserts a second row. Facebook /
-   * Instagram connect through Settings, exactly as there. */
+   * Instagram use the same direct call — their connect routes
+   * return the OAuth URL just like the other platforms (the
+   * Settings page's own Connect buttons call the same routes), so
+   * there is no Settings detour. */
   const onAddAccount = useCallback(
     async (platform: string) => {
-      if (platform === 'facebook' || platform === 'instagram') {
-        window.location.href = '/settings';
-        return;
-      }
       setAddAccountError(null);
       setAddAccountBusy(platform);
       try {
@@ -361,7 +360,7 @@ export function ComposeTab() {
         case 'tiktok':
           return {
             title: pTitle,
-            privacyLevel: eff(platform, 'privacyLevel', 'PUBLIC_TO_EVERYONE'),
+            privacyLevel: eff(platform, 'privacyLevel', 'SELF_ONLY'),
             disableDuet: effBool(platform, 'disableDuet', false),
             disableStitch: effBool(platform, 'disableStitch', false),
             disableComment: effBool(platform, 'disableComment', false),
@@ -1088,7 +1087,7 @@ function PlatformEditor({
           <div>
             <label className="mb-1.5 block text-[13px] font-medium">Who can view this video</label>
             <select
-              value={eff(platform, 'privacyLevel', 'PUBLIC_TO_EVERYONE')}
+              value={eff(platform, 'privacyLevel', 'SELF_ONLY')}
               onChange={(e) => setOverride(platform, 'privacyLevel', e.target.value)}
               className={inputClass}
             >
@@ -1097,6 +1096,9 @@ function PlatformEditor({
               <option value="FOLLOWER_OF_CREATOR">Followers</option>
               <option value="SELF_ONLY">Only me</option>
             </select>
+            <p className="mt-1.5 text-[13px] text-muted-foreground">
+              TikTok posts as private (Only me) until the TikTok audit passes.
+            </p>
           </div>
           <div className="space-y-2">
             {(['disableDuet', 'disableStitch', 'disableComment'] as const).map((key) => (

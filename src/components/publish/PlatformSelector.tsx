@@ -177,14 +177,18 @@ export function PlatformSelector({
                 </span>
               </motion.label>
               {onAddAccount && connectedPlatforms.has(def.id) && (
-                <button
-                  type="button"
-                  onClick={() => onAddAccount(def.id)}
-                  disabled={addAccountBusy === def.id}
-                  className="mt-1.5 w-full text-center text-[12px] font-medium text-muted-foreground disabled:opacity-50"
-                >
-                  {addAccountBusy === def.id ? 'Connecting…' : '+ Add account'}
-                </button>
+                <div className="mt-2 flex justify-center">
+                  <motion.button
+                    type="button"
+                    onClick={() => onAddAccount(def.id)}
+                    disabled={addAccountBusy === def.id}
+                    whileTap={addAccountBusy === def.id ? undefined : PRESS_TAP}
+                    transition={SPRING_PRESS}
+                    className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-background px-3.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {addAccountBusy === def.id ? 'Connecting…' : '+ Add account'}
+                  </motion.button>
+                </div>
               )}
             </StaggerItem>
           );
