@@ -473,6 +473,47 @@ export default function BillingPanel() {
     setBusyPlan(null);
   }
 
+  // Direct-checkout hooks — these MUST live above the early returns
+  // below (React #310 fix, 2026-12-05): the useRef/useEffect used to
+  // sit below the loading/status returns, so the first render
+  // (loading, no status) skipped them and every later render called
+  // two MORE hooks than the previous one — "Rendered more hooks than
+  // during the previous render" — crashing /billing for every
+  // signed-in user since the 2026-12-04 pricing build added the
+  // effect. The effect's own (loading || !status) guard already
+  // no-ops until the status has loaded. Its plan-state reads are
+  // null-safe copies made here (status is null on the first render);
+  // the render's pinned derivations stay below the returns.
+  const directCheckoutFired = useRef(false);
+  const checkoutPaidActive = status?.subscription?.status === "active";
+  const checkoutTrialing = status?.trial.active ?? false;
+  useEffect(() => {
+    if (directCheckoutFired.current || loading || !status) return;
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return;
+    }
+    if (params.get("direct") !== "checkout") return;
+    const plan = PLANS.find((p) => p.id === params.get("plan"));
+    if (!plan || !isSelfServePaidPlan(plan)) return;
+    if (!status.canManageBilling) return;
+    if (status.entitlement.planId === plan.id && (checkoutPaidActive || checkoutTrialing)) return;
+    directCheckoutFired.current = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("direct");
+      url.searchParams.delete("plan");
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      /* URL cleanup is best-effort — the fired flag already guards re-entry */
+    }
+    void subscribe(plan);
+    // subscribe is intentionally not a dep: the fired flag makes this one-shot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, status, checkoutPaidActive, checkoutTrialing]);
+
   if (loading && !status) {
     return (
       <div className="border border-border p-6" data-testid="billing-loading">
@@ -517,40 +558,13 @@ export default function BillingPanel() {
   // Direct-checkout deep link (owner order, 2026-12-04): the pricing
   // page's paid CTAs land here as /billing?plan=<id>&direct=checkout
   // so Growth / Pro go straight to paid checkout with no trial step.
-  // Runs once, only after the status has loaded, only for a self-serve
-  // paid plan the workspace does not already hold, and only when the
-  // caller can manage billing. subscribe() below is the existing paid
-  // path: with no phone on file it stops at the inline phone field
-  // instead of opening the payment window, and a failed start surfaces
-  // its error — nothing here invents a checkout flow. The param is
-  // stripped from the URL first, so a reload cannot re-fire checkout.
-  const directCheckoutFired = useRef(false);
-  useEffect(() => {
-    if (directCheckoutFired.current || loading || !status) return;
-    let params: URLSearchParams;
-    try {
-      params = new URLSearchParams(window.location.search);
-    } catch {
-      return;
-    }
-    if (params.get("direct") !== "checkout") return;
-    const plan = PLANS.find((p) => p.id === params.get("plan"));
-    if (!plan || !isSelfServePaidPlan(plan)) return;
-    if (!status.canManageBilling) return;
-    if (status.entitlement.planId === plan.id && (paidActive || trialing)) return;
-    directCheckoutFired.current = true;
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("direct");
-      url.searchParams.delete("plan");
-      window.history.replaceState(null, "", url.toString());
-    } catch {
-      /* URL cleanup is best-effort — the fired flag already guards re-entry */
-    }
-    void subscribe(plan);
-    // subscribe is intentionally not a dep: the fired flag makes this one-shot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, status, paidActive, trialing]);
+  // The useRef/useEffect live ABOVE the early returns (React #310
+  // fix, 2026-12-05) — see the note there. subscribe() is the
+  // existing paid path: with no phone on file it stops at the inline
+  // phone field instead of opening the payment window, and a failed
+  // start surfaces its error — nothing here invents a checkout flow.
+  // The param is stripped from the URL first, so a reload cannot
+  // re-fire checkout.
 
   return (
     <div className="space-y-6" data-testid="billing-panel">
