@@ -1232,7 +1232,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
                                     <span className={cn(
                                         "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold",
                                         i === safeWizardStep
-                                            ? "bg-primary text-primary-foreground"
+                                            ? "bg-[linear-gradient(120deg,#F97316,#EC4899)] text-primary-foreground"
                                             : step.done
                                                 ? "bg-primary/15 text-primary"
                                                 : "bg-muted text-muted-foreground"
@@ -1273,7 +1273,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
                                     className="p-4"
                                 >
                                 <div className="mb-3 flex items-center gap-2.5">
-                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-primary-foreground">
+                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(120deg,#F97316,#EC4899)] text-[12px] font-bold text-primary-foreground">
                                         {i + 1}
                                     </span>
                                     <div className="min-w-0">
@@ -1295,7 +1295,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl, onChangePo
                                         <button
                                             type="button"
                                             onClick={() => goToWizardStep(safeWizardStep + 1)}
-                                            className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
+                                            className="inline-flex h-9 items-center rounded-lg bg-[linear-gradient(120deg,#F97316,#EC4899)] px-4 text-[13px] font-semibold text-primary-foreground"
                                         >
                                             Next
                                         </button>

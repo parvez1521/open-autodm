@@ -31,7 +31,7 @@ export function AppLoader({
       <LogoWordmark className="text-[15px]" />
       {/* Indeterminate orange bar - .loader-bar is defined in globals.css */}
       <div className="h-[3px] w-44 overflow-hidden rounded-full bg-muted">
-        <div className="loader-bar h-full w-1/3 rounded-full bg-[#F97316]" />
+        <div className="loader-bar h-full w-1/3 rounded-full bg-[linear-gradient(120deg,#F97316,#EC4899)]" />
       </div>
       <p className="text-[13px] text-muted-foreground">{label}</p>
     </div>

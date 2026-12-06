@@ -156,7 +156,7 @@ export function ScriptSampleShowcase() {
                             <span
                                 className={`h-fit shrink-0 rounded-md px-2 py-1 font-mono text-[11px] font-medium transition-colors duration-300 ${
                                     isActive
-                                        ? "bg-primary text-primary-foreground"
+                                        ? "bg-[linear-gradient(120deg,#F97316,#EC4899)] text-primary-foreground"
                                         : "bg-muted text-foreground"
                                 }`}
                             >
@@ -188,7 +188,7 @@ export function ScriptSampleShowcase() {
                         {i <= active && (
                             <span
                                 style={{ transform: `scaleX(${i < active ? 1 : reduced ? 1 : progress})` }}
-                                className="absolute inset-0 origin-left bg-primary"
+                                className="absolute inset-0 origin-left bg-[linear-gradient(120deg,#F97316,#EC4899)]"
                             />
                         )}
                     </span>

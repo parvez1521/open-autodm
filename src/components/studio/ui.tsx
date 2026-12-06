@@ -59,7 +59,7 @@ export const studioInputClass =
 export const studioLabelClass = "block text-xs font-medium text-muted-foreground mb-1.5";
 
 export const studioPrimaryButtonClass =
-  "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-md bg-[linear-gradient(120deg,#F97316,#EC4899)] px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50";
 
 export const studioCardClass = "rounded-xl border border-border bg-card p-5";
 

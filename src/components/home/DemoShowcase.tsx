@@ -256,7 +256,7 @@ export function DemoShowcase() {
           {/* Round 5: the run's progress, as a filling thread under the rail. */}
           <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-border" aria-hidden="true">
             <motion.span
-              className="block h-full rounded-full bg-primary"
+              className="block h-full rounded-full bg-[linear-gradient(120deg,#F97316,#EC4899)]"
               initial={false}
               animate={{ width: `${(stage / 4) * 100}%` }}
               transition={{ duration: 0.6, ease: "easeInOut" }}

@@ -381,7 +381,7 @@ export function PlanColumn({ plan, currency, signedIn, welcome = false, trialAva
       data-testid={`plan-${plan.id}`}
     >
       {highlighted && (
-        <p className="animate-caption-pop -mx-6 -mt-6 mb-6 bg-primary px-3 py-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-foreground">
+        <p className="animate-caption-pop -mx-6 -mt-6 mb-6 bg-[linear-gradient(120deg,#F97316,#EC4899)] px-3 py-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-foreground">
           Best value
         </p>
       )}

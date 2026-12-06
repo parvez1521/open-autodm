@@ -194,8 +194,8 @@ describe('wizard mechanics (source pins)', () => {
     expect(step).toContain('aria-label="Automation setup steps"');
     expect(step).toContain('aria-current={i === safeWizardStep ? "step" : undefined}');
     expect(step).toContain('<Check className="h-3.5 w-3.5" />');
-    // The active step is brand-primary, done steps show a check.
-    expect(step).toContain('bg-primary text-primary-foreground');
+    // The active step is the brand gradient (2026-12-06 sweep), done steps show a check.
+    expect(step).toContain('bg-[linear-gradient(120deg,#F97316,#EC4899)] text-primary-foreground');
     expect(step).toContain('bg-primary/15 text-primary');
   });
 

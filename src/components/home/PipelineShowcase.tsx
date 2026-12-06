@@ -32,9 +32,12 @@ import {
     UserCheck,
     PlugsConnected,
 } from "@/components/phosphor";
+import { BRAND_GRADIENT } from "@/lib/brand";
 
-// Solid brand orange - the sunset gradient ending in purple is on the
-// design ban list, and the owner keeps the old orange identity.
+// Solid brand orange - kept only for the tiny travelling dots on the
+// rail (334, 452), where a gradient would be invisible at 5px. Every
+// larger fill uses the orange→pink brand gradient (2026-12-06 sweep);
+// the sunset gradient ending in purple stays on the design ban list.
 const ACCENT_ORANGE = "#F97316";
 const STEP_MS = [3400, 4000, 4200, 3800];
 
@@ -116,7 +119,7 @@ function Scene({ step }: { step: number }) {
                     <div className="flex items-center gap-3">
                         <span
                             className="h-9 w-9 shrink-0 rounded-full"
-                            style={{ background: ACCENT_ORANGE }}
+                            style={{ background: BRAND_GRADIENT }}
                         />
                         <span className="text-sm font-semibold text-foreground">sarah_creator</span>
                     </div>
@@ -191,7 +194,7 @@ function Scene({ step }: { step: number }) {
                     <div className="flex items-center gap-2.5">
                         <span
                             className="h-6 w-6 shrink-0 rounded-full"
-                            style={{ background: ACCENT_ORANGE }}
+                            style={{ background: BRAND_GRADIENT }}
                         />
                         <span className="text-[13px] font-semibold text-foreground">sarah_creator</span>
                         <span className="text-[11px] text-muted-foreground">replying publicly</span>
@@ -209,7 +212,7 @@ function Scene({ step }: { step: number }) {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 }}
-                className="self-end rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+                className="self-end rounded-2xl rounded-br-sm bg-[linear-gradient(120deg,#F97316,#EC4899)] px-4 py-2.5 text-sm font-medium text-primary-foreground"
             >
                 GUIDE please!
             </motion.div>
@@ -225,7 +228,7 @@ function Scene({ step }: { step: number }) {
                 <div className="mt-3 flex items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-3">
                     <span
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white"
-                        style={{ background: ACCENT_ORANGE }}
+                        style={{ background: BRAND_GRADIENT }}
                     >
                         <DownloadSimple className="h-4 w-4" />
                     </span>
@@ -380,7 +383,7 @@ export function PipelineShowcase() {
                                         duration: isActive && playing ? STEP_MS[step]! / 1000 : 0.3,
                                         ease: "linear",
                                     }}
-                                    style={{ background: ACCENT_ORANGE }}
+                                    style={{ background: BRAND_GRADIENT }}
                                     className="absolute inset-x-0 bottom-0 h-[2.5px] origin-left"
                                 />
                             )}

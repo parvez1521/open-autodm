@@ -441,7 +441,7 @@ export default function TranscriptToolsPage() {
             </p>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-primary transition-all"
+                className="h-full rounded-full bg-[linear-gradient(120deg,#F97316,#EC4899)] transition-all"
                 style={{ width: `${Math.round(sttProgress * 100)}%` }}
               />
             </div>
@@ -487,7 +487,7 @@ export default function TranscriptToolsPage() {
                   className={cn(
                     "rounded-full px-3 py-1.5 text-xs transition-colors",
                     view === "timestamped"
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-[linear-gradient(120deg,#F97316,#EC4899)] text-primary-foreground"
                       : "border border-border text-muted-foreground hover:bg-muted/60"
                   )}
                 >
@@ -500,7 +500,7 @@ export default function TranscriptToolsPage() {
                   className={cn(
                     "rounded-full px-3 py-1.5 text-xs transition-colors",
                     view === "clean"
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-[linear-gradient(120deg,#F97316,#EC4899)] text-primary-foreground"
                       : "border border-border text-muted-foreground hover:bg-muted/60"
                   )}
                 >

@@ -96,7 +96,7 @@ export function NodeEditor() {
                 whileHover={{ scale: 1.05 }}
                 dragConstraints={{ left: -1000, right: 1000, top: -1000, bottom: 1000 }}
                 style={{ x: cx, y: cy }}
-                className="absolute z-20 flex flex-col items-center justify-center pointer-events-auto shadow-2xl shadow-primary/40 p-4 px-6 rounded-3xl cursor-grab active:cursor-grabbing border border-primary/50 bg-gradient-to-br from-[#F97316] to-[#ea580c]"
+                className="absolute z-20 flex flex-col items-center justify-center pointer-events-auto shadow-2xl shadow-primary/40 p-4 px-6 rounded-3xl cursor-grab active:cursor-grabbing border border-primary/50 bg-gradient-to-br from-[#F97316] to-[#EC4899]"
             >
                 <div className="w-8 h-8 sm:w-10 sm:h-10 mb-1.5 rounded-full bg-white/20 flex items-center justify-center">
                     <FlowArrow className="w-4 h-4 sm:w-5 sm:h-5 text-white" />

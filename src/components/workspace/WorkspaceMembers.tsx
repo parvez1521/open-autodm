@@ -488,13 +488,14 @@ export function WorkspaceMembers({ workspaceRuntimeEnabled }: { workspaceRuntime
                         <button
                             onClick={() => void handleInvite()}
                             disabled={inviting || !inviteEmail}
-                            // UX-2 (Programme 34): white on the brand
-                            // primary (#F97316) measures 2.80:1 — below
-                            // WCAG AA for this 14px label. The darker
-                            // filled shade keeps the primary action
-                            // visually primary at 5.18:1 (hover 7.31:1)
+                            // Brand gradient (2026-12-06 sweep) with dark
+                            // text — the same pairing as the sidebar pill.
+                            // The previous solid orange-700 was a WCAG
+                            // workaround (white on #F97316 is 2.80:1);
+                            // dark text on the gradient keeps the primary
+                            // action visually primary at full contrast
                             // without touching the global token.
-                            className="rounded-md bg-orange-700 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="rounded-md bg-[linear-gradient(120deg,#F97316,#EC4899)] px-3 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             {inviting ? "Creating…" : "Create invite link"}
                         </button>

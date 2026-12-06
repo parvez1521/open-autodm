@@ -951,7 +951,7 @@ export default function LandingPage({
                                             }`}
                                         >
                                             {plan.id === "creator-pro" && (
-                                                <span className="-mx-5 -mt-5 mb-4 bg-primary px-3 py-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-foreground sm:-mx-6">
+                                                <span className="-mx-5 -mt-5 mb-4 bg-[linear-gradient(120deg,#F97316,#EC4899)] px-3 py-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-foreground sm:-mx-6">
                                                     Best value
                                                 </span>
                                             )}

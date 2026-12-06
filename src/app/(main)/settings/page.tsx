@@ -136,7 +136,7 @@ function PlanSectionLoaded({ status, currency }: { status: BillingStatusSummary;
                                     aria-valuemin={0}
                                     aria-valuemax={100}
                                 >
-                                    <div className="h-full rounded-full bg-primary" style={{ width: `${dmPct}%` }} />
+                                    <div className="h-full rounded-full bg-[linear-gradient(120deg,#F97316,#EC4899)]" style={{ width: `${dmPct}%` }} />
                                 </div>
                             )}
                             {dmLimit !== null && dmLeft <= 0 && (

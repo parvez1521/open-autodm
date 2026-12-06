@@ -316,9 +316,10 @@ describe('Programme 34 §4 UX-2 — workspace UI accessibility fixes', () => {
     expect(members).toContain('aria-label={`Remove ${memberLabel}`}');
   });
 
-  it('invite button contrast: the white-on-primary 2.80:1 pairing is replaced', () => {
-    expect(members).toContain('bg-orange-700');
-    expect(members).not.toContain('text-primary-foreground');
+  it('invite button contrast: dark text on the brand gradient replaces the white-on-primary pairing', () => {
+    expect(members).toContain('bg-[linear-gradient(120deg,#F97316,#EC4899)]');
+    expect(members).toContain('text-primary-foreground');
+    expect(members).not.toContain('bg-orange-700');
   });
 
   it('switcher popup has the listbox keyboard model (focus-in, arrows, Escape, focus return)', () => {
