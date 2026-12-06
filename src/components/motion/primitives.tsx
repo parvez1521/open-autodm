@@ -21,10 +21,10 @@
  * All of them render statically under prefers-reduced-motion.
  */
 
-import { motion, useReducedMotion, useScroll, useSpring } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { EASE_OUT, fadeUp, pageVariants, staggerParent } from "@/lib/motion/presets";
+import { EASE_OUT, LIFT_HOVER, SPRING_SNAPPY, fadeUp, pageVariants, staggerParent } from "@/lib/motion/presets";
 
 export function ScrollProgress() {
   const reduced = useReducedMotion();
@@ -125,5 +125,92 @@ export function StaggerItem({
     <motion.div className={className} variants={fadeUp}>
       {children}
     </motion.div>
+  );
+}
+
+/** Smooth shared-element active tab indicator using motion layoutId. */
+export function TabPill({
+  layoutId,
+  className = "absolute inset-0 rounded-lg bg-background border border-border shadow-xs",
+}: {
+  layoutId: string;
+  className?: string;
+}) {
+  const reduced = useReducedMotion();
+  if (reduced) return <span className={className} aria-hidden />;
+  return (
+    <motion.span
+      layoutId={layoutId}
+      transition={SPRING_SNAPPY}
+      className={className}
+      aria-hidden
+    />
+  );
+}
+
+/** Subtle interactive card lift with crisp border transition. */
+export function InteractiveCard({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const reduced = useReducedMotion();
+  if (reduced) return <div className={className}>{children}</div>;
+  return (
+    <motion.div
+      className={className}
+      whileHover={LIFT_HOVER}
+      transition={SPRING_SNAPPY}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** Accessible modal backdrop + panel spring transition. */
+export function ModalMotion({
+  open,
+  onClose,
+  children,
+  panelClassName,
+  ariaLabelledBy,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  panelClassName?: string;
+  ariaLabelledBy?: string;
+}) {
+  const reduced = useReducedMotion();
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={ariaLabelledBy}
+          initial={reduced ? undefined : { opacity: 0 }}
+          animate={reduced ? undefined : { opacity: 1 }}
+          exit={reduced ? undefined : { opacity: 0 }}
+          transition={{ duration: 0.16, ease: EASE_OUT }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
+          <motion.div
+            initial={reduced ? undefined : { opacity: 0, scale: 0.97, y: 8 }}
+            animate={reduced ? undefined : { opacity: 1, scale: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, scale: 0.97, y: 6 }}
+            transition={SPRING_SNAPPY}
+            className={panelClassName}
+          >
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

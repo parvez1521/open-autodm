@@ -52,33 +52,34 @@ export default function LoginPage() {
                 carrying the product facts beside the form column. The
                 form column's content is unchanged. */}
             <main className="relative z-10 grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-                <aside className="relative hidden flex-col justify-between bg-foreground px-10 py-12 text-background lg:flex xl:px-14">
+                <aside className="relative hidden flex-col justify-center gap-12 border-r border-border bg-card/70 bg-dot-grid px-10 py-12 text-foreground lg:flex xl:px-16">
                     <FadeIn x={-24} y={0}>
                     <div>
-                        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-background/60">
+                        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                            <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
                             The console
-                        </p>
-                        <p className="mt-5 font-heading text-3xl font-semibold leading-tight tracking-tight">
+                        </span>
+                        <p className="mt-5 font-heading text-3xl font-bold leading-tight tracking-tight">
                             Every comment answered. Every DM on time.
                         </p>
-                        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-background/70">
+                        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-foreground">
                             Comment-to-DM automation that runs on OpenDM&apos;s own Meta app,
                             with the Creator Studio that makes the next video.
                         </p>
                     </div>
                     </FadeIn>
                     <FadeIn x={-24} y={0} delay={0.14}>
-                    <ul className="space-y-3.5 text-sm text-background/85">
-                        <li className="flex items-center gap-3">
-                            <Lightning className="h-4 w-4 shrink-0" />
+                    <ul className="space-y-3 text-sm text-foreground/85">
+                        <li className="flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-3">
+                            <Lightning className="h-4 w-4 shrink-0 text-primary" />
                             Automation on OpenDM&apos;s own Meta app — exactly three permissions
                         </li>
-                        <li className="flex items-center gap-3">
-                            <FilmStrip className="h-4 w-4 shrink-0" />
+                        <li className="flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-3">
+                            <FilmStrip className="h-4 w-4 shrink-0 text-accent" />
                             Creator Studio — tools that run in your browser
                         </li>
-                        <li className="flex items-center gap-3">
-                            <Timer className="h-4 w-4 shrink-0" />
+                        <li className="flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-3">
+                            <Timer className="h-4 w-4 shrink-0 text-secondary" />
                             Hard caps built in — 180 DMs/hour, 24-hour window
                         </li>
                     </ul>

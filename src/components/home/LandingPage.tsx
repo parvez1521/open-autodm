@@ -39,6 +39,21 @@ import {
   HERO_CREATOR_IMG,
   STUDIO_DESK_IMG,
 } from "@/lib/landing-images";
+import {
+  AnalyticsMiniPreview,
+  CreatorStudioPreview,
+  CrossPostingPreview,
+  FlowBuilderPreview,
+  HeroWorkflowPreview,
+  TrafficGuardPreview,
+} from "@/components/illustrations/ProductIllustrations";
+import { SpotlightCard } from "@/components/ui/Spotlight";
+import { ShimmerButton } from "@/components/ui/ShimmerButton";
+import { ScrollExpandShowcase } from "@/components/home/ScrollExpandShowcase";
+import { FeatureCarousel } from "@/components/home/FeatureCarousel";
+import { WorkspaceTourCarousel } from "@/components/home/WorkspaceTourCarousel";
+import { HorizontalWorkflowStory } from "@/components/home/HorizontalWorkflowStory";
+import { CreatorStudioGallery } from "@/components/home/CreatorStudioGallery";
 import { ScrollProgress } from "@/components/motion/primitives";
 import { LIFT_HOVER, PRESS_HOVER, PRESS_TAP, SPRING_PRESS, SPRING_SNAPPY } from "@/lib/motion/presets";
 import { PLANS, TRIAL_DAYS, isSelfServePaidPlan } from "@/lib/billing/catalogue";
@@ -198,7 +213,7 @@ function HeroLoopChip() {
         return () => clearInterval(t);
     }, []);
     return (
-        <p className="mt-4 flex items-center gap-2 font-mono text-[12px] text-muted-foreground" aria-live="off">
+        <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-card/80 px-3.5 py-1.5 font-mono text-[12px] text-foreground/85 shadow-xs" aria-live="off">
             <Lightning className="h-3.5 w-3.5 shrink-0 text-primary" />
             <AnimatePresence mode="wait">
                 <motion.span
@@ -211,7 +226,7 @@ function HeroLoopChip() {
                     {HERO_LOOP_LINES[idx]}
                 </motion.span>
             </AnimatePresence>
-        </p>
+        </div>
     );
 }
 
@@ -333,8 +348,16 @@ export default function LandingPage({
                     data-no-reveal: the hero must never be morph-scaled or
                     rotated - the scale/rotate entrance clipped the second
                     line of the headline mid-animation. */}
-                <section data-no-reveal className="mx-auto max-w-7xl px-6 pb-20 pt-14 lg:px-10 lg:pb-28 lg:pt-20">
-                    <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-16">
+                <section data-no-reveal className="relative mx-auto max-w-7xl px-6 pb-20 pt-14 lg:px-10 lg:pb-28 lg:pt-20">
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-16 bottom-0 -z-10 overflow-hidden">
+                        <img
+                            src="/images/hero-ambient-mesh.jpg"
+                            alt=""
+                            className="h-full w-full object-cover opacity-20 dark:opacity-35 [mask-image:radial-gradient(ellipse_80%_70%_at_60%_30%,#000_25%,transparent_100%)]"
+                        />
+                        <div className="bg-dot-grid absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_20%,#000_40%,transparent_100%)]" />
+                    </div>
+                    <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-14">
                         <div className="max-w-3xl">
                         <h1 className="font-heading text-[40px] font-bold leading-[1.08] tracking-tight text-foreground sm:text-5xl lg:text-[56px]">
                             <span className="hero-mask"><span data-hero="word" style={{ "--hero-d": "0ms" } as React.CSSProperties}>Turn</span></span>{" "}
@@ -353,16 +376,10 @@ export default function LandingPage({
                         </p>
                         <div data-hero="cta" className="mt-8 flex flex-wrap items-center gap-3">
                             <span className="conic-glow-pill">
-                                <motion.a
-                                    href="/get-started"
-                                    whileHover={PRESS_HOVER}
-                                    whileTap={PRESS_TAP}
-                                    transition={SPRING_PRESS}
-                                    className="inline-flex h-11 items-center gap-2 rounded-full border border-obsidian/30 bg-side px-5 text-sm font-bold text-obsidian"
-                                >
+                                <ShimmerButton href="/get-started" className="border border-obsidian/30">
                                     Create your free account
                                     <ArrowRight className="h-4 w-4" />
-                                </motion.a>
+                                </ShimmerButton>
                             </span>
                             <motion.a
                                 href="#platform"
@@ -379,23 +396,26 @@ export default function LandingPage({
                         </div>
                         </div>
 
-                        {/* Round 4 (2026-11-08): the human side of the loop —
-                            a generated editorial photograph, no text in frame.
-                            2026-11-09: it arrives with the reference "stream"
-                            motion (rise + settle, then a subtle float) via
-                            data-hero="stream" — see globals.css. */}
-                        <figure data-hero="stream" className="hidden lg:block">
-                            <picture className="contents">
-                              <source srcSet={HERO_CREATOR_AVIF} type="image/avif" />
-                              <source srcSet={HERO_CREATOR_IMG} type="image/webp" />
-                              <img
-                                  src={HERO_CREATOR_IMG}
-                                  alt="A creator recording a short video on a phone mounted on a tripod"
-                                  className="aspect-[4/5] w-full rounded-xl border border-border object-cover"
-                                  loading="lazy"
-                              />
-                            </picture>
-                        </figure>
+                        {/* Interactive Comment-to-DM Workstation */}
+                        <div data-hero="stream" className="w-full space-y-3">
+                            <HeroWorkflowPreview />
+                            <div className="hidden lg:flex items-center justify-between rounded-xl border border-border/80 bg-card/60 px-3.5 py-2 text-xs text-muted-foreground">
+                                <div className="flex items-center gap-2.5">
+                                    <picture className="contents">
+                                        <source srcSet={HERO_CREATOR_AVIF} type="image/avif" />
+                                        <source srcSet={HERO_CREATOR_IMG} type="image/webp" />
+                                        <img
+                                            src={HERO_CREATOR_IMG}
+                                            alt="A creator recording a short video on a phone mounted on a tripod"
+                                            className="h-7 w-7 rounded-full object-cover border border-border"
+                                            loading="lazy"
+                                        />
+                                    </picture>
+                                    <span>Built for Instagram creators &amp; studios</span>
+                                </div>
+                                <span className="font-mono text-[11px] text-foreground/80">3 Meta permissions</span>
+                            </div>
+                        </div>
                     </div>
 
                     {/* The product, doing its thing: drag the hub */}
@@ -438,101 +458,36 @@ export default function LandingPage({
                     </div>
                 </section>
 
-                {/* ── Platform overview ────────────────────────────── */}
+                {/* ── Section 2: Horizontal Feature Carousel ───────── */}
                 <section id="platform" className="scroll-mt-16 border-t border-border">
                     <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-24">
-                        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-20">
-                            <Reveal>
-                                <p className="micro-label">The platform</p>
-                                <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight text-foreground lg:text-3xl">
-                                    One platform, <em>three jobs</em>
-                                </h2>
-                                <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted-foreground">
-                                    One console for the whole creator loop: the automation
-                                    that brings the audience in, the studio that makes the
-                                    next video, and the analytics that show what worked.
-                                </p>
-                                <RevealRule className="mt-6 max-w-24" />
-                            </Reveal>
-                            <div>
-                                {PILLARS.map((p) => (
-                                    <motion.a
-                                        key={p.title}
-                                        href={p.href}
-                                        whileHover="hover"
-                                        className="-mx-3 flex items-start gap-4 border-b border-border px-3 py-6 transition-colors last:border-b-0 hover:bg-muted/40"
-                                    >
-                                        <p.icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-foreground">
-                                                {p.title}
-                                                <motion.span
-                                                    className="inline-flex"
-                                                    variants={{ hover: { x: 4 } }}
-                                                    transition={SPRING_SNAPPY}
-                                                >
-                                                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                                                </motion.span>
-                                            </span>
-                                            <span className="mt-1.5 block text-sm leading-relaxed text-muted-foreground">
-                                                {p.body}
-                                            </span>
-                                        </span>
-                                    </motion.a>
-                                ))}
-                            </div>
-                        </div>
+                        <FeatureCarousel />
                     </div>
                 </section>
 
-                {/* ── Automation ───────────────────────────────────── */}
+                {/* ── Section 3: Interactive Product Tour ──────────── */}
                 <section id="automation" className="scroll-mt-16 border-t border-border">
-                    <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-24">
-                        <Reveal>
-                        <p className="micro-label">Automation</p>
-                        <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight text-foreground lg:text-3xl">
-                            What it does
-                        </h2>
-                        <RevealRule className="mt-6 max-w-24" />
-                        </Reveal>
-
-                        <div className="mt-10 border-t border-border">
-                            {FEATURES.map((f, i) => (
-                                <Reveal key={f.title} delay={i * 0.07}>
-                                <div
-                                    className="grid gap-3 border-b border-border py-7 lg:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-8"
-                                >
-                                    <span className="font-mono text-[13px] text-muted-foreground lg:pt-1">
-                                        {String(i + 1).padStart(2, "0")}
-                                    </span>
-                                    <h3 className="flex items-center gap-2.5 font-heading text-base font-semibold text-foreground">
-                                        <f.icon className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-24 space-y-8">
+                        <WorkspaceTourCarousel />
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
+                            <span className="micro-label mr-2">Core capabilities</span>
+                            {FEATURES.map((f) =>
+                                "href" in f && f.href ? (
+                                    <a key={f.title} href={f.href} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground hover:border-primary/50 transition-colors">
+                                        {f.title} <ArrowRight className="h-3 w-3 text-primary" />
+                                    </a>
+                                ) : (
+                                    <span key={f.title} className="inline-flex items-center rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
                                         {f.title}
-                                        {"note" in f && f.note ? (
-                                            <span className="text-xs font-medium text-primary">{f.note}</span>
-                                        ) : null}
-                                    </h3>
-                                    <div>
-                                        <p className="text-sm leading-relaxed text-muted-foreground">{f.body}</p>
-                                        {"href" in f && f.href ? (
-                                            <a
-                                                href={f.href}
-                                                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
-                                            >
-                                                {f.linkLabel}
-                                                <ArrowRight className="h-3.5 w-3.5" />
-                                            </a>
-                                        ) : null}
-                                    </div>
-                                </div>
-                                </Reveal>
-                            ))}
+                                    </span>
+                                )
+                            )}
                         </div>
                     </div>
                 </section>
 
                 {/* ── Live demo ────────────────────────────────────── */}
-                <section id="demo" className="scroll-mt-16 border-t border-border">
+                <section id="demo" className="scroll-mt-16 border-t border-border overflow-x-clip">
                     <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-24">
                         <Reveal>
                         <p className="micro-label">Live demo</p>
@@ -546,7 +501,11 @@ export default function LandingPage({
                         <RevealRule className="mt-6 max-w-24" />
                         </Reveal>
                         <div className="mt-10">
-                            <DemoShowcase />
+                            <ScrollExpandShowcase>
+                                <div className="p-3 sm:p-6">
+                                    <DemoShowcase />
+                                </div>
+                            </ScrollExpandShowcase>
                         </div>
                     </div>
                 </section>
@@ -582,6 +541,10 @@ export default function LandingPage({
                         </h2>
                         <RevealRule className="mt-6 max-w-24" />
                         </Reveal>
+                        <div className="mt-10">
+                            <HorizontalWorkflowStory />
+                        </div>
+
                         <div className="mt-10">
                             <PipelineShowcase />
                         </div>
@@ -678,18 +641,39 @@ export default function LandingPage({
                             scroll (Parallax) while its section arrives. */}
                         <Parallax amount={10}>
                         <figure className="mt-10">
-                            <img
-                                src={STUDIO_DESK_IMG}
-                                alt="A creator's desk with a laptop, a studio microphone on a boom arm, and a notebook, ready to record"
-                                className="aspect-[16/8] w-full rounded-xl border border-border object-cover"
-                                loading="lazy"
-                            />
+                            <div className="relative overflow-hidden rounded-2xl border border-border bg-card">
+                                <img
+                                    src="/images/creator-studio-editorial.jpg"
+                                    alt="OpenDM Creator Studio optical glass prism and anodized studio dial"
+                                    className="aspect-[16/7] w-full object-cover"
+                                    loading="lazy"
+                                />
+                                <div className="absolute bottom-4 left-4 right-4 hidden sm:flex items-center justify-between gap-4 rounded-xl border border-border/80 bg-background/85 backdrop-blur-md px-4 py-3">
+                                    <div className="flex items-center gap-3">
+                                        <img
+                                            src={STUDIO_DESK_IMG}
+                                            alt="A creator's desk with a laptop, a studio microphone on a boom arm, and a notebook, ready to record"
+                                            className="h-10 w-16 rounded-lg border border-border object-cover"
+                                            loading="lazy"
+                                        />
+                                        <div>
+                                            <p className="text-xs font-semibold text-foreground">10-tool Creator Studio</p>
+                                            <p className="text-[11px] text-muted-foreground">Niche, ideas, script, voiceover, transcript &amp; SEO in one place</p>
+                                        </div>
+                                    </div>
+                                    <span className="font-mono text-[11px] text-primary">Included on all plans</span>
+                                </div>
+                            </div>
                             <figcaption className="mt-3 flex items-baseline justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                                <span>Fig. 02 — The desk</span>
+                                <span>Fig. 02 — Creator Studio</span>
                                 <span>Planned, scripted and packaged in the Studio</span>
                             </figcaption>
                         </figure>
                         </Parallax>
+
+                        <div className="mt-10">
+                            <CreatorStudioGallery />
+                        </div>
 
                         <div className="mt-12 space-y-12">
                             {STUDIO_GROUPS.map((group) => (
@@ -862,7 +846,7 @@ export default function LandingPage({
                             brand outline. This replaces the stacked
                             full-width boxes, which were not what the
                             owner meant by "vertical". */}
-                        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                             {PLANS.map((plan, i) => {
                                 // Offer (Christmas / New Year 2026): the
                                 // server-evaluated active window arrives
@@ -884,7 +868,7 @@ export default function LandingPage({
                                         <motion.div
                                             whileHover={LIFT_HOVER}
                                             transition={SPRING_SNAPPY}
-                                            className="flex h-full flex-col border border-border p-5 sm:px-6"
+                                            className="surface-elevated flex h-full flex-col rounded-xl p-5 sm:px-6"
                                         >
                                             <span className="font-heading text-[15px] font-semibold text-foreground">
                                                 {plan.name}

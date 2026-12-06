@@ -117,7 +117,7 @@ function PlanSectionLoaded({ status, currency }: { status: BillingStatusSummary;
                         </span>
                     ) : status.subscription?.status === "active" && status.subscription.currentPeriodEnd ? (
                         <span className="text-[12px] text-muted-foreground">
-                            Renews {new Date(status.subscription.currentPeriodEnd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            Renews {new Date(status.subscription.currentPeriodEnd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
                         </span>
                     ) : null}
                 </div>
@@ -193,7 +193,11 @@ function PlanSectionLoaded({ status, currency }: { status: BillingStatusSummary;
                                     )}
                                 </div>
                                 <p className="mt-1 text-[13px] text-muted-foreground">
-                                    {price ? `${formatPriceMinor(price.monthlyMinor, currency)} / month` : "—"}
+                                    {plan.id === "enterprise"
+                                        ? "Custom pricing"
+                                        : price
+                                          ? `${formatPriceMinor(price.monthlyMinor, currency)} / month`
+                                          : "—"}
                                 </p>
                                 <p className="mt-1 text-[12px] text-muted-foreground">
                                     {plan.instagramAccounts == null ? "Unlimited" : plan.instagramAccounts} Instagram
@@ -617,7 +621,7 @@ function SettingsContent() {
                                                     : <Warning className={cn("w-3.5 h-3.5 shrink-0", account.token_status === "expired" ? "text-destructive" : "text-amber-500")} />}
                                             </div>
                                             <span className="text-[11px] text-muted-foreground">
-                                                Connected {new Date(account.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                                Connected {new Date(account.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
                                             </span>
                                         </div>
                                     </div>
@@ -758,7 +762,7 @@ function SettingsContent() {
                                                     : <CheckCircle className="w-3.5 h-3.5 text-secondary shrink-0" />}
                                             </div>
                                             <span className="text-[11px] text-muted-foreground">
-                                                Connected {new Date(page.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                                Connected {new Date(page.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
                                             </span>
                                         </div>
                                     </div>

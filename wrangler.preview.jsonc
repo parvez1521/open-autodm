@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "open-autodm-preview",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-03-25",
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
+  "keep_names": false,
+  "keep_vars": true,
+  "workers_dev": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "NEXT_PUBLIC_SUPABASE_URL": "https://gfnejlzrcpkueutafijj.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdmbmVqbHpyY3BrdWV1dGFmaWpqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NzU5MTgsImV4cCI6MjEwODE1MTkxOH0.EajZkWBMpmnvreMdAEW6RfbBp_JlrKHOB0SNaXQhQiY",
+    "NEXT_PUBLIC_APP_URL": "https://open-autodm-preview.parvez-autodm-staging.workers.dev"
+  }
+}

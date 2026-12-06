@@ -44,6 +44,8 @@ export function PostThumb({
         <img
           src={src!}
           alt={alt ?? 'Post'}
+          loading="lazy"
+          decoding="async"
           className={cn('h-full w-full object-cover', imgClassName)}
           onError={() => setFailed(true)}
         />

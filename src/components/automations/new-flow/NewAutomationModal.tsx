@@ -560,6 +560,9 @@ export function NewAutomationModal({ isOpen, onClose, editAutomation, accountId,
                         keeps its content-driven height (short trigger
                         list, unchanged). */}
                     <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={stepTitle}
                         initial={{ opacity: 0, scale: 0.98, y: 12 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.98, y: 12 }}
@@ -598,8 +601,13 @@ export function NewAutomationModal({ isOpen, onClose, editAutomation, accountId,
                                     </>
                                 )}
 
-                                <div className="w-px h-4 bg-border mx-0.5" />
-                                <button onClick={handleClose} className="p-1.5 hover:bg-muted text-muted-foreground hover:text-foreground rounded-md transition-colors">
+                                {step > 0 && <div className="w-px h-4 bg-border mx-0.5" />}
+                                <button
+                                    type="button"
+                                    aria-label="Close modal"
+                                    onClick={handleClose}
+                                    className="p-1.5 hover:bg-muted text-muted-foreground hover:text-foreground rounded-md transition-colors"
+                                >
                                     <X className="w-4 h-4" />
                                 </button>
                             </div>

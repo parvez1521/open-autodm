@@ -88,14 +88,14 @@ export function StudioNav() {
   return (
     <nav
       aria-label="Creator Studio"
-      className="flex gap-6 overflow-x-auto pb-1 lg:flex-col lg:gap-4 lg:overflow-visible lg:pb-0"
+      className="flex flex-wrap gap-x-5 gap-y-3 lg:flex-col lg:gap-4"
     >
       {GROUPS.map((group) => (
-        <div key={group.label} className="min-w-max lg:min-w-0">
+        <div key={group.label} className="min-w-0">
           <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70">
             {group.label}
           </p>
-          <div className="flex gap-1 lg:flex-col">
+          <div className="flex flex-wrap gap-1 lg:flex-col">
             {group.entries.map((e) => (
               <Entry key={e.name} entry={e} pathname={pathname} />
             ))}

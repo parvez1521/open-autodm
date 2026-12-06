@@ -33,3 +33,26 @@ export function formatBytes(bytes: number | null | undefined): string {
   if (bytes < 1_048_576) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1_048_576).toFixed(1)} MB`;
 }
+
+const UUID_PREFIX_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[-_](.+))?$/i;
+
+/** Turn raw storage UUID filenames (e.g. `1e9a...c4.mp4`) into readable labels. */
+export function formatMediaDisplayName(item: {
+  name: string;
+  kind?: string;
+  sizeBytes?: number | null;
+  usedBy?: { title?: string | null } | null;
+}): string {
+  const dotIdx = item.name.lastIndexOf('.');
+  const ext = dotIdx > 0 ? item.name.slice(dotIdx).toLowerCase() : '';
+  const base = dotIdx > 0 ? item.name.slice(0, dotIdx) : item.name;
+  const match = UUID_PREFIX_RE.exec(base);
+  if (match) {
+    if (match[1]) return `${match[1]}${ext}`;
+    if (item.usedBy?.title) return `${item.usedBy.title}${ext}`;
+    const kindLabel = item.kind === 'image' ? 'Image' : 'Video';
+    const size = item.sizeBytes ? ` · ${formatBytes(item.sizeBytes)}` : '';
+    return `${kindLabel} (${base.slice(0, 6)}…)${ext}${size}`;
+  }
+  return item.name;
+}

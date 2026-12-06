@@ -28,26 +28,22 @@ export default function SaasPrototypeLayout({ children }: { children: React.Reac
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ScrollProgress />
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link href="/" className="flex items-center gap-2.5">
-            <LogoMark className="h-7 w-7" />
-            <LogoWordmark className="text-sm" />
+      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            <LogoMark className="h-8 w-8" />
+            <LogoWordmark className="text-[15px]" />
           </Link>
-          <nav className="flex gap-4 text-[13px] text-muted-foreground">
-            {/* SEO pass (2026-11-10, plan P4): every SaaS-shell page
-                (pricing included) links into the /auto-dm keyword
-                landing page. */}
-            <Link href="/auto-dm" className="hover:text-foreground">Auto DM</Link>
-            <Link href="/pricing" className="hover:text-foreground">Pricing</Link>
-            <SaasNavAccount />
-            <Link href="/onboarding" className="hover:text-foreground">Onboarding</Link>
-            <Link href="/billing" className="hover:text-foreground">Billing</Link>
+          <nav className="flex items-center gap-2 sm:gap-3 text-sm text-muted-foreground">
+            <Link href="/auto-dm" className="hidden sm:inline-flex h-9 items-center rounded-lg px-3 hover:text-foreground hover:bg-muted/50 transition-colors">Auto DM</Link>
+            <Link href="/pricing" className="inline-flex h-9 items-center rounded-lg px-3 hover:text-foreground hover:bg-muted/50 transition-colors">Pricing</Link>
+            <Link href="/login" className="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-foreground font-medium hover:bg-muted/60 transition-colors">Sign in</Link>
             <ThemeToggle />
+            <SaasNavAccount />
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <PageTransition>{children}</PageTransition>
       </main>
     </div>

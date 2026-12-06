@@ -20,7 +20,8 @@ import {
     X,
 } from "@/components/phosphor";
 import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { SPRING_SNAPPY } from "@/lib/motion/presets";
 import { useEffect, useState } from "react";
 import { LogoMark, LogoWordmark } from "@/components/ui/Logo";
 import { AccountSwitcher } from "@/components/dashboard/AccountSwitcher";
@@ -101,6 +102,7 @@ function NavGroups({
     isCrossPostOwner?: boolean;
 }) {
     const pathname = usePathname();
+    const reduced = useReducedMotion();
     const visibleNav = Object.entries(NAV).map(
         ([group, items]) =>
             [
@@ -168,11 +170,26 @@ function NavGroups({
                                         collapsed ? "justify-center" : "px-2.5 gap-2.5",
                                         isActive
                                             ? "bg-[linear-gradient(120deg,#F97316,#EC4899)] text-obsidian font-semibold"
-                                            : "text-foreground/75 hover:text-foreground hover:bg-side/15"
+                                            : "text-foreground/75 hover:text-foreground hover:bg-muted/70"
                                     )}
                                 >
-                                    <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-obsidian" : "")} />
-                                    {!collapsed && <span className="truncate">{item.name}</span>}
+                                    {isActive && (
+                                        reduced ? (
+                                            <span
+                                                className="absolute inset-0 rounded-md bg-[linear-gradient(120deg,#F97316,#EC4899)]"
+                                                aria-hidden
+                                            />
+                                        ) : (
+                                            <motion.span
+                                                layoutId="sidebar-active-pill"
+                                                transition={SPRING_SNAPPY}
+                                                className="absolute inset-0 rounded-md bg-[linear-gradient(120deg,#F97316,#EC4899)]"
+                                                aria-hidden
+                                            />
+                                        )
+                                    )}
+                                    <item.icon className={cn("relative z-10 w-4 h-4 shrink-0", isActive ? "text-obsidian" : "")} />
+                                    {!collapsed && <span className="relative z-10 truncate">{item.name}</span>}
                                 </Link>
                             );
                         })}

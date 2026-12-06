@@ -135,9 +135,14 @@ export function DemoShowcase() {
   return (
     <div ref={rootRef} className="overflow-hidden rounded-xl border border-border bg-card">
       {/* Panel header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-        <p className="micro-label">Simulation · runs in your browser</p>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Keyword scenarios">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5 bg-muted/25">
+        <div className="flex items-center gap-2.5">
+          <p className="micro-label">Simulation · runs in your browser</p>
+          <span className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            Illustrative demo
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Keyword scenarios">
           {SCENARIOS.map((s, i) => (
             <button
               key={s.keyword}
@@ -145,13 +150,21 @@ export function DemoShowcase() {
               onClick={() => pick(i)}
               aria-pressed={i === scenarioIdx}
               className={cn(
-                "rounded-full border px-3 py-1 font-mono text-[11px] tracking-wide transition-colors",
+                "relative rounded-full border px-3 py-1 font-mono text-[11px] tracking-wide transition-colors",
                 i === scenarioIdx
-                  ? "border-foreground bg-foreground text-background"
+                  ? "border-foreground text-background"
                   : "border-border text-muted-foreground hover:text-foreground",
               )}
             >
-              {s.keyword}
+              {i === scenarioIdx && (
+                <motion.span
+                  layoutId="demo-scenario-pill"
+                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  className="absolute inset-0 rounded-full bg-foreground"
+                  aria-hidden
+                />
+              )}
+              <span className="relative z-10">{s.keyword}</span>
             </button>
           ))}
         </div>

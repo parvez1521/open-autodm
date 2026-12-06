@@ -9,7 +9,7 @@
  * every chart ships a legend, hover tooltips, and the table view below.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import {
@@ -105,14 +105,20 @@ export default function AnalyticsPage() {
     type ChannelTab = "instagram" | "facebook";
     const CHANNEL_STORAGE_KEY = "opendm-analytics-channel";
     const [channelTab, setChannelTab] = useState<ChannelTab>(() => {
-        if (typeof window === "undefined") return "instagram";
-        try {
-            return window.localStorage.getItem(CHANNEL_STORAGE_KEY) === "facebook" ? "facebook" : "instagram";
-        } catch {
-            return "instagram";
-        }
+        return "instagram";
     });
+    const channelHydratedRef = useRef(false);
     useEffect(() => {
+        try {
+            const saved = window.localStorage.getItem(CHANNEL_STORAGE_KEY) === "facebook" ? "facebook" : "instagram";
+            channelHydratedRef.current = true;
+            if (saved === "facebook") setChannelTab("facebook");
+        } catch {
+            channelHydratedRef.current = true;
+        }
+    }, []);
+    useEffect(() => {
+        if (!channelHydratedRef.current) return;
         try {
             window.localStorage.setItem(CHANNEL_STORAGE_KEY, channelTab);
         } catch {
@@ -308,7 +314,7 @@ export default function AnalyticsPage() {
                     )}
 
                     {/* Stat tiles */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className={tiles.length === 3 ? "grid grid-cols-1 sm:grid-cols-3 gap-3" : "grid grid-cols-2 lg:grid-cols-4 gap-3"}>
                         {tiles.map((t) => (
                             <div key={t.label} className="bg-card border border-border rounded-xl p-4">
                                 <div className="flex items-center justify-between">
@@ -440,6 +446,7 @@ export default function AnalyticsPage() {
                                                         <div className="flex items-center gap-2 min-w-0">
                                                             <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", a.isActive ? "bg-secondary" : "bg-muted-foreground/30")} />
                                                             <span className="text-[13px] font-medium text-foreground truncate max-w-[220px]">{a.name}</span>
+                                                            <span className="font-mono text-[10.5px] text-muted-foreground/70 shrink-0">#{a.id.slice(0, 6)}</span>
                                                         </div>
                                                     </td>
                                                     <td className="px-5 py-3">

@@ -20,6 +20,7 @@
 export const THEME_STORAGE_KEY = "opendm-theme";
 
 export const themeScript = `(function(){try{
+if(typeof __name==="undefined"){globalThis.__name=function(t){return t};}
 var t=null;try{t=localStorage.getItem("${THEME_STORAGE_KEY}")}catch(e){}
 var h=document.documentElement;
 h.classList.remove("light","dark");

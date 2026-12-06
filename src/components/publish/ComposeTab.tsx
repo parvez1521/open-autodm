@@ -47,7 +47,7 @@ import { PlatformPreview } from '@/components/publish/PlatformPreview';
 import { previewTextFor } from '@/lib/publish/preview';
 import { PlatformLogo } from './PlatformLogo';
 import { FadeIn } from '@/components/motion/primitives';
-import { inputClass, primaryButtonClass, secondaryButtonClass } from './publishStyles';
+import { formatMediaDisplayName, inputClass, primaryButtonClass, secondaryButtonClass } from './publishStyles';
 import { PlatformSelector } from './PlatformSelector';
 import { MediaDropzone } from './MediaDropzone';
 import { PremiumSelect } from './PremiumSelect';
@@ -770,7 +770,7 @@ export function ComposeTab() {
                   .filter((m) => m.kind === postKind)
                   .map((m) => (
                     <option key={m.path} value={m.path}>
-                      {m.name}
+                      {formatMediaDisplayName(m)}
                       {m.usedBy ? ` (used by ${m.usedBy.title})` : ''}
                     </option>
                   ))}

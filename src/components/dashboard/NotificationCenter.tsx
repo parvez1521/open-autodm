@@ -67,6 +67,8 @@ export function NotificationCenter() {
               )}
             </div>
             <button
+              type="button"
+              aria-label="Close notifications"
               onClick={() => setIsOpen(false)}
               className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
             >

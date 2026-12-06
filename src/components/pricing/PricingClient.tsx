@@ -101,6 +101,7 @@ import {
   type ActiveOffer,
 } from "@/lib/billing/offers";
 import type { CurrencyCode } from "@/lib/billing/catalogue";
+import { cn } from "@/lib/utils";
 
 // The inquiry modal is a statically imported JSX subcomponent away
 // from breaking the customer-journey render harness (see the
@@ -233,9 +234,7 @@ const DIMENSIONS: { label: string; value: (plan: Plan, trialAvailable: boolean) 
   },
   {
     label: "Speech-to-text",
-    // No plan gate: the Whisper model runs in the browser, so
-    // there is nothing per-plan to meter — included on Free too.
-    value: () => "Included — upload audio or video, get a transcript in your browser",
+    value: () => "Included (in-browser)",
   },
 ];
 
@@ -551,6 +550,11 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
   // any other response (200 list, or 503 while workspace runtime is
   // off) means a session exists.
   useEffect(() => {
+    // Avoid firing an unauthenticated 401 probe on public visits when no
+    // Supabase auth cookie is present.
+    const hasSessionCookie =
+      typeof document !== "undefined" && /(?:^|;\s*)sb-/.test(document.cookie);
+    if (!hasSessionCookie) return;
     let cancelled = false;
     fetch("/api/workspaces")
       .then((res) => {
@@ -687,7 +691,14 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
                 Included
               </th>
               {PLANS.map((plan) => (
-                <th key={plan.id} scope="col" className="py-3 pr-4 font-heading text-sm font-semibold">
+                <th
+                  key={plan.id}
+                  scope="col"
+                  className={cn(
+                    "py-3 px-3 font-heading text-sm font-semibold",
+                    plan.id === "creator-pro" && "bg-primary/[0.06] text-primary rounded-t-lg"
+                  )}
+                >
                   {plan.name}
                 </th>
               ))}
@@ -695,15 +706,33 @@ export default function PricingClient({ checkoutLive, trialAvailable, welcome = 
           </thead>
           <tbody>
             {DIMENSIONS.map((dim) => (
-              <tr key={dim.label} className="border-b border-border">
+              <tr key={dim.label} className="border-b border-border/70">
                 <th scope="row" className="py-3 pr-4 font-normal text-foreground">
                   {dim.label}
                 </th>
-                {PLANS.map((plan) => (
-                  <td key={plan.id} className="py-3 pr-4">
-                    {dim.value(plan, trialAvailable)}
-                  </td>
-                ))}
+                {PLANS.map((plan) => {
+                  const val = dim.value(plan, trialAvailable);
+                  return (
+                    <td
+                      key={plan.id}
+                      className={cn(
+                        "py-3 px-3",
+                        plan.id === "creator-pro" && "bg-primary/[0.04] font-medium"
+                      )}
+                    >
+                      {val === "Included" || val === "Included (in-browser)" ? (
+                        <span className="inline-flex items-center gap-1.5 text-foreground">
+                          <CheckMark />
+                          <span>{val}</span>
+                        </span>
+                      ) : val === "—" ? (
+                        <span className="text-muted-foreground/50">—</span>
+                      ) : (
+                        val
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

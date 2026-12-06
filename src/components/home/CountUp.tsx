@@ -42,7 +42,7 @@ export function CountUp({ end, suffix = "" }: { end: number; suffix?: string }) 
         };
         raf = requestAnimationFrame(tick);
       },
-      { threshold: 0.4 },
+      { threshold: 0.05, rootMargin: "60px 0px" },
     );
     io.observe(el);
     return () => {

@@ -16,7 +16,7 @@ import {
   validateVideoFile,
 } from '@/lib/publish/fields';
 import { cn } from '@/lib/utils';
-import { formatBytes, secondaryButtonClass } from './publishStyles';
+import { formatBytes, formatMediaDisplayName, secondaryButtonClass } from './publishStyles';
 
 export function MediaTab() {
   const queryClient = useQueryClient();
@@ -144,7 +144,7 @@ export function MediaTab() {
                 </div>
               )}
               <div>
-                <p className="break-all text-[13px] font-medium">{item.name}</p>
+                <p className="truncate text-[13px] font-medium" title={item.name}>{formatMediaDisplayName(item)}</p>
                 <p className="mt-1 text-[12px] text-muted-foreground">
                   {item.kind} · {formatBytes(item.sizeBytes)}
                   {item.createdAt ? ` · ${new Date(item.createdAt).toLocaleDateString()}` : ''}

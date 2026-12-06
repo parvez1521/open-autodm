@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Stagger, StaggerItem } from "@/components/motion/primitives";
+import { Spotlight } from "@/components/ui/Spotlight";
 import { Wrench, CheckCircle, Circle, ArrowRight, Plus, PencilLine, Clock, X } from "@/components/phosphor";
 import { useAutomations } from "@/hooks/useAutomations";
 import { useBillingStatus } from "@/hooks/useBillingStatus";
@@ -207,7 +208,7 @@ export default function DashboardClient({
                 </div>
                 <Link
                     href="/automations"
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[linear-gradient(120deg,#F97316,#EC4899)] text-[#1A1A1A] text-[13px] font-semibold shadow-xs hover:brightness-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     New automation
@@ -216,11 +217,15 @@ export default function DashboardClient({
 
             {/* Stats — motion pass (2026-11-08): cards stagger in and
                 the skeleton crossfades into the value when data lands. */}
-            <Stagger className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Spotlight>
+            <Stagger className={stats.length === 3 ? "grid grid-cols-1 sm:grid-cols-3 gap-3.5" : "grid grid-cols-2 lg:grid-cols-4 gap-3.5"}>
                 {stats.map((stat) => (
-                    <StaggerItem key={stat.label} className="bg-card border border-border rounded-xl p-4">
-                        <div className="flex items-center justify-between">
+                    <StaggerItem key={stat.label} className="surface-elevated rounded-xl p-5 flex flex-col justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2">
                             <span className="micro-label">{stat.label}</span>
+                            <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                {connectedAccount ? `@${connectedAccount.username}` : "Account"}
+                            </span>
                         </div>
                         <AnimatePresence mode="wait" initial={false}>
                             {statsLoading ? (
@@ -249,6 +254,7 @@ export default function DashboardClient({
                     </StaggerItem>
                 ))}
             </Stagger>
+            </Spotlight>
 
             {/* Smart Comment Traffic Guard (only with a connected account) */}
             {accountId && <TrafficGuardCard accountId={accountId} />}

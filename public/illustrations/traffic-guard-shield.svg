@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" fill="none">
+  <defs>
+    <linearGradient id="tg-grad" x1="80" y1="20" x2="240" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+  <circle cx="160" cy="110" r="88" stroke="#2F2F37" stroke-dasharray="4 6"/>
+  <circle cx="160" cy="110" r="64" stroke="url(#tg-grad)" stroke-opacity="0.35"/>
+  <path d="M160 44 L212 66 V112 C212 146 189 172 160 182 C131 172 108 146 108 112 V66 L160 44 Z" fill="#18181B" stroke="url(#tg-grad)" stroke-width="2"/>
+  <path d="M144 112 L155 123 L178 98" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

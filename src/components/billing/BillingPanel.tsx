@@ -790,21 +790,21 @@ export default function BillingPanel() {
                     {isSelfServePaidPlan(plan) ? ` · ${TRIAL_DAYS}-day free trial, no card needed` : ""}
                   </p>
                 </div>
-                <div className="flex flex-col items-stretch gap-2">
+                <div className="flex flex-col items-stretch gap-2 shrink-0">
                   {plan.customPricing ? (
                     <button
                       type="button"
                       onClick={() => setEnterpriseOpen(true)}
-                      className="inline-flex h-9 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background"
+                      className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-foreground px-4 text-sm font-semibold text-background"
                     >
                       Contact us
                     </button>
                   ) : isCurrent ? (
-                    <span className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm font-medium text-muted-foreground">
+                    <span className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border border-border px-4 text-sm font-medium text-muted-foreground">
                       Current plan
                     </span>
                   ) : plan.id === "free" ? (
-                    <span className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm font-medium text-muted-foreground">
+                    <span className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border border-border px-4 text-sm font-medium text-muted-foreground">
                       Free — no checkout
                     </span>
                   ) : (
