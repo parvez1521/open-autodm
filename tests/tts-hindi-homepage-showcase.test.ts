@@ -132,11 +132,11 @@ describe('Homepage — Text-to-Voice showcase rotating quote (owner directive, 2
 
   const LINES = [
     'Namaste! Aaj hum baat karenge Instagram automation ke baare mein.',
-    'Reel ke comments se automatic DM bhejna ab bilkul aasan hai.',
+    'Turn Instagram comments into automatic DMs — hands-free.',
     'Apni script likho, Bunty ki awaaz chuno, aur MP3 taiyaar karo.',
   ];
 
-  it('rotates through exactly 3 short Hinglish lines, first line verbatim', () => {
+  it('rotates through exactly 3 short lines, alternating Hinglish and English (H-E-H), first line verbatim', () => {
     expect(showcase).toContain('SHOWCASE_LINES');
     for (const line of LINES) {
       expect(showcase).toContain(line);

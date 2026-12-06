@@ -54,7 +54,7 @@ function WaveformBars() {
 /** 3 sample Hinglish narration lines, 5s each (15s cycle). */
 const SHOWCASE_LINES = [
   "Namaste! Aaj hum baat karenge Instagram automation ke baare mein.",
-  "Reel ke comments se automatic DM bhejna ab bilkul aasan hai.",
+  "Turn Instagram comments into automatic DMs — hands-free.",
   "Apni script likho, Bunty ki awaaz chuno, aur MP3 taiyaar karo.",
 ] as const;
 
