@@ -20,8 +20,13 @@
  *
  * The export catalogue is the library's real one (28 English voices).
  * The Kokoro model family also has Hindi voices, but this library
- * build ships English voices only — the Hindi panel below says so
- * plainly instead of offering an export control that cannot work.
+ * build ships English voices only (kokoro-js@1.2.1 phonemizes en-us /
+ * en-gb only) — so Hindi has no Kokoro voice to pick and no WAV
+ * export, and bundling a Hindi Kokoro voice is not possible through
+ * this library. Hindi is NOT a dead end, though: the Hindi panel
+ * routes to Fish Audio, whose 9 Hindi voices (Bunty first) generate
+ * MP3 when the worker has a Fish key. When Fish is not set up, the
+ * Hindi panel says exactly that instead of pretending the tool works.
  * Fish Audio voices DO work in Hindi (Bunty and others).
  */
 
@@ -698,8 +703,9 @@ export default function VoiceoverStudioPage({
         ) : (
           <div className="mt-4 rounded-lg border border-dashed border-border bg-muted/30 p-3.5">
             <p className="text-[13px] text-muted-foreground">
-              Hindi export isn't available in this build. Fish Audio voices
-              below work in Hindi when set up.
+              {fishStatus === "configured"
+                ? "Kokoro has no Hindi voice in this build — use the Fish Audio Hindi voices below to generate an MP3."
+                : "Kokoro has no Hindi voice in this build, and Fish Audio isn't set up on this workspace yet — ask the workspace owner to add the Fish Audio key."}
             </p>
           </div>
         )}
@@ -848,8 +854,10 @@ export default function VoiceoverStudioPage({
             {text.length > FISH_GENERATE_MAX_CHARS && (
               <p role="alert" className="mt-1.5 text-xs text-red-500">
                 This text is {text.length.toLocaleString()} characters —
-                Fish generation accepts up to 5,000. Shorten it, or use
-                Kokoro export above.
+                Fish generation accepts up to 5,000.{" "}
+                {language === "hi"
+                  ? "Shorten it to 5,000 characters."
+                  : "Shorten it, or use Kokoro export below."}
               </p>
             )}
             {fishError && (
@@ -1067,7 +1075,9 @@ export default function VoiceoverStudioPage({
           </h3>
           {language === "hi" ? (
             <p className="mt-1 text-[13px] text-muted-foreground">
-              Hindi export isn't available in this build.
+              {fishStatus === "configured"
+                ? "Kokoro export has no Hindi voice — generate the MP3 with a Fish Audio Hindi voice in the section above."
+                : "Kokoro export has no Hindi voice, and Fish Audio isn't set up on this workspace yet."}
             </p>
           ) : (
             <>

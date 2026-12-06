@@ -46,6 +46,7 @@ import { useDisplayCurrency } from "@/lib/billing/useDisplayCurrency";
 import { OfferBanner } from "@/components/billing/OfferBanner";
 import { discountedMonthlyMinor, type ActiveOffer } from "@/lib/billing/offers";
 import { ScriptSampleShowcase } from "@/components/home/ScriptSampleShowcase";
+import { TextToVoiceShowcase } from "@/components/home/TextToVoiceShowcase";
 import { BrandIntro } from "@/components/home/BrandIntro";
 import { EnterpriseInquiryModal } from "@/components/enterprise/EnterpriseInquiryModal";
 
@@ -751,6 +752,56 @@ export default function LandingPage({
                                 Open Creator Studio
                                 <ArrowRight className="h-4 w-4" />
                             </motion.a>
+                        </div>
+                    </div>
+                </section>
+
+                {/* ── Text-to-Voice ──────────────────────────────── */}
+                <section id="text-to-voice" className="scroll-mt-16 border-t border-border">
+                    <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-24">
+                        <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
+                            <div>
+                                <Reveal>
+                                <p className="micro-label">Text-to-Voice</p>
+                                <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight text-foreground lg:text-3xl">
+                                    Give your script a <em>voice</em>
+                                </h2>
+                                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                                    Type the narration and pick a voice — English or Hindi — and the audio is ready for your Reel.
+                                </p>
+                                <RevealRule className="mt-6 max-w-24" />
+                                </Reveal>
+                                <ul className="mt-6 space-y-3 text-sm leading-relaxed text-muted-foreground">
+                                    <li className="flex gap-3">
+                                        <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-primary" />
+                                        Fish Audio voices in English and Hindi, with true previews
+                                    </li>
+                                    <li className="flex gap-3">
+                                        <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-primary" />
+                                        MP3 in one click — English also exports as a WAV in your browser
+                                    </li>
+                                    <li className="flex gap-3">
+                                        <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-primary" />
+                                        Clone your own voice from a 10-second clip
+                                    </li>
+                                </ul>
+                                <div className="mt-8">
+                                    <motion.a
+                                        href="/text-to-voice"
+                                        whileHover={PRESS_HOVER}
+                                        whileTap={PRESS_TAP}
+                                        transition={SPRING_PRESS}
+                                        className="inline-flex h-11 items-center gap-2 rounded-lg bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+                                    >
+                                        Open Text-to-Voice
+                                        <ArrowRight className="h-4 w-4" />
+                                    </motion.a>
+                                </div>
+                            </div>
+
+                            {/* Animated preview, built in code like the
+                                real tool — not a screenshot. */}
+                            <TextToVoiceShowcase />
                         </div>
                     </div>
                 </section>
