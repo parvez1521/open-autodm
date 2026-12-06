@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { apiClient, ApiError, ApiTimeoutError } from "@/lib/api/client";
 import type { GeneratedScript } from "@/lib/script-writer/prompt";
-import { freeAiBadge, type WorkersAiBindingStatus } from "@/lib/script-writer/status";
+import { groqAiBadge, type WorkersAiBindingStatus } from "@/lib/script-writer/status";
 
 const NICHES = [
   "Tech & AI Tools", "Education", "Fitness", "Finance & Business",
@@ -128,7 +128,6 @@ export default function ScriptWriterPage() {
   const [audience, setAudience] = useState("");
   const [ctaKeyword, setCtaKeyword] = useState("LINK");
   const [ctaResource, setCtaResource] = useState("");
-  const [provider, setProvider] = useState<"auto" | "workers-ai" | "groq">("auto");
 
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -164,7 +163,10 @@ export default function ScriptWriterPage() {
           audience: audience.trim() || undefined,
           ctaKeyword: ctaKeyword.trim(),
           ctaResource: ctaResource.trim() || undefined,
-          provider,
+          // No provider selection (owner order, 2026-12-06): every
+          // generation runs on Groq — Workers AI truncated the same
+          // inputs live three times, Groq completed them first try.
+          provider: "groq",
         }),
       });
       setResult(res);
@@ -191,7 +193,9 @@ export default function ScriptWriterPage() {
   }
 
   const script = result?.script;
-  const badge = status ? freeAiBadge(status) : null;
+  // The badge reflects Groq only — Groq serves every generation now,
+  // so a Workers AI binding probe would misdescribe readiness.
+  const badge = status ? groqAiBadge(status) : null;
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-4 pb-16">
@@ -210,9 +214,7 @@ export default function ScriptWriterPage() {
         {status && badge && (
           <div className="hidden sm:flex flex-col items-end gap-1 shrink-0" data-no-reveal>
             <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              {/* "unknown" binding is not "unavailable" — the badge says
-                  so only when the binding was probed and is provably absent. */}
-              <span className={cn("w-1.5 h-1.5 rounded-full", badge.tone === "ready" ? "bg-secondary" : badge.tone === "unavailable" ? "bg-muted-foreground/50" : "bg-amber-500")} />
+              <span className={cn("w-1.5 h-1.5 rounded-full", badge.tone === "ready" ? "bg-secondary" : "bg-muted-foreground/50")} />
               {badge.label}
             </span>
           </div>
@@ -299,25 +301,15 @@ export default function ScriptWriterPage() {
 
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 space-y-3">
             <p className="micro-label !text-primary flex items-center gap-1.5"><Robot className="w-3.5 h-3.5" /> AutoDM connection</p>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={labelCls} htmlFor="sw-keyword">Comment keyword *</label>
-                <input
-                  id="sw-keyword"
-                  value={ctaKeyword}
-                  onChange={(e) => setCtaKeyword(e.target.value.toUpperCase())}
-                  placeholder="LINK"
-                  className={cn(inputCls, "uppercase font-semibold tracking-wider")}
-                />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="sw-provider">Model provider</label>
-                <select id="sw-provider" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)} className={inputCls}>
-                  <option value="auto">Auto (Workers AI → Groq)</option>
-                  <option value="workers-ai">Workers AI only</option>
-                  <option value="groq">Groq only</option>
-                </select>
-              </div>
+            <div>
+              <label className={labelCls} htmlFor="sw-keyword">Comment keyword *</label>
+              <input
+                id="sw-keyword"
+                value={ctaKeyword}
+                onChange={(e) => setCtaKeyword(e.target.value.toUpperCase())}
+                placeholder="LINK"
+                className={cn(inputCls, "uppercase font-semibold tracking-wider")}
+              />
             </div>
             <div>
               <label className={labelCls} htmlFor="sw-resource">What they get in DM</label>
@@ -335,8 +327,8 @@ export default function ScriptWriterPage() {
             {loading ? "Writing your script..." : "Generate script"}
           </button>
           <p className="text-[11.5px] text-muted-foreground/80 leading-relaxed">
-            Free tier: roughly 80 scripts/day on Workers AI (70B) before the daily
-            allocation resets. Review facts and prices before you film - AI can be wrong.
+            Free tier: scripts are generated on Groq&apos;s free tier.
+            Review facts and prices before you film - AI can be wrong.
           </p>
         </div>
 

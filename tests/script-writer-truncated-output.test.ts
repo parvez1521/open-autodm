@@ -68,7 +68,7 @@ import {
   stitchAndParse,
   stitchWithMethod,
 } from '@/lib/script-writer/prompt';
-import { freeAiBadge } from '@/lib/script-writer/status';
+import { freeAiBadge, groqAiBadge } from '@/lib/script-writer/status';
 
 /** Find the route's "Model returned unparseable output" warn fields, if it fired. */
 function scriptWriterWarn(): Record<string, unknown> | undefined {
@@ -338,6 +338,22 @@ describe('freeAiBadge — unknown is not unavailable', () => {
   it('a configured REST path or Groq key reports ready even with an unavailable binding', () => {
     expect(freeAiBadge({ workersAiRest: true, groq: false, workersAiBinding: 'unavailable' }).tone).toBe('ready');
     expect(freeAiBadge({ workersAiRest: false, groq: true, workersAiBinding: 'unavailable' }).tone).toBe('ready');
+  });
+});
+
+describe('groqAiBadge — the page badge follows Groq only (owner order, 2026-12-06)', () => {
+  // No provider selection any more: Groq serves every generation, so
+  // the badge must never claim Workers AI readiness for Groq's work.
+  // Groq readiness is a plain boolean from env — no "unknown" state.
+  it('a configured Groq key reports ready', () => {
+    expect(groqAiBadge({ groq: true })).toEqual({ label: 'Free AI ready', tone: 'ready' });
+  });
+  it('no Groq key reports unavailable, honestly', () => {
+    expect(groqAiBadge({ groq: false })).toEqual({ label: 'Free AI unavailable', tone: 'unavailable' });
+  });
+  it('Workers AI state cannot make the badge ready', () => {
+    // Even a probed-available binding must not flip the Groq badge.
+    expect(groqAiBadge({ groq: false }).tone).toBe('unavailable');
   });
 });
 
@@ -628,5 +644,38 @@ describe('Script Writer page — long generate timeout (round 2)', () => {
   it('the global apiClient default stays 15 s', () => {
     expect(clientSrc).toContain('API_REQUEST_TIMEOUT_MS = 15_000');
     expect(pageSrc).not.toContain('timeoutMs: 15_000');
+  });
+});
+
+describe('Script Writer page — Groq is the only provider (owner order, 2026-12-06)', () => {
+  // Workers AI truncated the same inputs live three times; Groq
+  // completed them first try. The provider dropdown is gone and the
+  // generate call always sends Groq.
+  const pageSrc = readFileSync(
+    path.resolve(process.cwd(), 'src/app/(main)/script-writer/page.tsx'),
+    'utf8',
+  );
+
+  it('the generate call always sends provider "groq"', () => {
+    expect(pageSrc).toContain('provider: "groq"');
+  });
+
+  it('no provider select exists in the page', () => {
+    expect(pageSrc).not.toContain('sw-provider');
+    expect(pageSrc).not.toContain('Model provider');
+    expect(pageSrc).not.toContain('setProvider');
+    expect(pageSrc).not.toContain('value="auto"');
+    expect(pageSrc).not.toContain('value="workers-ai"');
+    expect(pageSrc).not.toContain('Auto (Workers AI');
+  });
+
+  it('no provider copy remains anywhere in the page', () => {
+    expect(pageSrc).not.toContain('Workers AI (70B)');
+    expect(pageSrc).not.toContain('on Workers AI');
+  });
+
+  it('the badge reflects Groq status, not the Workers AI binding', () => {
+    expect(pageSrc).toContain('groqAiBadge(status)');
+    expect(pageSrc).not.toContain('freeAiBadge');
   });
 });
