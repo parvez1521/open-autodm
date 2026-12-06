@@ -11,9 +11,13 @@
  * names the exact missing setup. The WAV export card and the
  * over-5,000-character alert get the same treatment.
  *
- * (3) Homepage Text-to-Voice showcase — a motion.dev animated
+ * (3) Homepage Text-to-Voice showcase — a CSS-keyframes animated
  * waveform section, pink/orange theme, built in code like the real
- * tool (not a screenshot), linking to /text-to-voice.
+ * tool (not a screenshot), linking to /text-to-voice. CSS, not
+ * motion.dev: the motion.dev loop froze live (2026-12-06) because
+ * it depended on motion-dom's reduced-motion detection, which reads
+ * the valueless query "(prefers-reduced-motion)" instead of the
+ * standard "(prefers-reduced-motion: reduce)".
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -81,12 +85,26 @@ describe('Homepage — Text-to-Voice showcase section', () => {
     expect(pricing).toBeGreaterThan(ttv);
   });
 
-  it('animates the waveform with motion.dev and goes static under reduced motion', () => {
-    expect(showcase).toContain('motion/react');
-    expect(showcase).toContain('useReducedMotion');
-    expect(showcase).toContain('prefers-reduced-motion');
-    expect(showcase).toContain('scaleY');
-    expect(showcase).toContain('repeat: Infinity');
+  it('animates the waveform with looping CSS keyframes, static under reduced motion', () => {
+    const css = readSrc('app/globals.css');
+    // The bars are plain spans driven by the CSS class, staggered
+    // by inline animation-delay — no motion.dev, no hook whose
+    // detection reads the valueless media query.
+    expect(showcase).toContain('ttv-waveform-bar');
+    expect(showcase).toContain('animationDelay');
+    expect(showcase).not.toContain('motion/react');
+    expect(showcase).not.toContain('useReducedMotion');
+    expect(showcase).not.toContain('repeat: Infinity');
+    // The keyframes loop the bars (same 1.4s + scaleY shape the
+    // motion version had); the standard VALUED reduce query —
+    // "(prefers-reduced-motion: reduce)" — switches them off.
+    expect(css).toContain('@keyframes ttv-waveform');
+    expect(css).toContain('scaleY(0.35)');
+    expect(css).toContain('scaleY(1)');
+    expect(css).toContain('animation: ttv-waveform 1.4s ease-in-out infinite');
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.ttv-waveform-bar \{\s*animation: none;\s*\}\s*\}/,
+    );
   });
 
   it('uses the pink/orange brand gradient and real voice names, with no fake button', () => {

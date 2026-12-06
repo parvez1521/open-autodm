@@ -389,6 +389,30 @@ em,
 .ce-wave > span:nth-child(2) { animation-delay: 0.14s; }
 .ce-wave > span:nth-child(3) { animation-delay: 0.28s; }
 
+/* ── Text-to-Voice showcase waveform ───────────────────────
+   Homepage Text-to-Voice section: 24 bars pulsing in the
+   pink/orange brand gradient. CSS keyframes, NOT motion.dev:
+   the motion.dev version froze live (2026-12-06, 0 changed
+   pixels over 3s) because its loop depended on motion-dom's
+   reduced-motion detection, which reads the valueless media
+   query "(prefers-reduced-motion)" — not the standard valued
+   "(prefers-reduced-motion: reduce)" every other place in this
+   codebase uses — so the bars never moved. A compositor-driven
+   CSS animation gated by the standard valued query is the
+   reliable loop; under reduced motion the bars sit at their
+   static heights. Same 1.4s loop + stagger the motion version
+   had, so the design is unchanged. */
+@keyframes ttv-waveform { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+.ttv-waveform-bar {
+  transform-origin: center;
+  animation: ttv-waveform 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ttv-waveform-bar {
+    animation: none;
+  }
+}
+
 /* ── Custom scrollbar (reference flavour) ─────────────────────── */
 ::-webkit-scrollbar {
   width: 10px;

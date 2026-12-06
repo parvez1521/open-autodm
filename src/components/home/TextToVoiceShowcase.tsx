@@ -1,15 +1,19 @@
-"use client";
-
 /**
  * Homepage — Text-to-Voice showcase (owner directive, 2026-12-06).
  *
  * The section's visual is built in code like the real tool
  * (ScriptSampleShowcase precedent) — a narration line, a voice row,
  * and a live animated waveform — not a screenshot. The bars loop
- * with motion.dev springs and go static under
- * prefers-reduced-motion (the root MotionConfig reducedMotion="user"
- * is the second layer). The only link is the section CTA to
- * /text-to-voice; the mock panel itself has no fake button.
+ * with CSS keyframes (.ttv-waveform-bar in globals.css), staggered
+ * by delay, and sit static under prefers-reduced-motion via the
+ * standard valued media query. CSS, not motion.dev: the motion.dev
+ * version froze live (2026-12-06) because its loop depended on
+ * motion-dom's reduced-motion detection, which reads the valueless
+ * query "(prefers-reduced-motion)" instead of the standard
+ * "(prefers-reduced-motion: reduce)". No client JS is needed for
+ * the animation, so this is a plain server component. The only
+ * link is the section CTA to /text-to-voice; the mock panel itself
+ * has no fake button.
  *
  * Copy stays product-truthful: Fish Audio voices in English and
  * Hindi with true previews, MP3 in one click, WAV export runs in
@@ -17,7 +21,6 @@
  * build), voice cloning from a 10-second clip.
  */
 
-import { motion, useReducedMotion } from "motion/react";
 import { Waveform } from "@/components/phosphor";
 
 /** Deterministic bar heights so SSR and hydration agree. */
@@ -27,30 +30,16 @@ const BARS = [
 ] as const;
 
 function WaveformBars() {
-  const reduced = useReducedMotion();
   return (
     <div className="flex h-16 items-center gap-1" aria-hidden="true">
       {BARS.map((height, i) => (
-        <motion.span
+        <span
           key={i}
-          className="w-1.5 rounded-full bg-[linear-gradient(180deg,#F97316,#EC4899)]"
-          style={{ height: `${Math.round(height * 100)}%` }}
-          initial={false}
-          animate={
-            reduced
-              ? undefined
-              : { scaleY: [0.35, 1, 0.35] }
-          }
-          transition={
-            reduced
-              ? undefined
-              : {
-                  duration: 1.4,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: (i % 8) * 0.09,
-                }
-          }
+          className="ttv-waveform-bar w-1.5 rounded-full bg-[linear-gradient(180deg,#F97316,#EC4899)]"
+          style={{
+            height: `${Math.round(height * 100)}%`,
+            animationDelay: `${((i % 8) * 0.09).toFixed(2)}s`,
+          }}
         />
       ))}
     </div>
