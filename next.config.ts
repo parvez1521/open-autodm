@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
 
 // Baseline security headers (security audit Phase B, 2026-11-10 —
 // finding #9, extended by the SiteOne audit 2026-12-04). Applied
@@ -38,6 +39,27 @@ const nextConfig: NextConfig = {
     // @huggingface/transformers 4.3.0 + mediabunny install and the
     // onnxruntime-node bin/ files landed in node_modules.)
     config.plugins.push(new webpack.IgnorePlugin({ resourceRegExp: /\.node$/ }));
+    // motion-dom reduced-motion fix (2026-12-06): motion-dom 12.43.0
+    // reads the valueless "(prefers-reduced-motion)" query, which is
+    // true in every Chrome session and froze every motion.dev
+    // animation site-wide. The loader rewrites exactly that string to
+    // the standard valued query in the two motion-dom modules webpack
+    // bundles (ESM reduced-motion index for the client, the bundled
+    // CJS index for the server) — see
+    // scripts/webpack/motion-dom-reduced-motion-loader.cjs. It does
+    // NOT set reducedMotion="never": a real reduced-motion preference
+    // is still honoured.
+    config.module.rules.push({
+      test: /motion-dom[/\\]dist[/\\](es[/\\]render[/\\]utils[/\\]reduced-motion[/\\]index\.mjs|cjs[/\\]index\.js)$/,
+      use: [
+        {
+          loader: path.resolve(
+            process.cwd(),
+            'scripts/webpack/motion-dom-reduced-motion-loader.cjs',
+          ),
+        },
+      ],
+    });
     return config;
   },
   // P0 readiness (2026-11-30): /privacy was a 404 while the policy
