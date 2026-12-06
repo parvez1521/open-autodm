@@ -18,6 +18,11 @@
  *  - src/components/home/FlowBuilder.tsx — the homepage demo's Hinglish
  *    reply-style option, showing what a Hinglish AI reply looks like
  *    (the feature-6 demo, not a UI label).
+ *  - src/components/home/TextToVoiceShowcase.tsx — the homepage
+ *    Text-to-Voice showcase's rotating Hinglish sample narration
+ *    lines (owner directive, 2026-12-06): sample demo content
+ *    showing what a Hinglish voiceover sounds like (same precedent
+ *    as FlowBuilder's Hinglish demo reply); not UI labels/buttons.
  *  - src/lib/owner.ts, src/components/home/IntroWorkflow.tsx — code
  *    comments quoting the owner's own words (never rendered).
  *  - src/app/comment-dm-meaning/page.tsx — the programmatic-SEO
@@ -65,6 +70,7 @@ const ALLOWLISTED_FILES = new Set([
   'lib/ai/workersAi.ts',
   'lib/script-writer/prompt.ts',
   'components/home/FlowBuilder.tsx',
+  'components/home/TextToVoiceShowcase.tsx',
   'lib/owner.ts',
   'components/home/IntroWorkflow.tsx',
   'app/comment-dm-meaning/page.tsx',

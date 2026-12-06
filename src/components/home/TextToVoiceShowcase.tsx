@@ -3,22 +3,24 @@
  *
  * The section's visual is built in code like the real tool
  * (ScriptSampleShowcase precedent) — a narration line, a voice row,
- * and a live animated waveform — not a screenshot. The bars loop
- * with CSS keyframes (.ttv-waveform-bar in globals.css), staggered
- * by delay, and sit static under prefers-reduced-motion via the
- * standard valued media query. CSS, not motion.dev: the motion.dev
- * version froze live (2026-12-06) because its loop depended on
- * motion-dom's reduced-motion detection, which reads the valueless
- * query "(prefers-reduced-motion)" instead of the standard
- * "(prefers-reduced-motion: reduce)". No client JS is needed for
- * the animation, so this is a plain server component. The only
- * link is the section CTA to /text-to-voice; the mock panel itself
- * has no fake button.
+ * and a live animated waveform — not a screenshot. The quote
+ * rotates through 3 Hinglish sample lines, 5 seconds each (15s
+ * cycle, CSS keyframes, staggered by negative animation-delay),
+ * and the bars sweep left→right once per 5s in sync — like audio
+ * being generated for the current line. CSS, not motion.dev: the
+ * motion.dev version froze live (2026-12-06) because its loop
+ * depended on motion-dom's reduced-motion detection, which reads
+ * the valueless query "(prefers-reduced-motion)" instead of the
+ * standard "(prefers-reduced-motion: reduce)". No client JS is
+ * needed for the animation, so this is a plain server component.
+ * The only link is the section CTA to /text-to-voice; the mock
+ * panel itself has no fake button.
  *
  * Copy stays product-truthful: Fish Audio voices in English and
  * Hindi with true previews, MP3 in one click, WAV export runs in
  * the browser for English (Kokoro has no Hindi voice in this
- * build), voice cloning from a 10-second clip.
+ * build), voice cloning from a 10-second clip. The rotating lines
+ * are sample demo narration for the mock, not product claims.
  */
 
 import { Waveform } from "@/components/phosphor";
@@ -38,12 +40,31 @@ function WaveformBars() {
           className="ttv-waveform-bar w-1.5 rounded-full bg-[linear-gradient(180deg,#F97316,#EC4899)]"
           style={{
             height: `${Math.round(height * 100)}%`,
-            animationDelay: `${((i % 8) * 0.09).toFixed(2)}s`,
+            // One left→right sweep per 5s cycle: bar i peaks when
+            // the playhead reaches it, in sync with the quote
+            // rotation (each line gets one full sweep).
+            animationDelay: `${(i * (5 / BARS.length)).toFixed(2)}s`,
           }}
         />
       ))}
     </div>
   );
+}
+
+/** 3 sample Hinglish narration lines, 5s each (15s cycle). */
+const SHOWCASE_LINES = [
+  "Namaste! Aaj hum baat karenge Instagram automation ke baare mein.",
+  "Reel ke comments se automatic DM bhejna ab bilkul aasan hai.",
+  "Apni script likho, Bunty ki awaaz chuno, aur MP3 taiyaar karo.",
+] as const;
+
+/**
+ * Line i is visible during seconds [i*5, (i+1)*5) of the 15s
+ * cycle: a negative delay shifts its local timeline so its
+ * visible keyframe window lands on that slot.
+ */
+function quoteLineDelay(i: number): string {
+  return `${-((15 - i * 5) % 15)}s`;
 }
 
 const SHOWCASE_VOICES = [
@@ -59,9 +80,16 @@ export function TextToVoiceShowcase() {
         <Waveform className="h-4 w-4 text-primary" />
         Text-to-Voice
       </p>
-      <p className="mt-4 rounded-lg border border-border bg-background px-3 py-2.5 text-sm leading-relaxed text-muted-foreground">
-        “Namaste! Aaj hum baat karenge Instagram automation ke baare
-        mein.”
+      <p className="mt-4 grid rounded-lg border border-border bg-background px-3 py-2.5 text-sm leading-relaxed text-muted-foreground">
+        {SHOWCASE_LINES.map((line, i) => (
+          <span
+            key={i}
+            className="ttv-quote-line"
+            style={{ animationDelay: quoteLineDelay(i) }}
+          >
+            “{line}”
+          </span>
+        ))}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {SHOWCASE_VOICES.map((v) => (

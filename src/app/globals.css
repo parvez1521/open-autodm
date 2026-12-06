@@ -390,25 +390,40 @@ em,
 .ce-wave > span:nth-child(3) { animation-delay: 0.28s; }
 
 /* ── Text-to-Voice showcase waveform ───────────────────────
-   Homepage Text-to-Voice section: 24 bars pulsing in the
-   pink/orange brand gradient. CSS keyframes, NOT motion.dev:
-   the motion.dev version froze live (2026-12-06, 0 changed
-   pixels over 3s) because its loop depended on motion-dom's
-   reduced-motion detection, which reads the valueless media
-   query "(prefers-reduced-motion)" — not the standard valued
-   "(prefers-reduced-motion: reduce)" every other place in this
-   codebase uses — so the bars never moved. A compositor-driven
-   CSS animation gated by the standard valued query is the
-   reliable loop; under reduced motion the bars sit at their
-   static heights. Same 1.4s loop + stagger the motion version
-   had, so the design is unchanged. */
-@keyframes ttv-waveform { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+   Homepage Text-to-Voice section: 24 bars in the pink/orange
+   brand gradient, plus a quote that rotates through 3 Hinglish
+   sample lines every 5 seconds (15s cycle). CSS keyframes, NOT
+   motion.dev: the motion.dev version froze live (2026-12-06, 0
+   changed pixels over 3s) because its loop depended on
+   motion-dom's reduced-motion detection, which reads the
+   valueless media query "(prefers-reduced-motion)" — not the
+   standard valued "(prefers-reduced-motion: reduce)" every other
+   place in this codebase uses — so the bars never moved. A
+   compositor-driven CSS animation gated by the standard valued
+   query is the reliable loop. The bars sweep left→right once
+   per 5s (delay ∝ bar index), in sync with the quote rotation,
+   so each line gets one full sweep — like audio being generated
+   for that line. Under reduced motion the first line shows
+   statically and the bars sit at their static heights. */
+@keyframes ttv-waveform { 0% { transform: scaleY(0.3); } 6% { transform: scaleY(1); } 14% { transform: scaleY(0.3); } 100% { transform: scaleY(0.3); } }
 .ttv-waveform-bar {
   transform-origin: center;
-  animation: ttv-waveform 1.4s ease-in-out infinite;
+  animation: ttv-waveform 5s ease-in-out infinite backwards;
+}
+@keyframes ttv-quote-line { 0% { opacity: 0; transform: translateY(4px); } 2.7% { opacity: 1; transform: translateY(0); } 30% { opacity: 1; transform: translateY(0); } 33.3% { opacity: 0; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(-4px); } }
+.ttv-quote-line {
+  grid-area: 1 / 1;
+  opacity: 0;
+  animation: ttv-quote-line 15s ease infinite;
+}
+.ttv-quote-line:first-child {
+  opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .ttv-waveform-bar {
+    animation: none;
+  }
+  .ttv-quote-line {
     animation: none;
   }
 }

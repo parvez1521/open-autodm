@@ -85,25 +85,26 @@ describe('Homepage — Text-to-Voice showcase section', () => {
     expect(pricing).toBeGreaterThan(ttv);
   });
 
-  it('animates the waveform with looping CSS keyframes, static under reduced motion', () => {
+  it('animates the waveform with a 5s left-to-right sweep, static under reduced motion', () => {
     const css = readSrc('app/globals.css');
-    // The bars are plain spans driven by the CSS class, staggered
-    // by inline animation-delay — no motion.dev, no hook whose
-    // detection reads the valueless media query.
+    // The bars are plain spans driven by the CSS class, with the
+    // sweep delay proportional to the bar index — no motion.dev,
+    // no hook whose detection reads the valueless media query.
     expect(showcase).toContain('ttv-waveform-bar');
     expect(showcase).toContain('animationDelay');
+    expect(showcase).toContain('5 / BARS.length');
     expect(showcase).not.toContain('motion/react');
     expect(showcase).not.toContain('useReducedMotion');
     expect(showcase).not.toContain('repeat: Infinity');
-    // The keyframes loop the bars (same 1.4s + scaleY shape the
-    // motion version had); the standard VALUED reduce query —
+    // The keyframes pulse each bar once per 5s cycle (peak at 6%,
+    // back to rest by 14%); the standard VALUED reduce query —
     // "(prefers-reduced-motion: reduce)" — switches them off.
     expect(css).toContain('@keyframes ttv-waveform');
-    expect(css).toContain('scaleY(0.35)');
+    expect(css).toContain('scaleY(0.3)');
     expect(css).toContain('scaleY(1)');
-    expect(css).toContain('animation: ttv-waveform 1.4s ease-in-out infinite');
+    expect(css).toContain('animation: ttv-waveform 5s ease-in-out infinite backwards');
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.ttv-waveform-bar \{\s*animation: none;\s*\}\s*\}/,
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.ttv-waveform-bar \{\s*animation: none;\s*\}/,
     );
   });
 
@@ -122,5 +123,70 @@ describe('Homepage — Text-to-Voice showcase section', () => {
     expect(showcase).not.toContain('glass');
     expect(showcase).not.toContain('bento');
     expect(showcase).not.toContain('lorem');
+  });
+});
+
+describe('Homepage — Text-to-Voice showcase rotating quote (owner directive, 2026-12-06)', () => {
+  const showcase = readSrc('components/home/TextToVoiceShowcase.tsx');
+  const css = readSrc('app/globals.css');
+
+  const LINES = [
+    'Namaste! Aaj hum baat karenge Instagram automation ke baare mein.',
+    'Reel ke comments se automatic DM bhejna ab bilkul aasan hai.',
+    'Apni script likho, Bunty ki awaaz chuno, aur MP3 taiyaar karo.',
+  ];
+
+  it('rotates through exactly 3 short Hinglish lines, first line verbatim', () => {
+    expect(showcase).toContain('SHOWCASE_LINES');
+    for (const line of LINES) {
+      expect(showcase).toContain(line);
+      // Short enough to fit the quote pill on one line at desktop
+      // width (line 1 is the longest at 66 chars).
+      expect(line.length).toBeLessThanOrEqual(80);
+    }
+    expect(showcase).toContain('ttv-quote-line');
+  });
+
+  it('shows each line for 5 seconds on a 15s CSS cycle, stacked in one grid cell', () => {
+    // One shared 15s keyframe set: fade in at 0–2.7% (~0.4s),
+    // hold to 30% (~4.5s), fade out by 33.3% (5s).
+    expect(css).toContain('@keyframes ttv-quote-line');
+    expect(css).toContain('animation: ttv-quote-line 15s ease infinite');
+    expect(css).toContain('grid-area: 1 / 1');
+    // Negative delays land each line's visible window on its 5s
+    // slot: line 1 at 0s, line 2 at 5s, line 3 at 10s.
+    expect(showcase).toContain('quoteLineDelay');
+    expect(showcase).toContain('-((15 - i * 5) % 15)');
+    // The pill is a grid so the stacked lines share one cell and
+    // the pill keeps the tallest line's height.
+    expect(showcase).toContain('mt-4 grid rounded-lg');
+  });
+
+  it('keeps the waveform sweep synced to the 5s text rotation', () => {
+    // Bar i peaks when the playhead reaches it: delay ∝ index
+    // over the 24 bars, so one full sweep per 5s line.
+    expect(showcase).toContain('5 / BARS.length');
+    expect(css).toContain('animation: ttv-waveform 5s ease-in-out infinite backwards');
+  });
+
+  it('shows the first line statically under reduced motion, no motion.dev', () => {
+    expect(showcase).not.toContain('motion/react');
+    expect(showcase).not.toContain('useReducedMotion');
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.ttv-quote-line \{\s*animation: none;\s*\}/,
+    );
+    // Base styles (no animation running): first line visible,
+    // the rest hidden.
+    expect(css).toContain('.ttv-quote-line:first-child');
+    expect(css).toMatch(/\.ttv-quote-line:first-child \{\s*opacity: 1;\s*\}/);
+  });
+
+  it('keeps the chips, footer line and link unchanged', () => {
+    for (const name of ['Bunty', 'Sarah', 'Heart']) {
+      expect(showcase).toContain(name);
+    }
+    expect(showcase).toContain('MP3 · Fish Audio · Hindi + English');
+    expect(showcase).not.toContain('Generate MP3');
+    expect(showcase).not.toContain('<button');
   });
 });
