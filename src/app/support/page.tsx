@@ -12,6 +12,7 @@
 import type { Metadata } from "next";
 import { ArrowLeft, EnvelopeSimple } from "@/components/phosphor";
 import { LogoMark, LogoWordmark } from "@/components/ui/Logo";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 export const metadata: Metadata = {
   // Bare segment — the root template renders "Support | open-autoDM".
@@ -39,13 +40,16 @@ export default function SupportPage() {
             <LogoMark className="h-8 w-8" />
             <LogoWordmark className="text-[15px]" />
           </a>
-          <a
-            href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to home
-          </a>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <a
+              href="/"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to home
+            </a>
+          </div>
         </div>
       </header>
 

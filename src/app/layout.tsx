@@ -3,6 +3,7 @@ import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
 import { AppProviders } from "@/components/providers/Providers";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { introScript } from "@/components/home/intro";
+import { themeScript } from "@/components/theme/theme-script";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
   HOME_DESCRIPTION,
@@ -75,6 +76,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Theme (light mode, owner directive 2026-12-06): must run
+            before first paint — reads the stored "opendm-theme"
+            choice and sets the .dark/.light class on <html>, so the
+            first paint already uses the stored theme. */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Brand intro gate (landing only, once per session): must
             run before first paint — see components/home/intro.ts. */}
         <script dangerouslySetInnerHTML={{ __html: introScript }} />

@@ -66,11 +66,13 @@ interface AppProvidersProps {
 export function AppProviders({ children }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Dark-only product (owner directive 2026-11-10): the theme
-          is pinned to dark — globals.css carries a single dark
-          token set (:root mirrored by .dark), so no stored or
-          system preference can produce a light palette. */}
-      <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark" disableTransitionOnChange>
+      {/* Light mode (owner directive 2026-12-06): the theme is no
+          longer pinned dark — the provider reads the stored
+          "opendm-theme" choice (localStorage), dark is the default
+          on first visit, system preference is NOT followed. The
+          pre-paint script in <head> sets the .dark class before
+          first paint, so the stored theme never flashes. */}
+      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="opendm-theme" disableTransitionOnChange>
         {/* Motion system (2026-11-08): every motion component on the
             site honours the visitor's reduced-motion preference. */}
         <MotionConfig reducedMotion="user">

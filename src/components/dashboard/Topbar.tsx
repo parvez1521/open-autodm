@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { List } from "@/components/phosphor";
 import { NotificationCenter } from "@/components/dashboard/NotificationCenter";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUiStore } from "@/lib/store";
 
 const TITLES: Record<string, string> = {
@@ -33,6 +34,7 @@ export function Topbar() {
             </div>
 
             <div className="flex items-center gap-1.5">
+                <ThemeToggle />
                 <NotificationCenter />
             </div>
         </header>

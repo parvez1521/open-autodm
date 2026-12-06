@@ -20,7 +20,8 @@ import {
     UserCheck,
     Waveform,
 } from "@/components/phosphor";
-import { LogoMark, LogoWordmark } from "@/components/ui/Logo";
+import { PublicHeader } from "@/components/ui/PublicHeader";
+import { LogoMark } from "@/components/ui/Logo";
 import { NodeEditor } from "@/components/ui/NodeEditor";
 import { ScrollMorph } from "@/components/ui/ScrollMorph";
 import { PipelineShowcase } from "@/components/home/PipelineShowcase";
@@ -323,43 +324,9 @@ export default function LandingPage({
             <ScrollMorph />
             <ScrollProgress />
 
-            {/* Header */}
-            <header className="relative z-10 border-b border-border">
-                <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-10">
-                    <div className="flex items-center gap-3">
-                        <LogoMark className="h-8 w-8" />
-                        <LogoWordmark className="text-[15px]" />
-                    </div>
-                    <nav className="hidden items-center gap-1 lg:flex" aria-label="Sections">
-                        {NAV_LINKS.map((link) => (
-                            <a
-                                key={link.label}
-                                href={link.href}
-                                className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                            >
-                                {link.label}
-                            </a>
-                        ))}
-                    </nav>
-                    <div className="flex items-center gap-2">
-                        <a
-                            href="/login"
-                            className="hidden h-9 items-center rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
-                        >
-                            Sign in
-                        </a>
-                        <motion.a
-                            href="/get-started"
-                            whileHover={PRESS_HOVER}
-                            whileTap={PRESS_TAP}
-                            transition={SPRING_PRESS}
-                            className="inline-flex h-9 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-                        >
-                            Get started
-                        </motion.a>
-                    </div>
-                </div>
-            </header>
+            {/* Header — shared PublicHeader (light-mode toggle,
+                owner directive 2026-12-06). */}
+            <PublicHeader links={NAV_LINKS} />
 
             <main className="relative z-10">
                 {/* ── Hero ───────────────────────────────────────────

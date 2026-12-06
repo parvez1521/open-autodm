@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import {
     BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -81,10 +82,15 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 }
 
 export default function AnalyticsPage() {
-    // Dark throughout (owner directive, 2026-11-10): the chart
-    // palette's dark steps — validated per-mode against the dark
-    // card surface — are the only steps now.
-    const colors = PALETTE.dark;
+    // Theme-aware charts (owner directive 2026-12-06, light mode):
+    // the palette's per-mode steps — validated separately against
+    // the light and dark card surfaces — follow the resolved theme.
+    // resolvedTheme is undefined until mount; the dark fallback
+    // matches the default theme, so the first paint is never wrong
+    // for a dark visitor and flips once for a light one.
+    const { resolvedTheme } = useTheme();
+    const isLight = resolvedTheme === "light";
+    const colors = isLight ? PALETTE.light : PALETTE.dark;
 
     const { account, accountId } = useActiveAccount();
     const { page: activeFacebookPage, pageId: activeFacebookPageId } = useActiveFacebookPage();
@@ -176,9 +182,9 @@ export default function AnalyticsPage() {
         channel: channelTab,
     });
 
-    const gridStroke = "#2E2E2A";
-    const axisTick = { fontSize: 10.5, fill: "#A9A99C" } as const;
-    const surface = "#1C1C1A";
+    const gridStroke = isLight ? "#E4E3DB" : "#2E2E2A";
+    const axisTick = { fontSize: 10.5, fill: isLight ? "#6E6E67" : "#A9A99C" } as const;
+    const surface = isLight ? "#FFFFFF" : "#1C1C1A";
 
     const totals = data?.totals;
     const funnel = totals

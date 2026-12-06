@@ -10,6 +10,7 @@ import {
   type FaqEntry,
 } from "@/lib/seo/schema";
 import { PLANS } from "@/lib/billing/catalogue";
+import { PublicHeader } from "@/components/ui/PublicHeader";
 
 /**
  * /instagram-comment-to-dm — SEO page (batch 2, 2026-12-02, page 4).
@@ -89,40 +90,9 @@ export default function InstagramCommentToDmPage() {
         ])}
       />
 
-      {/* Header — mirrors the landing chrome. */}
-      <header className="relative z-10 border-b border-border">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-10">
-          <a href="/" className="flex items-center gap-3" aria-label="open-autoDM home">
-            <LogoMark className="h-8 w-8" />
-            <LogoWordmark className="text-[15px]" />
-          </a>
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Sections">
-            <a href="/instagram-comment-to-dm" className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-foreground">
-              Comment to DM
-            </a>
-            <a href="/pricing" className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground">
-              Pricing
-            </a>
-            <a href="#faq" className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground">
-              FAQ
-            </a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <a
-              href="/login"
-              className="hidden h-9 items-center rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
-            >
-              Sign in
-            </a>
-            <a
-              href="/get-started"
-              className="inline-flex h-9 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-            >
-              Get started
-            </a>
-          </div>
-        </div>
-      </header>
+      {/* Header — shared PublicHeader (light-mode toggle, owner directive 2026-12-06). */}
+
+      <PublicHeader links={[{ label: "Comment to DM", href: "/instagram-comment-to-dm", active: true }, { label: "Pricing", href: "/pricing" }, { label: "FAQ", href: "#faq" }]} />
 
       <main>
         {/* ── Hero ─────────────────────────────────────────── */}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SaasNavAccount } from "@/components/saas/SaasNavAccount";
 import { LogoMark, LogoWordmark } from "@/components/ui/Logo";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { PageTransition, ScrollProgress } from "@/components/motion/primitives";
 
 /**
@@ -42,6 +43,7 @@ export default function SaasPrototypeLayout({ children }: { children: React.Reac
             <SaasNavAccount />
             <Link href="/onboarding" className="hover:text-foreground">Onboarding</Link>
             <Link href="/billing" className="hover:text-foreground">Billing</Link>
+            <ThemeToggle />
           </nav>
         </div>
       </header>

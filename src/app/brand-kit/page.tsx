@@ -9,6 +9,7 @@ import { LogoMark, LogoWordmark } from '@/components/ui/Logo';
 import { ArrowLeft, EnvelopeSimple } from '@/components/phosphor';
 import { BRAND_COLORS, BRAND_FONTS, BRAND_GRADIENT, BRAND_VOICE } from '@/lib/brand';
 import { CopyButton } from './CopyButton';
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 export const metadata: Metadata = {
   title: 'Brand Kit',
@@ -48,13 +49,16 @@ export default function BrandKitPage() {
             <LogoMark className="w-8 h-8" />
             <LogoWordmark className="text-lg" />
           </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to home</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to home</span>
+            </Link>
+          </div>
         </div>
       </header>
 

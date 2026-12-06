@@ -3,6 +3,7 @@ import { ArrowLeft, FilmStrip, Lightning, Timer } from "@/components/phosphor";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { FadeIn } from "@/components/motion/primitives";
 import { LogoMark, LogoWordmark } from "@/components/ui/Logo";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { readSaasFlags } from "@/lib/billing/flags";
 
 export const metadata: Metadata = {
@@ -34,13 +35,16 @@ export default function LoginPage() {
                         <LogoMark className="h-8 w-8" />
                         <LogoWordmark className="text-[15px]" />
                     </a>
-                    <a
-                        href="/"
-                        className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                        <ArrowLeft className="h-4 w-4" />
-                        Back to home
-                    </a>
+                    <div className="flex items-center gap-2">
+                        <ThemeToggle />
+                        <a
+                            href="/"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                            <ArrowLeft className="h-4 w-4" />
+                            Back to home
+                        </a>
+                    </div>
                 </div>
             </header>
 

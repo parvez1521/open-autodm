@@ -14,10 +14,19 @@
  * #141412 ground, #1C1C1A / #232320 surfaces, cream #FFFFEB text,
  * and the logo accents (pink #EC4899, emerald #34D399, orange
  * #F97316). This supersedes the cream/light restyle of 2026-11-09.
- * Type and every animation concept are unchanged. The theme is
- * dark-only: :root carries the dark tokens and the .dark block
- * mirrors them, so no persisted preference can resurrect a light
- * palette.
+ * Type and every animation concept are unchanged.
+ *
+ * LIGHT MODE — owner directive 2026-12-06 (add a light mode
+ * toggle): the site now has a real light theme behind a
+ * toggle, dark staying the default. :root carries the light
+ * tokens (warm paper ground, near-black ink, same brand accents);
+ * .dark carries the dark tokens above. next-themes (attribute
+ * "class", storage key "opendm-theme") flips the .dark class on
+ * <html>; a pre-paint script in the root layout sets it before
+ * first paint so there is no flash. The @theme sand scale stays
+ * the dark-inverted scale (one deliberate dark code block in the
+ * Setup Wizard uses it) — semantic surfaces all flow through the
+ * --background/--card/--muted tokens, which flip per theme.
  */
 
 @theme {
@@ -113,12 +122,57 @@
 }
 
 :root {
+  /* LIGHT — warm paper ground, near-black ink (owner directive
+     2026-12-06: light mode behind a toggle, dark stays default).
+     Contrast: ink on ground ~16.5:1, muted #5C5C55 on ground
+     ~7.3:1 and on card ~7:1 — secondary text clears AA (4.5:1)
+     on every surface. Brand accents are identical in both
+     themes; primary/accent foregrounds stay obsidian so gradient
+     buttons keep dark text. */
+  color-scheme: light;
+  --background: #FAF9F5;
+  --foreground: #17171A;
+
+  --card: #FFFFFF;
+  --card-foreground: #17171A;
+
+  --popover: #FFFFFF;
+  --popover-foreground: #17171A;
+
+  --primary: #F97316;
+  --primary-foreground: #1A1A1A;
+
+  --secondary: #34D399;
+  --secondary-foreground: #1A1A1A;
+
+  --muted: #F0EFE9;
+  --muted-foreground: #5C5C55;
+
+  --accent: #EC4899;
+  --accent-foreground: #1A1A1A;
+
+  /* The light theme's red (was #DC2626 before the dark-only
+     pass); white text holds 4.6:1 on it. */
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+
+  --border: #E4E3DB;
+  --input: #E4E3DB;
+  --ring: #F97316;
+
+  /* Placeholder ink: darker than the dark theme's, so it stays
+     readable on white inputs (~5.2:1). */
+  --placeholder: #6E6E67;
+}
+
+.dark {
   /* DARK - warm near-black ground, cream ink (owner directive
      2026-11-10). Contrast, verified numerically (2026-11-13
      contrast lift): cream on ground 18.2:1, on card 18.5:1, on
      muted 15.6:1; muted #D6D6DE on ground 12.8:1, on card 12.9:1,
      on muted 10.9:1 — secondary text clears AA (4.5:1) on every
      surface, and stays readable at 70% opacity (6.7:1 on ground). */
+  color-scheme: dark;
   --background: #141412;
   --foreground: #FFFFEB;
 
@@ -149,40 +203,8 @@
   --border: #2F2F37;
   --input: #2F2F37;
   --ring: #F97316;
-}
 
-.dark {
-  /* DARK throughout (owner directive 2026-11-10): the dark block
-     mirrors :root exactly — dark is the only theme now. The class
-     hook stays so the theme provider keeps working, but no light
-     palette exists anywhere in the product any more. */
-  --background: #141412;
-  --foreground: #FFFFEB;
-
-  --card: #121215;
-  --card-foreground: #FFFFEB;
-
-  --popover: #232320;
-  --popover-foreground: #FFFFEB;
-
-  --primary: #F97316;
-  --primary-foreground: #1A1A1A;
-
-  --secondary: #34D399;
-  --secondary-foreground: #1A1A1A;
-
-  --muted: #232320;
-  --muted-foreground: #D6D6DE;
-
-  --accent: #EC4899;
-  --accent-foreground: #1A1A1A;
-
-  --destructive: #EF4444;
-  --destructive-foreground: #1A1A1A;
-
-  --border: #2F2F37;
-  --input: #2F2F37;
-  --ring: #F97316;
+  --placeholder: #CFCFD8;
 }
 
 @layer base {
@@ -206,10 +228,11 @@
 /* Placeholders: preflight renders them at 50% of the input's text
    colour (3.1:1 on muted surfaces when the input text is muted,
    5.3:1 at best) — the "very faint" placeholder everywhere. A
-   solid #CFCFD8 still reads as a placeholder (dimmer than typed
-   cream) at 11.9:1 on ground, 10.2:1 on muted surfaces. */
+   solid theme-aware --placeholder still reads as a placeholder
+   (dimmer than typed ink): #CFCFD8 at 11.9:1 on the dark ground,
+   #6E6E67 at ~5.2:1 on white inputs in light mode. */
 ::placeholder {
-  color: #CFCFD8;
+  color: var(--placeholder);
   opacity: 1;
 }
 
@@ -319,10 +342,12 @@ em,
 }
 
 /* ── Gradient text sweep (reference motif) ──────────────────────
-   Cream -> orange -> emerald (2026-11-10: the sweep's anchor stop
+   Foreground -> orange -> emerald (2026-11-10: the sweep's anchor stop
    was obsidian in the light theme; on the dark ground cream takes
-   its place so the anchor stays visible). Never purple: the sweep
-   is the hero accent word's living colour. */
+   its place so the anchor stays visible). Since the 2026-12-06
+   light mode, the anchor is var(--foreground) — cream in dark,
+   near-black in light — so the sweep reads in both themes.
+   Never purple: the sweep is the hero accent word's living colour. */
 @keyframes text-sweep {
   0% {
     background-position: 0% 50%;
@@ -336,7 +361,7 @@ em,
 }
 
 .gradient-text-sweep {
-  background: linear-gradient(90deg, #FFFFEB, #F97316, #34D399, #FFFFEB);
+  background: linear-gradient(90deg, var(--foreground), #F97316, #34D399, var(--foreground));
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -428,18 +453,20 @@ em,
   }
 }
 
-/* ── Custom scrollbar (reference flavour) ─────────────────────── */
+/* ── Custom scrollbar (reference flavour) ───────────────────────
+   Theme-aware since the 2026-12-06 light mode: the track follows
+   the page ground, the thumb is the brand orange (pink on hover). */
 ::-webkit-scrollbar {
   width: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #141412;
+  background: var(--background);
 }
 
 ::-webkit-scrollbar-thumb {
   background: #F97316;
-  border: 2px solid #141412;
+  border: 2px solid var(--background);
   border-radius: 6px;
 }
 
@@ -510,15 +537,16 @@ html[data-intro="play"]:not(.ce-out) [data-hero] { animation-play-state: paused 
 
 /* ── Brand intro sheet (reference concept, adopted 2026-11-09) ──
    A brief sheet with the wordmark, shown once per session on the
-   landing only (see components/home/intro.ts). Dark since
-   2026-11-10 (the sheet matches the page ground). It is
+   landing only (see components/home/intro.ts). The sheet follows
+   the page ground in both themes (var(--background)) since the
+   2026-12-06 light mode. It is
    display:none unless the pre-paint script set data-intro="play",
    its content starts when .ce-go lands (fonts painted), and the
    sheet lifts on .ce-out — the script forces .ce-out on a cap, so
    the page can never be trapped under it. */
 .oadm-intro { display: none; position: fixed; inset: 0; z-index: 100; pointer-events: none; }
 html[data-intro="play"] .oadm-intro { display: block; }
-.oadm-intro [data-sheet] { position: absolute; inset: 0; background: #141412; pointer-events: auto; }
+.oadm-intro [data-sheet] { position: absolute; inset: 0; background: var(--background); pointer-events: auto; }
 html.ce-out .oadm-intro [data-sheet] { pointer-events: none; }
 .oadm-intro [data-inner] { animation: fade-in-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
 html:not(.ce-go) .oadm-intro [data-inner] { animation-play-state: paused; }
