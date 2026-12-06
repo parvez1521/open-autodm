@@ -12,6 +12,7 @@ import {
     FilmSlate,
     UploadSimple,
     TrendUp,
+    Waveform,
     Receipt,
     Users,
     CaretLeft,
@@ -33,6 +34,12 @@ const NAV = {
         { name: "Automations", href: "/automations", icon: Robot, external: false },
         { name: "Analytics", href: "/analytics", icon: ChartBar, external: false },
         { name: "Script Writer", href: "/script-writer", icon: PencilLine, external: false },
+        // Text-to-Voice (owner directive, 2026-12-06): the voiceover
+        // UI as its own top-level section, like Cross Posting —
+        // NOT inside Creator Studio. No admin gate, no Coming Soon
+        // (unlike Cross Posting above); the /text-to-voice route
+        // renders the same voiceover tool for any signed-in user.
+        { name: "Text-to-Voice", href: "/text-to-voice", icon: Waveform, external: false },
         // Publish (cross-posting P0 2026-11-30): top-level section next
         // to Automations — NOT inside Creator Studio, which
         // is a script/image toolkit. Facebook video publishing first.
