@@ -173,15 +173,20 @@ describe('text-to-speech + Cross platform posting in pricing (owner orders, 2026
     expect(freeHtml).not.toContain('Cross platform posting');
   });
 
-  it('the homepage pricing section shows the line on paid plan cards only, never on Free', () => {
+  it('the homepage pricing details list shows the lines on paid plans only, never on Free', () => {
     const src = fs.readFileSync(
       path.resolve(process.cwd(), 'src/components/home/LandingPage.tsx'),
       'utf8',
     );
-    expect(src).toContain('<span>Text-to-speech included</span>');
-    expect(src).toContain('<span>Cross platform posting — Coming Soon</span>');
+    // Owner directive 2026-12-06: the feature lines moved OUT of the
+    // cards into the pointer list below them — the literal in-card
+    // spans are gone, the wording lives in homePlanDetailPoints.
+    expect(src).not.toContain('<span>Text-to-speech included</span>');
+    expect(src).not.toContain('<span>Cross platform posting — Coming Soon</span>');
+    expect(src).toContain('"Text-to-speech included"');
+    expect(src).toContain('"Cross platform posting — Coming Soon"');
     // The line renders only when the plan is not Free.
-    expect(src).toContain('{plan.id !== "free" && (');
+    expect(src).toContain('plan.id !== "free" ? ["Cross platform posting — Coming Soon"] : []');
     // The Enterprise blurb wraps across JSX lines — normalise
     // whitespace before matching the sentence.
     const flat = src.replace(/\s+/g, ' ');

@@ -222,6 +222,33 @@ function HeroLoopChip() {
  *  UK → GBP, …; never two currencies together). */
 
 /**
+ * Homepage pricing details (owner directive, 2026-12-06): the plan
+ * cards carry name → price → one descriptor only; the full feature
+ * lines live in the pointer list BELOW the cards so the cards stop
+ * looking merged and messy. The wording here is exactly the old
+ * in-card lines — same facts, same order, nothing new, nothing
+ * dropped.
+ */
+function homePlanDetailPoints(plan: (typeof PLANS)[number]): string[] {
+    if (plan.customPricing) {
+        // Enterprise: the one sentence that used to sit in its card.
+        return [
+            "More accounts, custom limits and priority support — Creator Studio and text-to-speech included, Cross platform posting coming soon.",
+        ];
+    }
+    return [
+        `${plan.limits.instagramAccounts} Instagram account${plan.limits.instagramAccounts === 1 ? "" : "s"}`,
+        plan.limits.activeAutomations === null
+            ? "Unlimited automations"
+            : `${plan.limits.activeAutomations} active automations`,
+        `${plan.limits.dmsPerMonth === null ? "Unlimited" : plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs / month`,
+        plan.id === "free" ? "Creator Studio (limited)" : "Creator Studio included",
+        "Text-to-speech included",
+        ...(plan.id !== "free" ? ["Cross platform posting — Coming Soon"] : []),
+    ];
+}
+
+/**
  * Hero entrance choreography — the reference [data-hero] CSS
  * system (Open Caption animation concepts, adopted 2026-11-09 by
  * owner directive, replacing the round-5 motion variants): the
@@ -901,11 +928,6 @@ export default function LandingPage({
                                             <span className="mt-2 font-heading text-xl font-semibold text-foreground">
                                                 Custom
                                             </span>
-                                            <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                                                More accounts, custom limits and priority
-                                                support — Creator Studio and text-to-speech
-                                                included, Cross platform posting coming soon.
-                                            </span>
                                             <button
                                                 type="button"
                                                 onClick={() => setEnterpriseOpen(true)}
@@ -956,18 +978,8 @@ export default function LandingPage({
                                                     {activeOffer.endsLabel}.
                                                 </span>
                                             )}
-                                            <span className="mt-3 flex flex-col gap-1 text-sm leading-relaxed text-muted-foreground">
-                                                <span>
-                                                    {plan.limits.instagramAccounts} Instagram account
-                                                    {plan.limits.instagramAccounts === 1 ? "" : "s"}
-                                                </span>
-                                                <span>{plan.limits.activeAutomations === null ? "Unlimited automations" : `${plan.limits.activeAutomations} active automations`}</span>
-                                                <span>{plan.limits.dmsPerMonth === null ? "Unlimited" : plan.limits.dmsPerMonth.toLocaleString("en-IN")} DMs / month</span>
-                                                <span>{plan.id === "free" ? "Creator Studio (limited)" : "Creator Studio included"}</span>
-                                                <span>Text-to-speech included</span>
-                                                {plan.id !== "free" && (
-                                                    <span>Cross platform posting — Coming Soon</span>
-                                                )}
+                                            <span className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                                                {plan.capabilityNotes[0]}
                                             </span>
                                             <span className="mt-auto pt-4">
                                                 <ArrowRight className="h-4 w-4 text-muted-foreground" />
@@ -977,7 +989,36 @@ export default function LandingPage({
                                 );
                             })}
                         </div>
-                        <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
+
+                        {/* Plan details (owner directive, 2026-12-06):
+                            the full feature lines live here as pointer
+                            lists, grouped per plan — the cards above
+                            carry name, price and one descriptor only,
+                            so they stop looking merged and messy. */}
+                        <div className="mt-10">
+                            <p className="micro-label">What is included</p>
+                            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                                {PLANS.map((plan) => (
+                                    <div key={plan.id}>
+                                        <p className="font-heading text-[15px] font-semibold text-foreground">
+                                            {plan.name}
+                                        </p>
+                                        <ul className="mt-3 flex flex-col gap-1.5 text-sm leading-relaxed text-muted-foreground">
+                                            {homePlanDetailPoints(plan).map((point) => (
+                                                <li key={point} className="flex gap-2">
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                                                    />
+                                                    <span>{point}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        <p className="mt-8 text-[13px] leading-relaxed text-muted-foreground">
                             Safety and compliance features are included on every plan, Free
                             included, and are never metered.
                         </p>
