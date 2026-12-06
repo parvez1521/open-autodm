@@ -71,4 +71,13 @@ describe('Text-to-Voice route', () => {
     expect(route).not.toContain('Coming Soon');
     expect(route).not.toContain('isCrossPostOwner');
   });
+
+  it('is a protected route in middleware (signed-out visitors redirect to /login)', () => {
+    // Same pattern as /script-writer and /studio: the tool page is for
+    // signed-in users only. Caught live 2026-12-06 — the first deploy
+    // served /text-to-voice as 200 signed-out because the route was
+    // missing from this list.
+    const middleware = readFileSync(path.resolve(process.cwd(), 'src', 'middleware.ts'), 'utf8');
+    expect(middleware).toContain("pathname.startsWith('/text-to-voice')");
+  });
 });

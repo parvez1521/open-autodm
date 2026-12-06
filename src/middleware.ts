@@ -163,6 +163,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/billing') ||
     pathname.startsWith('/settings') ||
     pathname.startsWith('/script-writer') ||
+    pathname.startsWith('/text-to-voice') ||
     pathname.startsWith('/studio') ||
     pathname.startsWith('/setup') ||
     // Affiliate dashboard only — the public /affiliates page stays open.
