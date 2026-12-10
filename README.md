@@ -16,9 +16,8 @@ never touches anyone else's servers.
 **⭐ Star this repo now** - it takes 2 seconds, helps other creators find a free alternative to
 $25/month tools, and new features land here regularly. **Watch** the repo to catch them.
 
-> 🛠️ **Don't want to set it up yourself?** I'll deploy the whole system on your own accounts -
-> running at near-zero server cost - for a minimal one-time setup charge, for all your Instagram
-> accounts. DM me on Instagram: [**@buildwharsha**](https://www.instagram.com/buildwharsha/) 🙂
+> 🛠️ **Need help self-hosting?** Follow the setup guide in [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)
+> and open a GitHub Discussion if you need help or have questions.
 
 </div>
 
@@ -148,7 +147,7 @@ If you build something cool on top of this, share it in an issue so others can f
 open-autoDM is free forever and saves you a real monthly subscription. If it saved you money
 or a weekend of building, you can fuel the next feature:
 
-<a href="https://github.com/sponsors/harshithgangone" target="_blank"><img src="https://img.shields.io/badge/❤️_Sponsor-support_the_project-F97316?style=for-the-badge&logo=githubsponsors" alt="Sponsor on GitHub" /></a>
+Contributions, bug reports, documentation improvements, and thoughtful feedback are welcome.
 
 Starring the repo is free and helps just as much. ⭐
 
@@ -176,6 +175,6 @@ See [LICENSE](LICENSE).
 
 <div align="center">
 
-Built with ❤️ by <a href="https://www.instagram.com/buildwharsha/"><b>@buildwharsha</b></a> - say hi on Instagram
+Built with ❤️ for the open-source community
 
 </div>
