@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { MessageCircle, PlaySquare, Layers, Search, Instagram, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/Input";
 import { useState } from "react";
 import { useInstagramPosts } from "@/hooks/useInstagramPosts";
 
@@ -62,12 +63,12 @@ export function SelectPostStep({ onSelect, selectedPost, flowName, instagramAcco
 
                     <div className="relative w-full sm:w-60">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                        <input
+                        <Input
                             type="text"
                             placeholder="Search captions…"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full h-8 bg-muted/50 border border-border rounded-lg pl-8 pr-3 text-[13px] outline-none focus:border-foreground/30 transition-colors"
+                            className="h-8 bg-muted/50 pl-8 pr-3"
                         />
                     </div>
                 </div>
@@ -121,13 +122,13 @@ export function SelectPostStep({ onSelect, selectedPost, flowName, instagramAcco
                                             transition={{ delay: Math.min(idx * 0.03, 0.3) }}
                                             onClick={() => onSelect(post.id, flowName, thumbUrl ?? null, post.caption ?? "")}
                                             className={cn(
-                                                "group relative rounded-lg overflow-hidden cursor-pointer text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                                                "group relative rounded-lg cursor-pointer text-left transition-all",
                                                 isSelected
                                                     ? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
                                                     : "ring-1 ring-border hover:ring-foreground/30"
                                             )}
                                         >
-                                            <div className="aspect-[4/5] relative bg-muted w-full overflow-hidden">
+                                            <div className="aspect-[4/5] relative bg-muted w-full rounded-lg overflow-hidden">
                                                 {thumbUrl ? (
                                                     <img
                                                         src={thumbUrl}

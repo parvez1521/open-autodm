@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useSetupStatus, useSaveSetup } from "@/hooks/useSetup";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/Input";
 
 function CopyField({ label, value }: { label: string; value: string }) {
     const [copied, setCopied] = useState(false);
@@ -87,8 +88,6 @@ function StepCard({
         </motion.section>
     );
 }
-
-const inputCls = "w-full h-9 text-[13px] font-mono bg-background border border-border rounded-lg px-3 outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors";
 
 export default function SetupPage() {
     const { data: setup, isLoading } = useSetupStatus();
@@ -175,21 +174,21 @@ export default function SetupPage() {
                 <div className="space-y-3">
                     <div>
                         <label className="micro-label block mb-1">Instagram app ID</label>
-                        <input
+                        <Input
                             value={appId}
                             onChange={(e) => setAppId(e.target.value)}
                             placeholder={setup?.metaAppId ?? "e.g. 1234567890123456"}
-                            className={inputCls}
+                            className="font-mono"
                         />
                     </div>
                     <div>
                         <label className="micro-label block mb-1">Instagram app secret</label>
-                        <input
+                        <Input
                             type="password"
                             value={appSecret}
                             onChange={(e) => setAppSecret(e.target.value)}
                             placeholder="32-character hex secret"
-                            className={inputCls}
+                            className="font-mono"
                         />
                         <p className="text-[11px] text-muted-foreground mt-1">
                             Encrypted before it touches the database. Never logged, never shown again.
@@ -197,12 +196,12 @@ export default function SetupPage() {
                     </div>
                     <div>
                         <label className="micro-label block mb-1">Facebook app secret <span className="normal-case font-normal opacity-70">(optional)</span></label>
-                        <input
+                        <Input
                             type="password"
                             value={fbAppSecret}
                             onChange={(e) => setFbAppSecret(e.target.value)}
                             placeholder="Only if webhook signature checks fail"
-                            className={inputCls}
+                            className="font-mono"
                         />
                         <p className="text-[11px] text-muted-foreground mt-1">
                             Meta signs webhooks with either secret depending on app type. If the debug panel shows
@@ -214,7 +213,7 @@ export default function SetupPage() {
                     <button
                         onClick={handleSave}
                         disabled={saveMutation.isPending || !appId.trim() || !appSecret.trim()}
-                        className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                        className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity"
                     >
                         {saveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
                         {saveMutation.isPending ? "Saving…" : "Save credentials"}

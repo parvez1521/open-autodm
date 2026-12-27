@@ -20,6 +20,9 @@ import {
   MessageSquareText, Hash, Clapperboard, Trash2, History,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
+import { Select } from "@/components/ui/Select";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { GeneratedScript } from "@/lib/script-writer/prompt";
 
@@ -58,8 +61,6 @@ interface HistoryEntry {
 
 const HISTORY_KEY = "open-autodm:script-writer-history";
 
-const inputCls =
-  "w-full h-9 px-3 rounded-lg bg-background border border-border text-[13px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus:border-foreground/30 transition-colors";
 const labelCls = "micro-label block mb-1.5";
 
 function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
@@ -208,28 +209,28 @@ export default function ScriptWriterPage() {
         <div className="lg:col-span-2 bg-card border border-border rounded-xl p-5 space-y-4">
           <div>
             <label className={labelCls} htmlFor="sw-topic">Video topic *</label>
-            <textarea
+            <Textarea
               id="sw-topic"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               rows={3}
               placeholder="e.g. 3 free AI websites that replace paid tools for students"
-              className={cn(inputCls, "h-auto py-2.5 resize-none leading-relaxed")}
+              className="py-2.5 leading-relaxed"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls} htmlFor="sw-niche">Niche</label>
-              <select id="sw-niche" value={niche} onChange={(e) => setNiche(e.target.value)} className={inputCls}>
+              <Select id="sw-niche" value={niche} onChange={(e) => setNiche(e.target.value)}>
                 {NICHES.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <label className={labelCls} htmlFor="sw-duration">Duration</label>
-              <select id="sw-duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={inputCls}>
+              <Select id="sw-duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
                 {DURATIONS.map((d) => <option key={d} value={d}>{d} seconds</option>)}
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -263,21 +264,21 @@ export default function ScriptWriterPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls} htmlFor="sw-tone">Tone</label>
-              <select id="sw-tone" value={tone} onChange={(e) => setTone(e.target.value)} className={inputCls}>
+              <Select id="sw-tone" value={tone} onChange={(e) => setTone(e.target.value)}>
                 {TONES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <label className={labelCls} htmlFor="sw-hook">Hook style</label>
-              <select id="sw-hook" value={hookStyle} onChange={(e) => setHookStyle(e.target.value)} className={inputCls}>
+              <Select id="sw-hook" value={hookStyle} onChange={(e) => setHookStyle(e.target.value)}>
                 {HOOK_STYLES.map((h) => <option key={h} value={h}>{h}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
 
           <div>
             <label className={labelCls} htmlFor="sw-audience">Target audience (optional)</label>
-            <input id="sw-audience" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="e.g. college students, beginner creators" className={inputCls} />
+            <Input id="sw-audience" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="e.g. college students, beginner creators" />
           </div>
 
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 space-y-3">
@@ -285,26 +286,26 @@ export default function ScriptWriterPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls} htmlFor="sw-keyword">Comment keyword *</label>
-                <input
+                <Input
                   id="sw-keyword"
                   value={ctaKeyword}
                   onChange={(e) => setCtaKeyword(e.target.value.toUpperCase())}
                   placeholder="LINK"
-                  className={cn(inputCls, "uppercase font-semibold tracking-wider")}
+                  className="uppercase font-semibold tracking-wider"
                 />
               </div>
               <div>
                 <label className={labelCls} htmlFor="sw-provider">Model provider</label>
-                <select id="sw-provider" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)} className={inputCls}>
+                <Select id="sw-provider" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
                   <option value="auto">Auto (Workers AI → Groq)</option>
                   <option value="workers-ai">Workers AI only</option>
                   <option value="groq">Groq only</option>
-                </select>
+                </Select>
               </div>
             </div>
             <div>
               <label className={labelCls} htmlFor="sw-resource">What they get in DM</label>
-              <input id="sw-resource" value={ctaResource} onChange={(e) => setCtaResource(e.target.value)} placeholder="e.g. the list of all 3 websites with links" className={inputCls} />
+              <Input id="sw-resource" value={ctaResource} onChange={(e) => setCtaResource(e.target.value)} placeholder="e.g. the list of all 3 websites with links" />
             </div>
           </div>
 
@@ -312,7 +313,7 @@ export default function ScriptWriterPage() {
             type="button"
             onClick={onGenerate}
             disabled={!canGenerate}
-            className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:pointer-events-none"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
             {loading ? "Writing your script..." : "Generate script"}

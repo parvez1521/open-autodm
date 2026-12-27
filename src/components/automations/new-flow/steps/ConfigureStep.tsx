@@ -7,6 +7,9 @@ import {
     Zap, AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
+import { Switch } from "@/components/ui/Switch";
 import { AutomationFlowData, DMResponse, CardButton } from "../NewAutomationModal";
 import { CommentsPhone, DMConversationPhone, StoryPhone } from "./PhoneComponents";
 import { MAX_DM_RESPONSES } from "@/lib/api/schemas";
@@ -20,9 +23,6 @@ interface ConfigureStepProps {
 function randomId() { return Math.random().toString(36).slice(2, 9); }
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
-
-const inputCls = "w-full text-[13px] bg-background border border-border rounded-lg px-3 py-2 outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors";
-const textareaCls = "w-full text-[13px] bg-background border border-border rounded-lg px-3 py-2 outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors resize-none";
 
 /* Per-type copy - the builder speaks the trigger's language */
 const TYPE_COPY: Record<string, {
@@ -54,28 +54,6 @@ const TYPE_COPY: Record<string, {
         anyModeHint: null,
     },
 };
-
-/* ─── Toggle ─── */
-function Toggle({ on, onChange, disabled }: { on: boolean; onChange: () => void; disabled?: boolean }) {
-    return (
-        <button
-            type="button"
-            role="switch"
-            aria-checked={on}
-            onClick={onChange}
-            disabled={disabled}
-            className={cn(
-                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-40 disabled:cursor-not-allowed",
-                on ? "bg-secondary" : "bg-muted-foreground/25"
-            )}
-        >
-            <span className={cn(
-                "inline-block h-4 w-4 translate-y-[2px] rounded-full bg-white shadow-sm transition-transform duration-200",
-                on ? "translate-x-[18px]" : "translate-x-[2px]"
-            )} />
-        </button>
-    );
-}
 
 /* ─── Section header ─── */
 function SectionHeader({ title, action }: { title: string; action?: React.ReactNode }) {
@@ -146,11 +124,11 @@ function KeywordInput({ keywords, onChange, anyMode, onAnyModeChange, copy }: {
 
             {!anyMode && (
                 <div>
-                    <div className="flex flex-wrap gap-1.5 p-1.5 bg-background border border-border rounded-lg min-h-[40px] focus-within:border-foreground/30 transition-colors">
+                    <div className="keyword-tag-input flex flex-wrap gap-1.5 p-1.5 bg-background border border-input rounded-lg min-h-[40px] transition-colors">
                         {keywords.map(kw => (
                             <span key={kw} className="inline-flex items-center gap-1 bg-primary/10 text-primary text-[11.5px] font-semibold px-2 py-1 rounded-md">
                                 {kw}
-                                <button onClick={() => onChange(keywords.filter(k => k !== kw))} className="opacity-60 hover:opacity-100">
+                                <button type="button" onClick={() => onChange(keywords.filter(k => k !== kw))} className="opacity-60 hover:opacity-100">
                                     <X className="w-2.5 h-2.5" />
                                 </button>
                             </span>
@@ -161,7 +139,7 @@ function KeywordInput({ keywords, onChange, anyMode, onAnyModeChange, copy }: {
                             onKeyDown={onKeyDown}
                             onBlur={() => input.trim() && addKw(input)}
                             placeholder={keywords.length === 0 ? copy.keywordPlaceholder : "Add another…"}
-                            className="flex-1 min-w-[110px] bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/50 px-1 py-0.5"
+                            className="flex-1 min-w-[110px] bg-transparent text-[13px] placeholder:text-muted-foreground/50 px-1 py-0.5"
                         />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1">Separate with Enter or comma. Case-insensitive, whole-word match.</p>
@@ -217,14 +195,14 @@ function CardEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
 
             <div>
                 <label className="micro-label block mb-1">Card title</label>
-                <input value={res.cardTitle ?? ""} onChange={e => onUpdate({ cardTitle: e.target.value })} maxLength={80}
-                    placeholder="e.g. The Complete Creator Toolkit" className={inputCls} />
+                <Input value={res.cardTitle ?? ""} onChange={e => onUpdate({ cardTitle: e.target.value })} maxLength={80}
+                    placeholder="e.g. The Complete Creator Toolkit" />
             </div>
 
             <div>
                 <label className="micro-label block mb-1">Subtitle</label>
-                <input value={res.cardSubtitle ?? ""} onChange={e => onUpdate({ cardSubtitle: e.target.value })} maxLength={80}
-                    placeholder="Short description" className={inputCls} />
+                <Input value={res.cardSubtitle ?? ""} onChange={e => onUpdate({ cardSubtitle: e.target.value })} maxLength={80}
+                    placeholder="Short description" />
             </div>
 
             <div>
@@ -239,8 +217,8 @@ function CardEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
                 <div className="space-y-1.5">
                     {buttons.map(btn => (
                         <div key={btn.id} className="flex gap-1.5">
-                            <input value={btn.title} onChange={e => updateBtn(btn.id, { title: e.target.value })} placeholder="Button label" className={inputCls} />
-                            <input value={btn.link} onChange={e => updateBtn(btn.id, { link: e.target.value })} placeholder="https://" className={inputCls} />
+                            <Input value={btn.title} onChange={e => updateBtn(btn.id, { title: e.target.value })} placeholder="Button label" />
+                            <Input value={btn.link} onChange={e => updateBtn(btn.id, { link: e.target.value })} placeholder="https://" />
                             <button onClick={() => removeBtn(btn.id)} className="p-2 text-muted-foreground hover:text-destructive shrink-0">
                                 <X className="w-3.5 h-3.5" />
                             </button>
@@ -259,13 +237,12 @@ function TextEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
     return (
         <div className="space-y-2.5">
             <div className="relative">
-                <textarea
+                <Textarea
                     value={res.content}
                     onChange={e => onUpdate({ content: e.target.value })}
                     maxLength={1000}
                     rows={3}
                     placeholder="Type your message…"
-                    className={textareaCls}
                 />
                 <span className="absolute bottom-2 right-3 text-[10px] text-muted-foreground tabular-nums">{res.content.length}/1000</span>
             </div>
@@ -280,10 +257,10 @@ function TextEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
                         </button>
                     </div>
                     <div className="p-2.5 space-y-1.5">
-                        <input value={res.buttonTitle ?? ""} onChange={e => onUpdate({ buttonTitle: e.target.value })}
-                            placeholder="Button label (e.g. Get the guide)" className={inputCls} />
-                        <input value={res.buttonLink ?? ""} onChange={e => onUpdate({ buttonLink: e.target.value })}
-                            placeholder="https://your-link.com" className={inputCls} />
+                        <Input value={res.buttonTitle ?? ""} onChange={e => onUpdate({ buttonTitle: e.target.value })}
+                            placeholder="Button label (e.g. Get the guide)" />
+                        <Input value={res.buttonLink ?? ""} onChange={e => onUpdate({ buttonLink: e.target.value })}
+                            placeholder="https://your-link.com" />
                         <p className="text-[10px] text-muted-foreground">Delivered as a tappable button inside the DM.</p>
                     </div>
                 </div>
@@ -403,11 +380,10 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                 {/* Name */}
                 <section className="space-y-2">
                     <SectionHeader title="Name" />
-                    <input
+                    <Input
                         value={data.name}
                         onChange={e => onUpdate({ name: e.target.value })}
                         placeholder="e.g. Diet guide funnel"
-                        className={inputCls}
                     />
                 </section>
 
@@ -461,7 +437,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                     <span className="flex-1 text-[13px] text-foreground bg-muted/40 rounded-lg px-3 py-1.5 truncate">{r}</span>
                                     <button
                                         onClick={() => onUpdate({ customReplies: data.customReplies.filter((_, j) => j !== i) })}
-                                        className="opacity-0 group-hover:opacity-100 p-1.5 text-muted-foreground hover:text-destructive transition-all shrink-0"
+                                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 text-muted-foreground hover:text-destructive transition-all shrink-0"
                                     >
                                         <X className="w-3 h-3" />
                                     </button>
@@ -470,12 +446,11 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                         </div>
 
                         <div className="flex gap-1.5">
-                            <input
+                            <Input
                                 value={commentInput}
                                 onChange={e => setCommentInput(e.target.value)}
                                 onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addCommentReply(); } }}
                                 placeholder="Type a reply and press Enter…"
-                                className={inputCls}
                             />
                             <button
                                 onClick={() => { addCommentReply(); setRepliesSaved(true); }}
@@ -491,7 +466,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                 <section className="space-y-3">
                     <SectionHeader
                         title="Auto DM"
-                        action={<Toggle on={data.isAutoDmEnabled} onChange={() => onUpdate({ isAutoDmEnabled: !data.isAutoDmEnabled })} />}
+                        action={<Switch checked={data.isAutoDmEnabled} onCheckedChange={(checked) => onUpdate({ isAutoDmEnabled: checked })} />}
                     />
 
                     <AnimatePresence>
@@ -501,7 +476,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                 animate={{ opacity: 1, height: "auto" }}
                                 exit={{ opacity: 0, height: 0 }}
                                 transition={{ duration: 0.18 }}
-                                className="overflow-hidden space-y-3"
+                                className="overflow-hidden space-y-3 p-1 -m-1"
                             >
                                 {/* Opening message */}
                                 <div className="border border-border rounded-lg overflow-hidden">
@@ -510,9 +485,9 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                             <p className="text-[12.5px] font-semibold text-foreground">Opening message</p>
                                             <p className="text-[11px] text-muted-foreground">The first DM, sent automatically on trigger</p>
                                         </div>
-                                        <Toggle
-                                            on={data.dmOpeningMessageEnabled}
-                                            onChange={() => onUpdate({ dmOpeningMessageEnabled: !data.dmOpeningMessageEnabled })}
+                                        <Switch
+                                            checked={data.dmOpeningMessageEnabled}
+                                            onCheckedChange={(checked) => onUpdate({ dmOpeningMessageEnabled: checked })}
                                         />
                                     </div>
                                     <AnimatePresence>
@@ -526,13 +501,12 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                             >
                                                 <div className="p-3 space-y-2.5">
                                                     <div className="relative">
-                                                        <textarea
+                                                        <Textarea
                                                             value={data.dmOpeningMessage}
                                                             onChange={e => onUpdate({ dmOpeningMessage: e.target.value })}
                                                             rows={4}
                                                             maxLength={1000}
                                                             placeholder="Hey! Thanks so much for stopping by…"
-                                                            className={textareaCls}
                                                         />
                                                         <span className="absolute bottom-2 right-3 text-[10px] text-muted-foreground tabular-nums">{data.dmOpeningMessage.length}/1000</span>
                                                     </div>
@@ -545,12 +519,11 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                                     <div className="rounded-lg border border-border p-2.5 space-y-1.5">
                                                         <p className="micro-label">Reveal button</p>
                                                         <p className="text-[11px] text-muted-foreground">They tap this to receive your responses - the tap confirms real interest.</p>
-                                                        <input
+                                                        <Input
                                                             value={data.dmOpeningMessageButtonTitle}
                                                             onChange={e => onUpdate({ dmOpeningMessageButtonTitle: e.target.value })}
                                                             maxLength={20}
                                                             placeholder="Send me the link"
-                                                            className={inputCls}
                                                         />
                                                         <p className="text-[10px] text-muted-foreground">Max 20 characters (Instagram limit). Leave empty to send responses immediately.</p>
                                                     </div>
@@ -567,7 +540,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                             <p className="text-[12.5px] font-semibold text-foreground">Require follow</p>
                                             <p className="text-[11px] text-muted-foreground">Deliver only after Instagram confirms they follow you</p>
                                         </div>
-                                        <Toggle on={data.askToFollowEnabled} onChange={() => onUpdate({ askToFollowEnabled: !data.askToFollowEnabled })} />
+                                        <Switch checked={data.askToFollowEnabled} onCheckedChange={(checked) => onUpdate({ askToFollowEnabled: checked })} />
                                     </div>
 
                                     <AnimatePresence>
@@ -582,13 +555,12 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                                 <div className="p-3 space-y-2.5">
                                                     <div>
                                                         <label className="micro-label block mb-1">&ldquo;Not following&rdquo; message</label>
-                                                        <textarea
+                                                        <Textarea
                                                             value={data.askToFollowMessage}
                                                             onChange={e => onUpdate({ askToFollowMessage: e.target.value })}
                                                             rows={2}
                                                             maxLength={80}
                                                             placeholder="Hey! It seems you're not following me yet…"
-                                                            className={textareaCls}
                                                         />
                                                         <p className="text-[10px] text-muted-foreground mt-0.5">Max 80 chars (card title limit).</p>
                                                     </div>
@@ -596,22 +568,20 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                                     <div className="grid grid-cols-2 gap-2">
                                                         <div>
                                                             <label className="micro-label block mb-1">Profile button</label>
-                                                            <input
+                                                            <Input
                                                                 value={data.askToFollowVisitProfileButton}
                                                                 onChange={e => onUpdate({ askToFollowVisitProfileButton: e.target.value })}
                                                                 maxLength={20}
                                                                 placeholder="Visit Profile"
-                                                                className={inputCls}
                                                             />
                                                         </div>
                                                         <div>
                                                             <label className="micro-label block mb-1">Confirm button</label>
-                                                            <input
+                                                            <Input
                                                                 value={data.askToFollowConfirmButton}
                                                                 onChange={e => onUpdate({ askToFollowConfirmButton: e.target.value })}
                                                                 maxLength={20}
                                                                 placeholder="I'm following ✅"
-                                                                className={inputCls}
                                                             />
                                                         </div>
                                                     </div>
