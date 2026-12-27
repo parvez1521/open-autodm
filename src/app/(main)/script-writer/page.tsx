@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { GeneratedScript } from "@/lib/script-writer/prompt";
+import { FormField } from "@/components/ui/FormField";
 
 const NICHES = [
   "Tech & AI Tools", "Education", "Fitness", "Finance & Business",
@@ -206,31 +207,34 @@ export default function ScriptWriterPage() {
 
         {/* Form */}
         <div className="lg:col-span-2 bg-card border border-border rounded-xl p-5 space-y-4">
-          <div>
-            <label className={labelCls} htmlFor="sw-topic">Video topic *</label>
+          <FormField
+            label="Video topic"
+            required
+            showRequiredIndicator
+            helperText="Minimum 3 characters required to generate a script."
+            labelClassName={labelCls}
+          >
             <textarea
-              id="sw-topic"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               rows={3}
+              minLength={3}
               placeholder="e.g. 3 free AI websites that replace paid tools for students"
               className={cn(inputCls, "h-auto py-2.5 resize-none leading-relaxed")}
             />
-          </div>
+          </FormField>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls} htmlFor="sw-niche">Niche</label>
-              <select id="sw-niche" value={niche} onChange={(e) => setNiche(e.target.value)} className={inputCls}>
+            <FormField label="Niche" labelClassName={labelCls}>
+              <select value={niche} onChange={(e) => setNiche(e.target.value)} className={inputCls}>
                 {NICHES.map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
-            </div>
-            <div>
-              <label className={labelCls} htmlFor="sw-duration">Duration</label>
-              <select id="sw-duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={inputCls}>
+            </FormField>
+            <FormField label="Duration" labelClassName={labelCls}>
+              <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={inputCls}>
                 {DURATIONS.map((d) => <option key={d} value={d}>{d} seconds</option>)}
               </select>
-            </div>
+            </FormField>
           </div>
 
           <div>
@@ -261,51 +265,44 @@ export default function ScriptWriterPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls} htmlFor="sw-tone">Tone</label>
-              <select id="sw-tone" value={tone} onChange={(e) => setTone(e.target.value)} className={inputCls}>
+            <FormField label="Tone" labelClassName={labelCls}>
+              <select value={tone} onChange={(e) => setTone(e.target.value)} className={inputCls}>
                 {TONES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
-            </div>
-            <div>
-              <label className={labelCls} htmlFor="sw-hook">Hook style</label>
-              <select id="sw-hook" value={hookStyle} onChange={(e) => setHookStyle(e.target.value)} className={inputCls}>
+            </FormField>
+            <FormField label="Hook style" labelClassName={labelCls}>
+              <select value={hookStyle} onChange={(e) => setHookStyle(e.target.value)} className={inputCls}>
                 {HOOK_STYLES.map((h) => <option key={h} value={h}>{h}</option>)}
               </select>
-            </div>
+            </FormField>
           </div>
 
-          <div>
-            <label className={labelCls} htmlFor="sw-audience">Target audience (optional)</label>
-            <input id="sw-audience" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="e.g. college students, beginner creators" className={inputCls} />
-          </div>
+          <FormField label="Target audience (optional)" labelClassName={labelCls}>
+            <input value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="e.g. college students, beginner creators" className={inputCls} />
+          </FormField>
 
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 space-y-3">
-            <p className="micro-label !text-primary flex items-center gap-1.5"><Bot className="w-3.5 h-3.5" /> AutoDM connection</p>
+            <p className="micro-label !text-primary flex items-center gap-1.5"><Bot aria-hidden="true" className="w-3.5 h-3.5" /> AutoDM connection</p>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={labelCls} htmlFor="sw-keyword">Comment keyword *</label>
+              <FormField label="Comment keyword" required showRequiredIndicator labelClassName={labelCls}>
                 <input
-                  id="sw-keyword"
                   value={ctaKeyword}
                   onChange={(e) => setCtaKeyword(e.target.value.toUpperCase())}
                   placeholder="LINK"
                   className={cn(inputCls, "uppercase font-semibold tracking-wider")}
                 />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="sw-provider">Model provider</label>
-                <select id="sw-provider" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)} className={inputCls}>
+              </FormField>
+              <FormField label="Model provider" labelClassName={labelCls}>
+                <select value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)} className={inputCls}>
                   <option value="auto">Auto (Workers AI → Groq)</option>
                   <option value="workers-ai">Workers AI only</option>
                   <option value="groq">Groq only</option>
                 </select>
-              </div>
+              </FormField>
             </div>
-            <div>
-              <label className={labelCls} htmlFor="sw-resource">What they get in DM</label>
-              <input id="sw-resource" value={ctaResource} onChange={(e) => setCtaResource(e.target.value)} placeholder="e.g. the list of all 3 websites with links" className={inputCls} />
-            </div>
+            <FormField label="What they get in DM" labelClassName={labelCls}>
+              <input value={ctaResource} onChange={(e) => setCtaResource(e.target.value)} placeholder="e.g. the list of all 3 websites with links" className={inputCls} />
+            </FormField>
           </div>
 
           <button

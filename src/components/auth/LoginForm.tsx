@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Loader2, LogIn } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
 import { LogoMark } from "@/components/ui/Logo";
+import { FormField } from "@/components/ui/FormField";
 
 /**
  * Sign-in only - there is deliberately NO registration flow.
@@ -61,37 +62,33 @@ export function LoginForm() {
                 <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col space-y-3">
                     {error && <p className="text-[12.5px] text-destructive font-medium">{error}</p>}
 
-                    <div>
-                        <label className="micro-label block mb-1">Email</label>
+                    <FormField label="Email" required>
                         <input
                             type="email"
-                            required
                             autoComplete="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="you@example.com"
                             className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
                         />
-                    </div>
-                    <div>
-                        <label className="micro-label block mb-1">Password</label>
+                    </FormField>
+                    <FormField label="Password" required>
                         <input
                             type="password"
-                            required
                             autoComplete="current-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="••••••••••••"
                             className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
                         />
-                    </div>
+                    </FormField>
 
                     <button
                         type="submit"
                         disabled={isLoading}
                         className="flex items-center justify-center gap-2 w-full h-10 mt-1 text-[13.5px] font-semibold bg-foreground text-background rounded-lg hover:opacity-90 disabled:opacity-60 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                     >
-                        {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                        {isLoading ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <LogIn aria-hidden="true" className="w-4 h-4" />}
                         {isLoading ? "Signing in…" : "Sign in"}
                     </button>
                 </form>

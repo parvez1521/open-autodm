@@ -248,17 +248,21 @@ function SettingsContent() {
                                         </div>
                                         {account.token_status === "expiring" ? (
                                             <button
+                                                type="button"
                                                 onClick={() => handleRefreshToken(account.id)}
                                                 disabled={refreshingId === account.id}
+                                                aria-label={`Refresh token for @${account.username}`}
                                                 className="inline-flex items-center gap-1 font-semibold shrink-0 hover:opacity-80"
                                             >
-                                                {refreshingId === account.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                                                {refreshingId === account.id ? <Loader2 aria-hidden="true" className="w-3 h-3 animate-spin" /> : <RefreshCw aria-hidden="true" className="w-3 h-3" />}
                                                 Refresh
                                             </button>
                                         ) : (
                                             <button
+                                                type="button"
                                                 onClick={handleConnectInstagram}
                                                 disabled={connectingIG}
+                                                aria-label={`Reconnect @${account.username}`}
                                                 className="inline-flex items-center gap-1 font-semibold shrink-0 hover:opacity-80"
                                             >
                                                 Reconnect
@@ -293,29 +297,43 @@ function SettingsContent() {
 
                                     <div className="flex items-center gap-0.5 shrink-0">
                                         <button
+                                            type="button"
                                             onClick={() => handleCheckSubscription(account.id)}
                                             disabled={checkingSubId === account.id}
+                                            aria-label={
+                                                checkingSubId === account.id
+                                                    ? `Checking… status for @${account.username}`
+                                                    : `Check status for @${account.username}`
+                                            }
                                             title="Check which webhook fields Meta has active for this account"
                                             className="inline-flex items-center gap-1 h-7 px-2 text-[12px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
                                         >
-                                            {checkingSubId === account.id ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+                                            {checkingSubId === account.id ? <Loader2 aria-hidden="true" className="w-3 h-3 animate-spin" /> : null}
                                             {checkingSubId === account.id ? "Checking…" : "Check status"}
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => handleResubscribe(account.id)}
                                             disabled={resubscribingId === account.id}
+                                            aria-label={
+                                                resubscribingId === account.id
+                                                    ? `Syncing… webhooks for @${account.username}`
+                                                    : `Fix webhooks for @${account.username}`
+                                            }
                                             title="Re-sync the webhook subscription"
                                             className="inline-flex items-center gap-1 h-7 px-2 text-[12px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
                                         >
-                                            {resubscribingId === account.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                                            {resubscribingId === account.id ? <Loader2 aria-hidden="true" className="w-3 h-3 animate-spin" /> : <RefreshCw aria-hidden="true" className="w-3 h-3" />}
                                             {resubscribingId === account.id ? "Syncing…" : "Fix webhooks"}
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => handleDisconnect(account.id)}
                                             disabled={disconnectingId === account.id}
+                                            aria-label={`Disconnect @${account.username}`}
                                             className="inline-flex items-center gap-1 h-7 px-2 text-[12px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
                                         >
-                                            {disconnectingId === account.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Unlink className="w-3 h-3" />}
+                                            {disconnectingId === account.id ? <Loader2 aria-hidden="true" className="w-3 h-3 animate-spin" /> : <Unlink aria-hidden="true" className="w-3 h-3" />}
                                             Disconnect
                                         </button>
                                     </div>

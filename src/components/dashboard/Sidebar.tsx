@@ -67,6 +67,7 @@ function NavGroups({
                                     href={item.href}
                                     target={item.external ? "_blank" : undefined}
                                     rel={item.external ? "noopener noreferrer" : undefined}
+                                    aria-label={collapsed ? item.name : undefined}
                                     title={collapsed ? item.name : undefined}
                                     onClick={onNavigate}
                                     className={cn(
@@ -84,7 +85,7 @@ function NavGroups({
                                             className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-4 rounded-full ig-thread"
                                         />
                                     )}
-                                    <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-foreground" : "")} />
+                                    <item.icon aria-hidden="true" className={cn("w-4 h-4 shrink-0", isActive ? "text-foreground" : "")} />
                                     {!collapsed && <span className="truncate">{item.name}</span>}
                                 </Link>
                             );
@@ -108,11 +109,12 @@ export function Sidebar() {
         >
             {/* Collapse toggle */}
             <button
+                type="button"
                 onClick={() => setIsCollapsed(!isCollapsed)}
                 className="absolute -right-2.5 top-7 w-5 h-5 bg-card border border-border rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors z-50"
                 aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
-                {isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronLeft className="w-3 h-3" />}
+                {isCollapsed ? <ChevronRight aria-hidden="true" className="w-3 h-3" /> : <ChevronLeft aria-hidden="true" className="w-3 h-3" />}
             </button>
 
             {/* Brand */}
@@ -200,11 +202,12 @@ export function MobileSidebar() {
                                 <LogoWordmark className="text-[13px] tracking-[0.14em]" />
                             </div>
                             <button
+                                type="button"
                                 onClick={close}
                                 className="p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                                 aria-label="Close menu"
                             >
-                                <X className="w-4 h-4" />
+                                <X aria-hidden="true" className="w-4 h-4" />
                             </button>
                         </div>
 

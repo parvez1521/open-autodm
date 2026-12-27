@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Search, Users, MessageCircle, Send, Image as ImageIcon, MousePointerClick, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useContacts, type ContactFromDB } from "@/hooks/useContacts";
+import { FormField } from "@/components/ui/FormField";
 
 /**
  * Contacts - every unique audience member captured through an automation:
@@ -92,16 +93,25 @@ export function ContactsList() {
         <div className="flex flex-col space-y-4 w-full animate-in fade-in duration-500">
             {/* Toolbar */}
             <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-card p-3 rounded-xl border border-border">
-                <div className="relative w-full sm:max-w-xs">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
-                        type="text"
-                        placeholder="Search username or automation…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="w-full bg-background border border-border/50 rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                    />
-                </div>
+                <FormField
+                    label="Search contacts by username or automation"
+                    srOnlyLabel
+                    className="relative w-full sm:max-w-xs"
+                >
+                    {(controlProps) => (
+                        <>
+                            <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <input
+                                {...controlProps}
+                                type="text"
+                                placeholder="Search username or automation…"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="w-full bg-background border border-border/50 rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                        </>
+                    )}
+                </FormField>
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                     <span className="text-xs font-semibold text-muted-foreground">
                         {filtered.length} contact{filtered.length !== 1 ? "s" : ""}
