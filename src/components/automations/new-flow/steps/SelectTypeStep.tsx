@@ -42,7 +42,7 @@ export function SelectTypeStep({ onSelect, selectedType }: SelectTypeStepProps) 
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: idx * 0.05 }}
                                 className={cn(
-                                    "relative group text-left p-4 rounded-xl border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                                    "relative group text-left p-4 rounded-xl border transition-colors",
                                     !type.available
                                         ? "opacity-50 cursor-not-allowed border-border"
                                         : "cursor-pointer bg-card border-border hover:border-foreground/25",

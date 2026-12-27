@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import { Loader2, MessageCircle, Send, Image as ImageIcon, Users, UserCheck, AlertTriangle, ChartNoAxesColumn } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/Select";
 import { useAnalytics } from "@/hooks/useAnalytics";
 import { useActiveAccount } from "@/hooks/useActiveAccount";
 
@@ -120,16 +121,16 @@ export default function AnalyticsPage() {
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <select
+                    <Select
                         value={automationId}
                         onChange={(e) => setAutomationId(e.target.value)}
-                        className="h-8 px-2.5 pr-7 text-[12.5px] font-medium bg-card border border-border rounded-lg outline-none focus:border-foreground/30 max-w-[220px] truncate"
+                        className="w-auto h-8 px-2.5 pr-7 text-[12.5px] font-medium bg-card max-w-[220px] truncate"
                     >
                         <option value="all">All automations</option>
                         {(data?.automations ?? []).map((a) => (
                             <option key={a.id} value={a.id}>{a.name}</option>
                         ))}
-                    </select>
+                    </Select>
                     <div className="inline-flex items-center bg-muted rounded-lg p-0.5">
                         {RANGES.map((r) => (
                             <button

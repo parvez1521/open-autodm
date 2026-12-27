@@ -62,8 +62,8 @@
   --destructive-foreground: #FFFFFF;
 
   --border: #E7E7EA;
-  --input: #E7E7EA;
-  --ring: #F97316;
+  --input: #76767F;
+  --ring: #C2410C;
 
   --radius: 0.625rem;
 }
@@ -95,7 +95,7 @@
   --destructive-foreground: #FFFFFF;
 
   --border: #232329;
-  --input: #232329;
+  --input: #6E6E7A;
   --ring: #F97316;
 }
 
@@ -109,6 +109,26 @@
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
   }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.keyword-tag-input:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.keyword-tag-input:has(button:focus-visible) {
+  outline: 0;
+}
+.keyword-tag-input input:focus-visible {
+  outline: 0;
 }
 
 /* The one warm thread - the Instagram sunset, used thin and sparingly */

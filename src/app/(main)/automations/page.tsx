@@ -50,7 +50,7 @@ export default function AutomationsPage() {
                             key={tab}
                             onClick={() => setActiveTab(tab)}
                             className={cn(
-                                "h-8 px-3.5 rounded-[7px] text-[13px] font-medium capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                                "h-8 px-3.5 rounded-[7px] text-[13px] font-medium capitalize transition-colors",
                                 activeTab === tab
                                     ? "bg-card text-foreground shadow-sm"
                                     : "text-muted-foreground hover:text-foreground"
@@ -63,7 +63,7 @@ export default function AutomationsPage() {
 
                 <button
                     onClick={() => { setEditingAutomation(null); setIsModalOpen(true); }}
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     New automation
