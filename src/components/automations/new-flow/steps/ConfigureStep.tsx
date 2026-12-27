@@ -21,8 +21,8 @@ function randomId() { return Math.random().toString(36).slice(2, 9); }
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 
-const inputCls = "w-full text-[13px] bg-background border border-border rounded-lg px-3 py-2 outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors";
-const textareaCls = "w-full text-[13px] bg-background border border-border rounded-lg px-3 py-2 outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors resize-none";
+const inputCls = "w-full text-[13px] bg-background border border-input rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors";
+const textareaCls = "w-full text-[13px] bg-background border border-input rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors resize-none";
 
 /* Per-type copy - the builder speaks the trigger's language */
 const TYPE_COPY: Record<string, {
@@ -65,8 +65,8 @@ function Toggle({ on, onChange, disabled }: { on: boolean; onChange: () => void;
             onClick={onChange}
             disabled={disabled}
             className={cn(
-                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-40 disabled:cursor-not-allowed",
-                on ? "bg-secondary" : "bg-muted-foreground/25"
+                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-40 disabled:cursor-not-allowed",
+                on ? "bg-secondary" : "bg-input"
             )}
         >
             <span className={cn(
@@ -146,7 +146,7 @@ function KeywordInput({ keywords, onChange, anyMode, onAnyModeChange, copy }: {
 
             {!anyMode && (
                 <div>
-                    <div className="flex flex-wrap gap-1.5 p-1.5 bg-background border border-border rounded-lg min-h-[40px] focus-within:border-foreground/30 transition-colors">
+                    <div className="flex flex-wrap gap-1.5 p-1.5 bg-background border border-input rounded-lg min-h-[40px] transition-colors">
                         {keywords.map(kw => (
                             <span key={kw} className="inline-flex items-center gap-1 bg-primary/10 text-primary text-[11.5px] font-semibold px-2 py-1 rounded-md">
                                 {kw}
@@ -161,7 +161,7 @@ function KeywordInput({ keywords, onChange, anyMode, onAnyModeChange, copy }: {
                             onKeyDown={onKeyDown}
                             onBlur={() => input.trim() && addKw(input)}
                             placeholder={keywords.length === 0 ? copy.keywordPlaceholder : "Add another…"}
-                            className="flex-1 min-w-[110px] bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/50 px-1 py-0.5"
+                            className="flex-1 min-w-[110px] bg-transparent text-[13px] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring placeholder:text-muted-foreground/50 px-1 py-0.5"
                         />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1">Separate with Enter or comma. Case-insensitive, whole-word match.</p>
@@ -461,7 +461,7 @@ export function ConfigureStep({ data, onUpdate, creatorProfilePicUrl }: Configur
                                     <span className="flex-1 text-[13px] text-foreground bg-muted/40 rounded-lg px-3 py-1.5 truncate">{r}</span>
                                     <button
                                         onClick={() => onUpdate({ customReplies: data.customReplies.filter((_, j) => j !== i) })}
-                                        className="opacity-0 group-hover:opacity-100 p-1.5 text-muted-foreground hover:text-destructive transition-all shrink-0"
+                                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded p-1.5 text-muted-foreground hover:text-destructive transition-all shrink-0"
                                     >
                                         <X className="w-3 h-3" />
                                     </button>

@@ -67,7 +67,7 @@ export function SelectPostStep({ onSelect, selectedPost, flowName, instagramAcco
                             placeholder="Search captions…"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full h-8 bg-muted/50 border border-border rounded-lg pl-8 pr-3 text-[13px] outline-none focus:border-foreground/30 transition-colors"
+                            className="w-full h-8 bg-muted/50 border border-input rounded-lg pl-8 pr-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors"
                         />
                     </div>
                 </div>
@@ -121,7 +121,7 @@ export function SelectPostStep({ onSelect, selectedPost, flowName, instagramAcco
                                             transition={{ delay: Math.min(idx * 0.03, 0.3) }}
                                             onClick={() => onSelect(post.id, flowName, thumbUrl ?? null, post.caption ?? "")}
                                             className={cn(
-                                                "group relative rounded-lg overflow-hidden cursor-pointer text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                                                "group relative rounded-lg overflow-hidden cursor-pointer text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                                 isSelected
                                                     ? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
                                                     : "ring-1 ring-border hover:ring-foreground/30"

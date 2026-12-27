@@ -123,7 +123,7 @@ export default function AnalyticsPage() {
                     <select
                         value={automationId}
                         onChange={(e) => setAutomationId(e.target.value)}
-                        className="h-8 px-2.5 pr-7 text-[12.5px] font-medium bg-card border border-border rounded-lg outline-none focus:border-foreground/30 max-w-[220px] truncate"
+                        className="h-8 px-2.5 pr-7 text-[12.5px] font-medium bg-card border border-input rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-w-[220px] truncate"
                     >
                         <option value="all">All automations</option>
                         {(data?.automations ?? []).map((a) => (

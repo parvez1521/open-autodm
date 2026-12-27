@@ -99,7 +99,7 @@ export function ContactsList() {
                         placeholder="Search username or automation…"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="w-full bg-background border border-border/50 rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                        className="w-full bg-background border border-input rounded-xl pl-9 pr-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     />
                 </div>
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">

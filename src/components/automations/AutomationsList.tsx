@@ -150,7 +150,7 @@ export function AutomationsList({ automations, isLoading, onToggle, onDelete, on
                                             role="switch"
                                             aria-checked={isActive}
                                             className={cn(
-                                                "relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                                                "relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                                 isActive ? "bg-secondary cursor-pointer" : "bg-muted cursor-not-allowed"
                                             )}
                                             title={isActive ? "Pause automation" : "Open edit to activate"}

@@ -74,7 +74,7 @@ export function AccountSwitcher({ isCollapsed }: { isCollapsed: boolean }) {
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 className={cn(
-                    "w-full flex items-center rounded-lg p-2 hover:bg-muted/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                    "w-full flex items-center rounded-lg p-2 hover:bg-muted/60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isCollapsed ? "justify-center" : "gap-2.5"
                 )}
                 title={isCollapsed ? (account ? `@${account.username}` : "Accounts") : undefined}

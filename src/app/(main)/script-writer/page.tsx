@@ -59,7 +59,7 @@ interface HistoryEntry {
 const HISTORY_KEY = "open-autodm:script-writer-history";
 
 const inputCls =
-  "w-full h-9 px-3 rounded-lg bg-background border border-border text-[13px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus:border-foreground/30 transition-colors";
+  "w-full h-9 px-3 rounded-lg bg-background border border-input text-[13px] text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors";
 const labelCls = "micro-label block mb-1.5";
 
 function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
@@ -312,7 +312,7 @@ export default function ScriptWriterPage() {
             type="button"
             onClick={onGenerate}
             disabled={!canGenerate}
-            className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
             {loading ? "Writing your script..." : "Generate script"}
