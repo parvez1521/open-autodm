@@ -88,7 +88,7 @@ function StepCard({
     );
 }
 
-const inputCls = "w-full h-9 text-[13px] font-mono bg-background border border-border rounded-lg px-3 outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors";
+const inputCls = "w-full h-9 text-[13px] font-mono bg-background border border-input rounded-lg px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors";
 
 export default function SetupPage() {
     const { data: setup, isLoading } = useSetupStatus();
@@ -214,7 +214,7 @@ export default function SetupPage() {
                     <button
                         onClick={handleSave}
                         disabled={saveMutation.isPending || !appId.trim() || !appSecret.trim()}
-                        className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                        className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                         {saveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
                         {saveMutation.isPending ? "Saving…" : "Save credentials"}

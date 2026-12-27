@@ -59,7 +59,7 @@ export default function DashboardPage() {
                 </div>
                 <Link
                     href="/automations"
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     New automation
@@ -79,7 +79,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Viral Script Writer promo */}
-            <Link href="/script-writer" className="block group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-xl">
+            <Link href="/script-writer" className="block group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded-xl">
                 <div className="relative overflow-hidden bg-card border border-primary/25 rounded-xl p-5">
                     <div className="flex items-start justify-between gap-4">
                         <div className="flex items-start gap-3.5 min-w-0">
@@ -110,7 +110,7 @@ export default function DashboardPage() {
                     </p>
                     <div className="space-y-1.5">
                         {checklist.map((item) => (
-                            <Link key={item.label} href={item.href} className="block group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-lg">
+                            <Link key={item.label} href={item.href} className="block group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded-lg">
                                 <div className={cn(
                                     "flex items-center justify-between h-10 px-3 rounded-lg border transition-colors",
                                     item.done

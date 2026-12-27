@@ -70,7 +70,7 @@ export function LoginForm() {
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="you@example.com"
-                            className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
+                            className="w-full h-10 px-3 text-[13.5px] bg-background border border-input rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors"
                         />
                     </div>
                     <div>
@@ -82,14 +82,14 @@ export function LoginForm() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="••••••••••••"
-                            className="w-full h-10 px-3 text-[13.5px] bg-background border border-border rounded-lg outline-none focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 transition-colors"
+                            className="w-full h-10 px-3 text-[13.5px] bg-background border border-input rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors"
                         />
                     </div>
 
                     <button
                         type="submit"
                         disabled={isLoading}
-                        className="flex items-center justify-center gap-2 w-full h-10 mt-1 text-[13.5px] font-semibold bg-foreground text-background rounded-lg hover:opacity-90 disabled:opacity-60 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                        className="flex items-center justify-center gap-2 w-full h-10 mt-1 text-[13.5px] font-semibold bg-foreground text-background rounded-lg hover:opacity-90 disabled:opacity-60 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                         {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
                         {isLoading ? "Signing in…" : "Sign in"}
