@@ -39,18 +39,30 @@ function stateSecret(): Uint8Array {
   return new TextEncoder().encode(`state:${getEnv().TOKEN_ENCRYPTION_KEY}`);
 }
 
-export async function signOAuthState(userId: string): Promise<string> {
-  return new SignJWT({ userId, nonce: randomToken(8) })
+export const OAUTH_NONCE_COOKIE = 'ig_oauth_nonce';
+export const OAUTH_NONCE_MAX_AGE_SECONDS = 600;
+
+export async function signOAuthState(userId: string): Promise<{ token: string; nonce: string }> {
+  const nonce = randomToken(16);
+  const token = await new SignJWT({ userId, nonce })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('10m')
     .sign(stateSecret());
+  return { token, nonce };
 }
 
-export async function verifyOAuthState(token: string): Promise<{ userId: string }> {
+export async function verifyOAuthState(token: string): Promise<{ userId: string; nonce: string }> {
   const { payload } = await jwtVerify(token, stateSecret());
-  if (typeof payload['userId'] !== 'string') throw new Error('Invalid state payload');
-  return { userId: payload['userId'] };
+  if (
+    typeof payload['userId'] !== 'string' ||
+    !payload['userId'] ||
+    typeof payload['nonce'] !== 'string' ||
+    !payload['nonce']
+  ) {
+    throw new Error('Invalid state payload');
+  }
+  return { userId: payload['userId'], nonce: payload['nonce'] };
 }
 
 // ── OAuth URL + token exchange ──────────────────────────────────────────────

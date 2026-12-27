@@ -1,22 +1,27 @@
 /**
  * GET /api/instagram/callback - Instagram redirects here after consent.
  *
- * Flow (identity comes exclusively from the signed state JWT - CSRF-safe):
- *   verify state → code → short-lived token → long-lived token (60d)
- *   → fetch profile → AES-256-GCM encrypt token → upsert instagram_accounts
+ * Flow (identity is verified against both the active session and the signed
+ * state JWT + HttpOnly nonce cookie - CSRF-safe):
+ *   verify session + state + nonce cookie → code → short-lived token
+ *   → long-lived token (60d) → fetch profile → verify account ownership
+ *   → AES-256-GCM encrypt token → insert/update instagram_accounts
  *   → subscribe account to webhook fields → redirect to /settings
  */
 
+import { NextResponse, type NextRequest } from 'next/server';
+import { getAuthenticatedUser } from '@/lib/auth';
 import { getMetaSettings } from '@/lib/settings';
 import { createServiceClient } from '@/lib/supabase/service';
 import {
+  OAUTH_NONCE_COOKIE,
   verifyOAuthState,
   exchangeCodeForToken,
   exchangeForLongLivedToken,
   getInstagramProfile,
 } from '@/lib/instagram/oauth';
 import { subscribeToWebhookFields } from '@/lib/instagram/api';
-import { encrypt } from '@/lib/crypto';
+import { encrypt, safeCompare } from '@/lib/crypto';
 import { getAppUrl, getEnv } from '@/lib/env';
 import { createLogger } from '@/lib/logger';
 import { debugLog } from '@/lib/debugLog';
@@ -27,10 +32,25 @@ export const maxDuration = 60;
 
 const logger = createLogger('oauth-callback');
 
-export async function GET(request: Request): Promise<Response> {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const appUrl = getAppUrl(request);
-  const settingsRedirect = (params: string): Response =>
-    Response.redirect(`${appUrl}/settings?${params}`, 302);
+  const settingsRedirect = (params: string): NextResponse => {
+    const response = NextResponse.redirect(`${appUrl}/settings?${params}`, 302);
+    response.cookies.set(OAUTH_NONCE_COOKIE, '', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/api/instagram/callback',
+      maxAge: 0,
+    });
+    return response;
+  };
+
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
+    logger.warn({}, 'OAuth callback missing authenticated session');
+    return settingsRedirect('instagram_error=state_mismatch');
+  }
 
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
@@ -45,13 +65,26 @@ export async function GET(request: Request): Promise<Response> {
     return settingsRedirect('instagram_error=invalid_callback');
   }
 
-  let userId: string;
+  let state: { userId: string; nonce: string };
   try {
-    ({ userId } = await verifyOAuthState(stateToken));
+    state = await verifyOAuthState(stateToken);
   } catch {
     logger.warn({}, 'OAuth state JWT verification failed');
     return settingsRedirect('instagram_error=state_mismatch');
   }
+
+  if (user.id !== state.userId) {
+    logger.warn({ sessionUserId: user.id, stateUserId: state.userId }, 'OAuth state user mismatch');
+    return settingsRedirect('instagram_error=state_mismatch');
+  }
+
+  const cookieNonce = request.cookies.get(OAUTH_NONCE_COOKIE)?.value;
+  if (!cookieNonce || !safeCompare(cookieNonce, state.nonce)) {
+    logger.warn({ userId: user.id }, 'OAuth state nonce cookie mismatch');
+    return settingsRedirect('instagram_error=state_mismatch');
+  }
+
+  const userId = user.id;
 
   const settings = await getMetaSettings();
   if (!settings) {
@@ -77,27 +110,58 @@ export async function GET(request: Request): Promise<Response> {
     // never hit a foreign-key violation.
     await db.from('profiles').upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
 
-    const { error } = await db.from('instagram_accounts').upsert(
-      {
+    const { data: existing, error: lookupError } = await db
+      .from('instagram_accounts')
+      .select('id, user_id')
+      .eq('instagram_user_id', profile.user_id)
+      .maybeSingle();
+
+    if (lookupError) {
+      throw lookupError;
+    }
+
+    if (existing && existing.user_id !== userId) {
+      logger.warn(
+        { userId, instagramUserId: profile.user_id },
+        'Instagram account already connected to another user'
+      );
+      return settingsRedirect('instagram_error=account_already_connected');
+    }
+
+    const accountFields = {
+      username: profile.username,
+      name: profile.name ?? null,
+      profile_picture_url: profile.profile_picture_url ?? null,
+      access_token_encrypted: encryptedToken,
+      token_expires_at: expiresAt.toISOString(),
+      is_active: true,
+      paused_until: null,
+      pause_reason: null,
+    };
+
+    if (existing) {
+      const { error } = await db
+        .from('instagram_accounts')
+        .update(accountFields)
+        .eq('id', existing.id)
+        .eq('user_id', userId);
+
+      if (error) {
+        throw error;
+      }
+    } else {
+      const { error } = await db.from('instagram_accounts').insert({
         user_id: userId,
         instagram_user_id: profile.user_id,
-        username: profile.username,
-        name: profile.name ?? null,
-        profile_picture_url: profile.profile_picture_url ?? null,
-        access_token_encrypted: encryptedToken,
-        token_expires_at: expiresAt.toISOString(),
-        is_active: true,
-        paused_until: null,
-        pause_reason: null,
-      },
-      { onConflict: 'instagram_user_id', ignoreDuplicates: false }
-    );
+        ...accountFields,
+      });
 
-    if (error) {
-      if (error.code === '23505') {
-        return settingsRedirect('instagram_error=account_already_connected');
+      if (error) {
+        if (error.code === '23505') {
+          return settingsRedirect('instagram_error=account_already_connected');
+        }
+        throw error;
       }
-      throw error;
     }
 
     // Per-account webhook subscription - without this NO events are delivered.
