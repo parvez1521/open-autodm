@@ -41,10 +41,7 @@ export async function GET(request: Request): Promise<Response> {
     return new Response(challenge ?? '', { status: 200 });
   }
 
-  debugLog('webhook', 'warn', 'webhook_verify', 'error', 'Webhook verification failed - token mismatch or setup incomplete', {
-    mode,
-    configured: !!settings,
-  });
+  logger.warn({ mode, configured: !!settings }, 'Webhook verification failed - token mismatch or setup incomplete');
   return Response.json({ error: 'Forbidden' }, { status: 403 });
 }
 
@@ -53,20 +50,15 @@ export async function POST(request: Request): Promise<Response> {
   const signature = request.headers.get('x-hub-signature-256');
   const rawBody = await request.text();
 
-  debugLog('webhook', 'info', 'webhook_received', 'processing', 'POST /api/webhook received from Meta', {
-    hasSignature: !!signature,
-    bytes: rawBody.length,
-  });
-
   if (!signature) {
-    debugLog('webhook', 'error', 'signature_check', 'error', 'Missing x-hub-signature-256 header', {});
+    logger.warn({}, 'Missing x-hub-signature-256 header - rejecting');
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
   const settings = await getMetaSettings();
   if (!settings) {
     // Setup wizard not completed - we cannot verify anything. Reject.
-    debugLog('webhook', 'error', 'signature_check', 'error', 'Meta credentials not configured - complete the Setup Wizard first', {});
+    logger.warn({}, 'Meta credentials not configured - complete the Setup Wizard first');
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
@@ -81,11 +73,12 @@ export async function POST(request: Request): Promise<Response> {
     safeCompare(signature, `sha256=${hmacSha256Hex(secret, bodyBuffer)}`)
   );
   if (!signatureValid) {
-    logger.warn({}, 'Webhook signature verification FAILED - rejecting');
-    debugLog('webhook', 'error', 'signature_check', 'error',
-      'HMAC-SHA256 signature mismatch - request rejected', {
+    logger.warn(
+      {
         hint: 'If this keeps happening on real events, add your Facebook App Secret in the Setup Wizard - some Meta apps sign webhooks with it instead of the Instagram app secret.',
-      });
+      },
+      'Webhook signature verification FAILED - rejecting'
+    );
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 

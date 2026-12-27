@@ -18,6 +18,10 @@ export function debugLog(
   message: string,
   metadata: Record<string, unknown> = {}
 ): void {
+  if (process.env['NEXT_PUBLIC_DEBUG'] !== 'true') {
+    return;
+  }
+
   void (async (): Promise<void> => {
     try {
       const db = createServiceClient();
