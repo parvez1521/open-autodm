@@ -13,7 +13,13 @@
 import { createServiceClient } from '@/lib/supabase/service';
 import { createLogger } from '@/lib/logger';
 import { debugLog } from '@/lib/debugLog';
-import { keywordMatches } from '@/lib/automation/keywordMatch';
+import {
+  compileKeywordMatcher,
+  getAutomationsForPost,
+  indexAutomationsByPostId,
+  type KeywordMatcher,
+  type PostAutomationIndex,
+} from '@/lib/automation/keywordMatch';
 import { enqueueJob } from '@/lib/automation/queue';
 import { recordContactInteraction } from '@/lib/automation/contacts';
 import type {
@@ -27,6 +33,23 @@ const logger = createLogger('webhook');
 
 /** Max event age accepted for processing: 24h window + 1h queue buffer. */
 const MAX_EVENT_AGE_MS = 25 * 60 * 60 * 1000;
+
+interface CommentAutomationRecord {
+  id: string;
+  post_id: string | null;
+  keywords: string[] | null;
+}
+
+interface CompiledDmAutomation {
+  id: string;
+  keywords: string[] | null;
+  matches: KeywordMatcher;
+}
+
+interface EntryAutomationCache {
+  commentIndex?: PostAutomationIndex<CommentAutomationRecord> | null;
+  dmAutomations: Partial<Record<'story_reply' | 'dm_reply', CompiledDmAutomation[] | null>>;
+}
 
 export async function processWebhookPayload(body: MetaWebhookBody): Promise<number> {
   if (body.object !== 'instagram') {
@@ -63,10 +86,18 @@ export async function processWebhookPayload(body: MetaWebhookBody): Promise<numb
       continue;
     }
 
+    const entryCache: EntryAutomationCache = { dmAutomations: {} };
+
     if (entry.changes?.length) {
       for (const change of entry.changes) {
         if (change.field === 'comments') {
-          enqueued += await processCommentEvent(igAccount.id as string, entry.id, change.value, entry.time);
+          enqueued += await processCommentEvent(
+            igAccount.id as string,
+            entry.id,
+            change.value,
+            entry.time,
+            entryCache
+          );
         } else {
           debugLog('webhook', 'info', 'change_field_ignored', 'skipped', `Ignoring change field "${change.field}"`, {
             field: change.field,
@@ -81,7 +112,7 @@ export async function processWebhookPayload(body: MetaWebhookBody): Promise<numb
 
     if (entry.messaging) {
       for (const messaging of entry.messaging) {
-        enqueued += await processDmEvent(igAccount.id as string, entry.id, messaging);
+        enqueued += await processDmEvent(igAccount.id as string, entry.id, messaging, entryCache);
       }
     }
   }
@@ -93,7 +124,8 @@ async function processCommentEvent(
   instagramAccountId: string,
   igAccountIgsid: string,
   comment: MetaCommentChangeValue,
-  entryTime: number
+  entryTime: number,
+  entryCache: EntryAutomationCache
 ): Promise<number> {
   // Only top-level comments trigger - replies are ignored (incl. our own replies)
   if (comment.parent_id) {
@@ -126,38 +158,49 @@ async function processCommentEvent(
     return 0;
   }
 
-  const db = createServiceClient();
-  const { data: automations, error } = await db
-    .from('automations')
-    .select('id, post_id, keywords')
-    .eq('instagram_account_id', instagramAccountId)
-    .eq('type', 'comment_dm')
-    .eq('is_active', true);
+  let commentIndex = entryCache.commentIndex;
+  if (commentIndex === undefined) {
+    const db = createServiceClient();
+    const { data: automations, error } = await db
+      .from('automations')
+      .select('id, post_id, keywords')
+      .eq('instagram_account_id', instagramAccountId)
+      .eq('type', 'comment_dm')
+      .eq('is_active', true);
 
-  if (error) {
-    debugLog('webhook', 'error', 'automations_fetch', 'error', `DB error fetching automations: ${error.message}`, {});
-    return 0;
-  }
-  if (!automations?.length) {
+    if (error) {
+      debugLog('webhook', 'error', 'automations_fetch', 'error', `DB error fetching automations: ${error.message}`, {});
+      return 0;
+    }
+    if (!automations?.length) {
+      entryCache.commentIndex = null;
+      debugLog('webhook', 'info', 'automations_fetch', 'skipped', 'No active comment_dm automations for this account', {});
+      return 0;
+    }
+
+    debugLog('webhook', 'info', 'automations_fetch', 'ok', `Checking ${automations.length} active automation(s)`, {
+      automationIds: automations.map((a) => a.id),
+    });
+
+    const records: CommentAutomationRecord[] = automations.map((a) => ({
+      id: a.id as string,
+      post_id: (a.post_id as string | null) ?? null,
+      keywords: (a.keywords as string[] | null) ?? null,
+    }));
+    commentIndex = indexAutomationsByPostId(records);
+    entryCache.commentIndex = commentIndex;
+  } else if (commentIndex === null) {
     debugLog('webhook', 'info', 'automations_fetch', 'skipped', 'No active comment_dm automations for this account', {});
     return 0;
   }
 
-  debugLog('webhook', 'info', 'automations_fetch', 'ok', `Checking ${automations.length} active automation(s)`, {
-    automationIds: automations.map((a) => a.id),
-  });
+  const candidates = getAutomationsForPost(commentIndex, comment.media.id);
+  const normalizedCommentText = comment.text.toLowerCase();
 
   let enqueued = 0;
   let capturedAutomationId: string | null = null;
-  for (const automation of automations) {
-    if (automation.post_id && automation.post_id !== comment.media.id) {
-      debugLog('webhook', 'info', 'post_filter', 'skipped', `Automation ${automation.id}: different post`, {
-        automationId: automation.id,
-      });
-      continue;
-    }
-
-    if (!keywordMatches(comment.text, automation.keywords as string[] | null)) {
+  for (const { automation, matches } of candidates) {
+    if (!matches(normalizedCommentText)) {
       debugLog('webhook', 'info', 'keyword_match', 'skipped', `Automation ${automation.id}: no keyword match`, {
         automationId: automation.id,
         keywords: automation.keywords ?? null,
@@ -170,7 +213,7 @@ async function processCommentEvent(
     });
 
     const payload: AutoDmJobPayload = {
-      automationId: automation.id as string,
+      automationId: automation.id,
       instagramAccountId,
       igAccountIgsid,
       triggerType: 'comment',
@@ -186,7 +229,7 @@ async function processCommentEvent(
     const jobId = await enqueueJob('auto_dm', payload, `event_${automation.id}_${comment.id}`);
     if (jobId) {
       enqueued += 1;
-      capturedAutomationId = capturedAutomationId ?? (automation.id as string);
+      capturedAutomationId = capturedAutomationId ?? automation.id;
       debugLog('webhook', 'info', 'job_enqueued', 'ok', `AutoDM job enqueued - ${jobId}`, { jobId });
     }
   }
@@ -206,7 +249,8 @@ async function processCommentEvent(
 async function processDmEvent(
   instagramAccountId: string,
   igAccountIgsid: string,
-  messaging: MetaWebhookMessaging
+  messaging: MetaWebhookMessaging,
+  entryCache: EntryAutomationCache
 ): Promise<number> {
   // Filter echoes (our own sends), read receipts, delivery receipts
   if (messaging.message?.is_echo || messaging.read || messaging.delivery) {
@@ -324,26 +368,45 @@ async function processDmEvent(
     });
   }
 
-  const { data: automations, error } = await db
-    .from('automations')
-    .select('id, keywords')
-    .eq('instagram_account_id', instagramAccountId)
-    .eq('type', automationType)
-    .eq('is_active', true);
+  let compiledAutomations = entryCache.dmAutomations[automationType];
+  if (compiledAutomations === undefined) {
+    const { data: automations, error } = await db
+      .from('automations')
+      .select('id, keywords')
+      .eq('instagram_account_id', instagramAccountId)
+      .eq('type', automationType)
+      .eq('is_active', true);
 
-  if (error) {
-    debugLog('webhook', 'error', 'automations_fetch', 'error', `DB error fetching ${automationType} automations: ${error.message}`, {});
-    return 0;
-  }
-  if (!automations?.length) {
+    if (error) {
+      debugLog('webhook', 'error', 'automations_fetch', 'error', `DB error fetching ${automationType} automations: ${error.message}`, {});
+      return 0;
+    }
+    if (!automations?.length) {
+      entryCache.dmAutomations[automationType] = null;
+      debugLog('webhook', 'info', 'automations_fetch', 'skipped', `No active ${automationType} automations`, {});
+      return 0;
+    }
+
+    compiledAutomations = automations.map((a) => {
+      const keywords = (a.keywords as string[] | null) ?? null;
+      return {
+        id: a.id as string,
+        keywords,
+        matches: compileKeywordMatcher(keywords),
+      };
+    });
+    entryCache.dmAutomations[automationType] = compiledAutomations;
+  } else if (compiledAutomations === null) {
     debugLog('webhook', 'info', 'automations_fetch', 'skipped', `No active ${automationType} automations`, {});
     return 0;
   }
 
+  const normalizedMessageText = message.text.toLowerCase();
+
   let enqueued = 0;
   let capturedAutomationId: string | null = null;
-  for (const automation of automations) {
-    if (!keywordMatches(message.text, automation.keywords as string[] | null)) {
+  for (const automation of compiledAutomations) {
+    if (!automation.matches(normalizedMessageText)) {
       debugLog('webhook', 'info', 'keyword_match', 'skipped', `${automationType} ${automation.id}: no keyword match`, {
         automationId: automation.id,
       });
@@ -355,7 +418,7 @@ async function processDmEvent(
     });
 
     const payload: AutoDmJobPayload = {
-      automationId: automation.id as string,
+      automationId: automation.id,
       instagramAccountId,
       igAccountIgsid,
       triggerType,
@@ -370,7 +433,7 @@ async function processDmEvent(
     const jobId = await enqueueJob('auto_dm', payload, `event_${automation.id}_${message.mid}`);
     if (jobId) {
       enqueued += 1;
-      capturedAutomationId = capturedAutomationId ?? (automation.id as string);
+      capturedAutomationId = capturedAutomationId ?? automation.id;
     }
   }
 
@@ -383,7 +446,7 @@ async function processDmEvent(
     });
   }
 
-  if (enqueued === 0 && automations.length > 0) {
+  if (enqueued === 0 && compiledAutomations.length > 0) {
     logger.debug({ senderId: messaging.sender.id, automationType }, 'Message matched no automations');
   }
   return enqueued;
