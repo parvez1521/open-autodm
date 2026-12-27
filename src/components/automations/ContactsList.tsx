@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Search, Users, MessageCircle, Send, Image as ImageIcon, MousePointerClick, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StatusBadge, type StatusBadgeTone } from "@/components/ui/StatusBadge";
 import { useContacts, type ContactFromDB } from "@/hooks/useContacts";
 
 /**
@@ -13,11 +14,11 @@ import { useContacts, type ContactFromDB } from "@/hooks/useContacts";
  * profile API as the engine interacts with them.
  */
 
-const TRIGGER_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; className: string }> = {
-    comment: { label: "Comment", icon: MessageCircle, className: "bg-[#F97316]/10 text-[#F97316] border-[#F97316]/20" },
-    dm: { label: "DM Keyword", icon: Send, className: "bg-blue-500/10 text-blue-500 border-blue-500/20" },
-    story_reply: { label: "Story Reply", icon: ImageIcon, className: "bg-green-500/10 text-green-500 border-green-500/20" },
-    button: { label: "Button Tap", icon: MousePointerClick, className: "bg-purple-500/10 text-purple-400 border-purple-500/20" },
+const TRIGGER_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; tone: StatusBadgeTone }> = {
+    comment: { label: "Comment", icon: MessageCircle, tone: "primary" },
+    dm: { label: "DM Keyword", icon: Send, tone: "info" },
+    story_reply: { label: "Story Reply", icon: ImageIcon, tone: "success" },
+    button: { label: "Button Tap", icon: MousePointerClick, tone: "purple" },
 };
 
 const AVATAR_GRADIENTS = [
@@ -36,12 +37,12 @@ function avatarGradient(seed: string): string {
 
 function relationshipBadge(contact: ContactFromDB) {
     if (contact.follows_business === true) {
-        return <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border bg-green-500/10 text-green-500 border-green-500/20">Follows You</span>;
+        return <StatusBadge tone="success" size="sm" className="font-bold uppercase tracking-wider">Follows You</StatusBadge>;
     }
     if (contact.follows_business === false) {
-        return <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border bg-amber-500/10 text-amber-500 border-amber-500/20">Not Following</span>;
+        return <StatusBadge tone="warning" size="sm" className="font-bold uppercase tracking-wider">Not Following</StatusBadge>;
     }
-    return <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border bg-muted/40 text-muted-foreground border-border/50">Unknown</span>;
+    return <StatusBadge tone="neutral" size="sm" className="font-bold uppercase tracking-wider">Unknown</StatusBadge>;
 }
 
 function formatDate(iso: string): string {
@@ -158,10 +159,10 @@ export function ContactsList() {
                                     <td className="px-5 py-3">{relationshipBadge(contact)}</td>
                                     <td className="px-5 py-3">
                                         {trigger ? (
-                                            <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border", trigger.className)}>
+                                            <StatusBadge tone={trigger.tone} size="sm" className="font-bold uppercase tracking-wider">
                                                 <TriggerIcon className="w-3 h-3" />
                                                 {trigger.label}
-                                            </span>
+                                            </StatusBadge>
                                         ) : (
                                             <span className="text-muted-foreground text-xs">-</span>
                                         )}

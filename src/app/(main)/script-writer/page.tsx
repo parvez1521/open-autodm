@@ -197,7 +197,7 @@ export default function ScriptWriterPage() {
               <span className={cn("w-1.5 h-1.5 rounded-full", status.groq || status.workersAiRest ? "bg-secondary" : "bg-muted-foreground/50")} />
               {status.workersAiRest ? "Workers AI ready" : status.groq ? "Groq ready" : "Workers AI binding / Groq"}
             </span>
-            <span className="text-[11px] text-muted-foreground/70">Groq: {status.groq ? "configured" : "not set"} · Workers AI REST: {status.workersAiRest ? "configured" : "not set"}</span>
+            <span className="text-[11px] text-muted-foreground">Groq: {status.groq ? "configured" : "not set"} · Workers AI REST: {status.workersAiRest ? "configured" : "not set"}</span>
           </div>
         )}
       </div>
@@ -317,7 +317,7 @@ export default function ScriptWriterPage() {
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
             {loading ? "Writing your script..." : "Generate script"}
           </button>
-          <p className="text-[11.5px] text-muted-foreground/80 leading-relaxed">
+          <p className="text-[11.5px] text-muted-foreground leading-relaxed">
             Free tier: roughly 80 scripts/day on Workers AI (70B) before the daily
             allocation resets. Review facts and prices before you film - AI can be wrong.
           </p>

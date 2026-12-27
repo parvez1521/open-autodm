@@ -27,6 +27,7 @@ import {
     UserCheck,
     Webhook,
 } from "lucide-react";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 const IG_GRADIENT = "linear-gradient(90deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)";
 const STEP_MS = [3400, 4000, 4200, 3800];
@@ -129,13 +130,17 @@ function Scene({ step }: { step: number }) {
                             initial={{ opacity: 0, scale: 0.8 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ delay: 1.6 }}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-500"
+                            className="inline-flex"
                         >
-                            <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> Trigger Match
+                            <StatusBadge tone="success" className="text-xs font-medium">
+                                <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> Trigger Match
+                            </StatusBadge>
                         </motion.span>
                     </div>
                     <p className="mt-1.5 text-sm text-foreground">
-                        <span className="rounded bg-primary/15 px-1 font-semibold text-primary">GUIDE</span>{" "}
+                        <StatusBadge tone="primary" className="rounded px-1.5 py-0.5 text-xs font-semibold">
+                            GUIDE
+                        </StatusBadge>{" "}
                         please! Looking forward to this.
                     </p>
                 </motion.div>
@@ -159,7 +164,7 @@ function Scene({ step }: { step: number }) {
                             initial={{ scale: 0 }}
                             animate={{ scale: 1 }}
                             transition={{ delay: 0.6 + i * 0.85, type: "spring", stiffness: 400, damping: 18 }}
-                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500"
+                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-status-success-border bg-status-success-bg text-status-success-fg"
                         >
                             <Check className="h-3 w-3" strokeWidth={3} />
                         </motion.span>
@@ -171,7 +176,7 @@ function Scene({ step }: { step: number }) {
     if (step === 2) {
         return (
             <div className="flex h-full flex-col gap-3">
-                <div className="rounded-xl border border-border bg-background p-4 opacity-70">
+                <div className="rounded-xl border border-border bg-background p-4">
                     <span className="text-sm font-semibold text-foreground">@alex_dev</span>
                     <p className="mt-1.5 text-sm text-muted-foreground">GUIDE please! Looking forward to this.</p>
                 </div>
@@ -229,9 +234,9 @@ function Scene({ step }: { step: number }) {
                         <span className="block text-[11px] text-muted-foreground">Tap to download</span>
                     </span>
                 </div>
-                <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] text-emerald-500">
+                <StatusBadge tone="success" className="mt-2.5 text-[11px] font-medium">
                     <Check className="h-3 w-3" strokeWidth={3} /> Delivered
-                </span>
+                </StatusBadge>
             </motion.div>
         </div>
     );
@@ -288,13 +293,13 @@ export function PipelineShowcase() {
                 <span className="truncate font-mono text-xs text-muted-foreground">
                     open-autoDM {"//"} Automation Execution Pipeline
                 </span>
-                <span className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-500">
+                <StatusBadge tone="success" size="sm" className="ml-auto gap-2 font-mono text-[11px] font-medium">
                     <span className="relative flex h-1.5 w-1.5">
-                        <span className="absolute h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="absolute h-full w-full animate-ping rounded-full bg-status-success-fg opacity-60" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-status-success-fg" />
                     </span>
                     Traffic Guard Active
-                </span>
+                </StatusBadge>
             </div>
 
             {/* Step rail */}
@@ -355,9 +360,9 @@ export function PipelineShowcase() {
                             exit={{ opacity: 0, y: -8 }}
                             transition={{ duration: 0.3 }}
                         >
-                            <span className="inline-block rounded-md bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-medium text-primary">
+                            <StatusBadge tone="primary" size="sm" className="font-mono text-[11px] font-medium">
                                 {active.tag}
-                            </span>
+                            </StatusBadge>
                             <h3 className="mt-4 font-heading text-3xl font-semibold tracking-tight text-foreground">
                                 {active.title}
                             </h3>
@@ -368,10 +373,12 @@ export function PipelineShowcase() {
                                 initial={{ opacity: 0, y: 6 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: 0.55 }}
-                                className="mt-6 inline-flex items-center gap-2 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 font-mono text-xs text-emerald-500"
+                                className="mt-6 inline-flex"
                             >
-                                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                                {active.chip}
+                                <StatusBadge tone="success" size="sm" className="gap-2 px-3 py-2 font-mono text-xs font-medium">
+                                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                    {active.chip}
+                                </StatusBadge>
                             </motion.span>
                         </motion.div>
                     </AnimatePresence>

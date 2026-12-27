@@ -80,7 +80,7 @@ export function SelectPostStep({ onSelect, selectedPost, flowName, instagramAcco
                         <div className="flex flex-col items-center justify-center p-12 text-center border border-border border-dashed rounded-xl">
                             <Instagram className="w-7 h-7 text-muted-foreground/30 mb-3" />
                             <p className="text-[13px] text-muted-foreground font-medium">No Instagram account connected.</p>
-                            <p className="text-[12px] text-muted-foreground/70 mt-1">
+                            <p className="text-[12px] text-muted-foreground mt-1">
                                 Connect your account in Settings first.
                             </p>
                         </div>

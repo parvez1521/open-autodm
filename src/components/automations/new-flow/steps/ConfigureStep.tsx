@@ -207,7 +207,7 @@ function CardEditor({ res, onUpdate }: { res: DMResponse; onUpdate: (p: Partial<
                     <label className="flex flex-col items-center justify-center h-24 cursor-pointer hover:bg-muted/40 transition-colors gap-1.5">
                         <ImageIcon className="w-5 h-5 text-muted-foreground/40" />
                         <span className="text-[12px] text-muted-foreground font-medium">Upload an image</span>
-                        <span className="text-[10px] text-muted-foreground/60">Max 2 MB · JPG, PNG, WebP</span>
+                        <span className="text-[10px] text-muted-foreground">Max 2 MB · JPG, PNG, WebP</span>
                         <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                             onChange={e => handleFile(e.target.files?.[0])} />
                     </label>

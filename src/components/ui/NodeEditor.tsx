@@ -162,7 +162,7 @@ export function NodeEditor() {
             </motion.div>
 
             {/* Hint Text */}
-            <div className="absolute bottom-2 right-4 text-[9px] uppercase tracking-widest text-muted-foreground/60 font-mono pointer-events-none">
+            <div className="absolute bottom-2 right-4 text-[9px] uppercase tracking-widest text-muted-foreground font-mono pointer-events-none">
                 Drag Any Node
             </div>
         </div>
