@@ -27,6 +27,32 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  --color-status-primary-bg: var(--status-primary-bg);
+  --color-status-primary-fg: var(--status-primary-fg);
+  --color-status-primary-border: var(--status-primary-border);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-fg: var(--status-info-fg);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-fg: var(--status-success-fg);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-fg: var(--status-warning-fg);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-purple-bg: var(--status-purple-bg);
+  --color-status-purple-fg: var(--status-purple-fg);
+  --color-status-purple-border: var(--status-purple-border);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-fg: var(--status-neutral-fg);
+  --color-status-neutral-border: var(--status-neutral-border);
+
+  --color-console-surface: var(--console-surface);
+  --color-console-surface-header: var(--console-surface-header);
+  --color-console-border: var(--console-border);
+  --color-console-fg: var(--console-fg);
+  --color-console-fg-muted: var(--console-fg-muted);
+  --color-console-fg-subtle: var(--console-fg-subtle);
+
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-heading: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 
@@ -46,10 +72,10 @@
   --popover: #FFFFFF;
   --popover-foreground: #121215;
 
-  --primary: #F97316;
+  --primary: #C2410C;
   --primary-foreground: #FFFFFF;
 
-  --secondary: #16A34A;
+  --secondary: #15803D;
   --secondary-foreground: #FFFFFF;
 
   --muted: #F1F1F3;
@@ -63,7 +89,40 @@
 
   --border: #E7E7EA;
   --input: #E7E7EA;
-  --ring: #F97316;
+  --ring: #C2410C;
+
+  /* Semantic status token pairs (WCAG 2.2 AA >= 4.5:1 text contrast on light surfaces) */
+  --status-primary-bg: #FFF7ED;
+  --status-primary-fg: #9A3412;
+  --status-primary-border: #FDBA74;
+
+  --status-info-bg: #EFF6FF;
+  --status-info-fg: #1D4ED8;
+  --status-info-border: #93C5FD;
+
+  --status-success-bg: #F0FDF4;
+  --status-success-fg: #15803D;
+  --status-success-border: #86EFAC;
+
+  --status-warning-bg: #FFFBEB;
+  --status-warning-fg: #B45309;
+  --status-warning-border: #FCD34D;
+
+  --status-purple-bg: #FAF5FF;
+  --status-purple-fg: #7E22CE;
+  --status-purple-border: #D8B4FE;
+
+  --status-neutral-bg: #F4F4F5;
+  --status-neutral-fg: #52525B;
+  --status-neutral-border: #D4D4D8;
+
+  /* Always-dark debug console surface tokens (6.91:1 to 10.46:1) */
+  --console-surface: #09090B;
+  --console-surface-header: #18181B;
+  --console-border: rgba(63, 63, 70, 0.6);
+  --console-fg: #E4E4E7;
+  --console-fg-muted: #A1A1AA;
+  --console-fg-subtle: #D4D4D8;
 
   --radius: 0.625rem;
 }
@@ -80,7 +139,7 @@
   --popover-foreground: #F3F3F5;
 
   --primary: #F97316;
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #0A0A0B;
 
   --secondary: #22C55E;
   --secondary-foreground: #0A0A0B;
@@ -91,12 +150,40 @@
   --accent: #17171B;
   --accent-foreground: #F3F3F5;
 
-  --destructive: #EF4444;
+  --destructive: #DC2626;
   --destructive-foreground: #FFFFFF;
 
   --border: #232329;
   --input: #232329;
   --ring: #F97316;
+}
+
+.dark,
+.console-surface {
+  /* Semantic status token pairs for dark surfaces (WCAG 2.2 AA >= 5.7:1) */
+  --status-primary-bg: rgba(249, 115, 22, 0.14);
+  --status-primary-fg: #FB923C;
+  --status-primary-border: rgba(249, 115, 22, 0.30);
+
+  --status-info-bg: rgba(59, 130, 246, 0.14);
+  --status-info-fg: #60A5FA;
+  --status-info-border: rgba(59, 130, 246, 0.30);
+
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-success-fg: #34D399;
+  --status-success-border: rgba(16, 185, 129, 0.30);
+
+  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-fg: #FBBF24;
+  --status-warning-border: rgba(245, 158, 11, 0.30);
+
+  --status-purple-bg: rgba(168, 85, 247, 0.14);
+  --status-purple-fg: #C084FC;
+  --status-purple-border: rgba(168, 85, 247, 0.30);
+
+  --status-neutral-bg: rgba(63, 63, 70, 0.30);
+  --status-neutral-fg: #D4D4D8;
+  --status-neutral-border: rgba(113, 113, 122, 0.45);
 }
 
 @layer base {

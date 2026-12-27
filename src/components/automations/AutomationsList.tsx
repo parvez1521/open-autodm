@@ -4,12 +4,13 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, Send, Image as ImageIcon, Clock, Sparkles, Pencil, Layers, Instagram, AlertTriangle, Trash2, X, MousePointerClick } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StatusBadge, STATUS_TONE_CLASSES, type StatusBadgeTone } from "@/components/ui/StatusBadge";
 import type { AutomationFromDB } from "@/hooks/useAutomations";
 
-const TYPE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; className: string }> = {
-    comment_dm: { label: "Comment → DM", icon: MessageCircle, className: "bg-[#F97316]/10 text-[#F97316]" },
-    dm_reply: { label: "DM Reply", icon: Send, className: "bg-blue-500/10 text-blue-500" },
-    story_reply: { label: "Story Reply", icon: ImageIcon, className: "bg-emerald-500/10 text-emerald-500" },
+const TYPE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; tone: StatusBadgeTone }> = {
+    comment_dm: { label: "Comment → DM", icon: MessageCircle, tone: "primary" },
+    dm_reply: { label: "DM Reply", icon: Send, tone: "info" },
+    story_reply: { label: "Story Reply", icon: ImageIcon, tone: "success" },
 };
 
 function triggerDescription(automation: AutomationFromDB): string {
@@ -67,7 +68,7 @@ export function AutomationsList({ automations, isLoading, onToggle, onDelete, on
 
             {automations.map((automation, idx) => {
                 const isActive = automation.is_active;
-                const typeConfig = TYPE_CONFIG[automation.type] ?? { label: automation.type, icon: MessageCircle, className: "bg-muted text-muted-foreground" };
+                const typeConfig = TYPE_CONFIG[automation.type] ?? { label: automation.type, icon: MessageCircle, tone: "neutral" as StatusBadgeTone };
                 const TypeIcon = typeConfig.icon;
                 const isConfirmingDelete = confirmDeleteId === automation.id;
                 const hasPost = !!automation.post_id;
@@ -89,7 +90,7 @@ export function AutomationsList({ automations, isLoading, onToggle, onDelete, on
                             <div className="flex items-center gap-3 flex-1 min-w-0">
                                 <div className="shrink-0">
                                     {automation.type !== "comment_dm" ? (
-                                        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", typeConfig.className)}>
+                                        <div className={cn("w-10 h-10 rounded-lg border flex items-center justify-center", STATUS_TONE_CLASSES[typeConfig.tone])}>
                                             <TypeIcon className="w-4 h-4" />
                                         </div>
                                     ) : hasPost && thumbUrl ? (
@@ -112,9 +113,9 @@ export function AutomationsList({ automations, isLoading, onToggle, onDelete, on
                                         <h3 className="text-[13.5px] font-semibold text-foreground leading-tight truncate">
                                             {automation.name}
                                         </h3>
-                                        <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0", typeConfig.className)}>
+                                        <StatusBadge tone={typeConfig.tone} className="rounded">
                                             {typeConfig.label}
-                                        </span>
+                                        </StatusBadge>
                                     </div>
                                     <div className="flex items-center text-[12px] text-muted-foreground gap-3 min-w-0">
                                         <span className="flex items-center gap-1 truncate">

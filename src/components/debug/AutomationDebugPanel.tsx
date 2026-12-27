@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { apiClient } from "@/lib/api/client";
 import { ChevronDown, ChevronUp, Trash2, RefreshCw, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface DebugEvent {
   id: string;
@@ -58,7 +59,7 @@ function MetadataBlock({ metadata }: { metadata: Record<string, unknown> }) {
     <div className="mt-1">
       <button
         onClick={() => setOpen(v => !v)}
-        className="text-[10px] text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-0.5"
+        className="text-[10px] text-console-fg-muted hover:text-console-fg-subtle transition-colors flex items-center gap-0.5"
       >
         {open ? <ChevronUp className="w-2.5 h-2.5" /> : <ChevronDown className="w-2.5 h-2.5" />}
         {open ? "hide" : `${keys.length} field${keys.length !== 1 ? "s" : ""}`}
@@ -141,42 +142,44 @@ function DebugPanelInner(): React.ReactElement {
   };
 
   return (
-    <div className="w-full rounded-2xl overflow-hidden border border-zinc-700/60 bg-zinc-950 shadow-2xl font-mono text-sm">
+    <div className="console-surface w-full rounded-2xl overflow-hidden border border-console-border bg-console-surface shadow-2xl font-mono text-sm">
 
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-zinc-900 border-b border-zinc-700/60">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-console-surface-header border-b border-console-border">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsCollapsed(v => !v)}
-            className="flex items-center gap-2 text-zinc-300 hover:text-white transition-colors"
+            className="flex items-center gap-2 text-console-fg-subtle hover:text-white transition-colors"
           >
             {isCollapsed
               ? <ChevronDown className="w-3.5 h-3.5" />
               : <ChevronUp   className="w-3.5 h-3.5" />
             }
-            <span className="text-xs font-bold tracking-widest uppercase text-zinc-400">
+            <span className="text-xs font-bold tracking-widest uppercase text-console-fg-muted">
               Automation Debug Log
             </span>
           </button>
 
           {/* Live indicator */}
           <button
+            type="button"
             onClick={() => setIsLive(v => !v)}
-            className={cn(
-              "flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors",
-              isLive
-                ? "text-emerald-400 bg-emerald-400/10 border-emerald-400/20"
-                : "text-zinc-500 bg-zinc-700/30 border-zinc-600/30"
-            )}
+            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Circle
-              className={cn("w-2 h-2 fill-current", isLive && "animate-pulse")}
-            />
-            {isLive ? "LIVE" : "PAUSED"}
+            <StatusBadge
+              tone={isLive ? "success" : "neutral"}
+              shape="pill"
+              className="gap-1.5 px-2 py-0.5 font-bold transition-colors"
+            >
+              <Circle
+                className={cn("w-2 h-2 fill-current", isLive && "animate-pulse")}
+              />
+              {isLive ? "LIVE" : "PAUSED"}
+            </StatusBadge>
           </button>
 
           {!isCollapsed && (
-            <span className="text-[10px] text-zinc-600">
+            <span className="text-[10px] text-console-fg-muted">
               {events.length} event{events.length !== 1 ? "s" : ""}
               {lastUpdated && ` · ${formatTime(lastUpdated.toISOString())}`}
             </span>
@@ -187,7 +190,7 @@ function DebugPanelInner(): React.ReactElement {
           <div className="flex items-center gap-1">
             <button
               onClick={() => { void fetchEvents(); }}
-              className="p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700/40 rounded-lg transition-colors"
+              className="p-1.5 text-console-fg-muted hover:text-console-fg hover:bg-zinc-700/40 rounded-lg transition-colors"
               title="Refresh now"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -195,7 +198,7 @@ function DebugPanelInner(): React.ReactElement {
             <button
               onClick={() => { void handleClear(); }}
               disabled={isClearing || events.length === 0}
-              className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors disabled:opacity-30"
+              className="p-1.5 text-console-fg-muted hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors disabled:opacity-30"
               title="Clear all events"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -219,9 +222,9 @@ function DebugPanelInner(): React.ReactElement {
           )}
 
           {events.length === 0 && !error && (
-            <div className="flex flex-col items-center justify-center h-full text-zinc-600 text-xs py-8 text-center">
+            <div className="flex flex-col items-center justify-center h-full text-console-fg-muted text-xs py-8 text-center">
               <p>No events yet.</p>
-              <p className="mt-1 text-zinc-700">
+              <p className="mt-1 text-console-fg-muted">
                 Comment on a post connected to an active automation to see events flow here.
               </p>
             </div>
@@ -234,7 +237,7 @@ function DebugPanelInner(): React.ReactElement {
             >
               <div className="flex items-start gap-2 flex-wrap">
                 {/* Timestamp */}
-                <span className="text-[10px] text-zinc-600 shrink-0 mt-px w-[68px]">
+                <span className="text-[10px] text-console-fg-muted shrink-0 mt-px w-[68px]">
                   {formatTime(event.created_at)}
                 </span>
 
