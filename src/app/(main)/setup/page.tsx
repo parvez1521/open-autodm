@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { useSetupStatus, useSaveSetup } from "@/hooks/useSetup";
 import { cn } from "@/lib/utils";
+import { FormField } from "@/components/ui/FormField";
+import { IconButton } from "@/components/ui/IconButton";
 
 function CopyField({ label, value }: { label: string; value: string }) {
     const [copied, setCopied] = useState(false);
@@ -27,18 +29,18 @@ function CopyField({ label, value }: { label: string; value: string }) {
     };
     return (
         <div>
-            <label className="micro-label block mb-1">{label}</label>
+            <span className="micro-label block mb-1">{label}</span>
             <div className="flex items-center gap-1.5">
                 <code className="flex-1 text-[12px] font-mono bg-muted/60 border border-border rounded-lg px-3 py-2 break-all select-all">
                     {value}
                 </code>
-                <button
+                <IconButton
+                    label={copied ? `${label} copied` : `Copy ${label}`}
                     onClick={copy}
                     className="w-8 h-8 flex items-center justify-center rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                    title="Copy"
                 >
                     {copied ? <Check className="w-3.5 h-3.5 text-secondary" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
+                </IconButton>
             </div>
         </div>
     );
@@ -173,17 +175,19 @@ export default function SetupPage() {
                     </div>
                 )}
                 <div className="space-y-3">
-                    <div>
-                        <label className="micro-label block mb-1">Instagram app ID</label>
+                    <FormField label="Instagram app ID" required>
                         <input
                             value={appId}
                             onChange={(e) => setAppId(e.target.value)}
                             placeholder={setup?.metaAppId ?? "e.g. 1234567890123456"}
                             className={inputCls}
                         />
-                    </div>
-                    <div>
-                        <label className="micro-label block mb-1">Instagram app secret</label>
+                    </FormField>
+                    <FormField
+                        label="Instagram app secret"
+                        required
+                        helperText="Encrypted before it touches the database. Never logged, never shown again."
+                    >
                         <input
                             type="password"
                             value={appSecret}
@@ -191,12 +195,16 @@ export default function SetupPage() {
                             placeholder="32-character hex secret"
                             className={inputCls}
                         />
-                        <p className="text-[11px] text-muted-foreground mt-1">
-                            Encrypted before it touches the database. Never logged, never shown again.
-                        </p>
-                    </div>
-                    <div>
-                        <label className="micro-label block mb-1">Facebook app secret <span className="normal-case font-normal opacity-70">(optional)</span></label>
+                    </FormField>
+                    <FormField
+                        label={<>Facebook app secret <span className="normal-case font-normal opacity-70">(optional)</span></>}
+                        helperText={
+                            <>
+                                Meta signs webhooks with either secret depending on app type. If the debug panel shows
+                                &ldquo;signature mismatch&rdquo; on real events, paste the App Secret from App settings → Basic here.
+                            </>
+                        }
+                    >
                         <input
                             type="password"
                             value={fbAppSecret}
@@ -204,11 +212,7 @@ export default function SetupPage() {
                             placeholder="Only if webhook signature checks fail"
                             className={inputCls}
                         />
-                        <p className="text-[11px] text-muted-foreground mt-1">
-                            Meta signs webhooks with either secret depending on app type. If the debug panel shows
-                            &ldquo;signature mismatch&rdquo; on real events, paste the App Secret from App settings → Basic here.
-                        </p>
-                    </div>
+                    </FormField>
                     {saveError && <p className="text-[12px] text-destructive font-medium">{saveError}</p>}
                     {justSaved && <p className="text-[12px] text-secondary font-medium">Saved. Continue with Step 3.</p>}
                     <button
@@ -266,13 +270,14 @@ export default function SetupPage() {
                     <pre className="text-[11px] font-mono bg-zinc-950 text-zinc-300 rounded-lg p-3.5 overflow-x-auto whitespace-pre border border-border">
                         {setup?.cronSnippet ?? ""}
                     </pre>
-                    <button
+                    <IconButton
+                        label="Copy SQL snippet"
+                        title="Copy SQL"
                         onClick={() => void navigator.clipboard.writeText(setup?.cronSnippet ?? "")}
                         className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-400 transition-colors"
-                        title="Copy SQL"
                     >
                         <Copy className="w-3 h-3" />
-                    </button>
+                    </IconButton>
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-2">
                     Verify with <code className="font-mono bg-muted px-1 rounded">select * from cron.job;</code> - you should see <code className="font-mono bg-muted px-1 rounded">open-autodm-process-jobs</code>.

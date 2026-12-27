@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, Send, Image as ImageIcon, Clock, Sparkles, Pencil, Layers, Instagram, AlertTriangle, Trash2, X, MousePointerClick } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AutomationFromDB } from "@/hooks/useAutomations";
+import { IconButton } from "@/components/ui/IconButton";
+import { Switch } from "@/components/ui/Switch";
 
 const TYPE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; className: string }> = {
     comment_dm: { label: "Comment → DM", icon: MessageCircle, className: "bg-[#F97316]/10 text-[#F97316]" },
@@ -144,22 +146,18 @@ export function AutomationsList({ automations, isLoading, onToggle, onDelete, on
                                 <div className="flex items-center gap-1">
                                     {/* Toggle - frozen when inactive (activate via edit) */}
                                     <div className="relative group/toggle mr-1">
-                                        <button
-                                            onClick={() => isActive ? onToggle(automation.id, isActive) : undefined}
+                                        <Switch
+                                            checked={isActive}
+                                            onCheckedChange={() => { if (isActive) onToggle(automation.id, isActive); }}
                                             disabled={!isActive}
-                                            role="switch"
-                                            aria-checked={isActive}
-                                            className={cn(
-                                                "relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-                                                isActive ? "bg-secondary cursor-pointer" : "bg-muted cursor-not-allowed"
-                                            )}
-                                            title={isActive ? "Pause automation" : "Open edit to activate"}
-                                        >
-                                            <span className={cn(
-                                                "pointer-events-none inline-block h-4 w-4 translate-y-[2px] rounded-full bg-white shadow-sm transition-transform",
-                                                isActive ? "translate-x-[18px]" : "translate-x-[2px]"
-                                            )} />
-                                        </button>
+                                            label={
+                                                isActive
+                                                    ? `Pause ${automation.name}`
+                                                    : `${automation.name} is inactive — open edit to activate`
+                                            }
+                                            title={isActive ? `Pause ${automation.name}` : "Open edit to activate"}
+                                            className={!isActive ? "bg-muted disabled:opacity-100" : undefined}
+                                        />
                                         {!isActive && (
                                             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-max px-2 py-1 text-[10px] font-medium bg-popover border border-border rounded-md shadow-sm opacity-0 group-hover/toggle:opacity-100 transition-opacity pointer-events-none z-10">
                                                 Open edit to activate
@@ -167,20 +165,20 @@ export function AutomationsList({ automations, isLoading, onToggle, onDelete, on
                                         )}
                                     </div>
 
-                                    <button
+                                    <IconButton
+                                        label={`Edit ${automation.name}`}
                                         onClick={() => onEdit(automation)}
                                         className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
-                                        title="Edit automation"
                                     >
                                         <Pencil className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
+                                    </IconButton>
+                                    <IconButton
+                                        label={`Delete ${automation.name}`}
                                         onClick={() => setConfirmDeleteId(automation.id)}
                                         className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
-                                        title="Delete automation"
                                     >
                                         <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
+                                    </IconButton>
                                 </div>
                             </div>
                         </div>

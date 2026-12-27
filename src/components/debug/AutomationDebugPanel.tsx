@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { apiClient } from "@/lib/api/client";
 import { ChevronDown, ChevronUp, Trash2, RefreshCw, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconButton } from "@/components/ui/IconButton";
 
 interface DebugEvent {
   id: string;
@@ -185,21 +186,23 @@ function DebugPanelInner(): React.ReactElement {
 
         {!isCollapsed && (
           <div className="flex items-center gap-1">
-            <button
+            <IconButton
+              label="Refresh debug events"
+              title="Refresh now"
               onClick={() => { void fetchEvents(); }}
               className="p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700/40 rounded-lg transition-colors"
-              title="Refresh now"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-            <button
+            </IconButton>
+            <IconButton
+              label="Clear all debug events"
+              title="Clear all events"
               onClick={() => { void handleClear(); }}
               disabled={isClearing || events.length === 0}
               className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors disabled:opacity-30"
-              title="Clear all events"
             >
               <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            </IconButton>
           </div>
         )}
       </div>

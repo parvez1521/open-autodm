@@ -10,6 +10,7 @@ import { ConfigureStep } from "./steps/ConfigureStep";
 import { useInstagramAccounts } from "@/hooks/useInstagramAccounts";
 import { useCreateAutomation, useUpdateAutomation } from "@/hooks/useAutomations";
 import type { AutomationFromDB } from "@/hooks/useAutomations";
+import { IconButton } from "@/components/ui/IconButton";
 
 interface NewAutomationModalProps {
     isOpen: boolean;
@@ -333,9 +334,13 @@ export function NewAutomationModal({ isOpen, onClose, editAutomation, accountId 
                                 )}
 
                                 <div className="w-px h-4 bg-border mx-0.5" />
-                                <button onClick={handleClose} className="p-1.5 hover:bg-muted text-muted-foreground hover:text-foreground rounded-md transition-colors">
+                                <IconButton
+                                    label="Close modal"
+                                    onClick={handleClose}
+                                    className="p-1.5 hover:bg-muted text-muted-foreground hover:text-foreground rounded-md transition-colors"
+                                >
                                     <X className="w-4 h-4" />
-                                </button>
+                                </IconButton>
                             </div>
                         </div>
 

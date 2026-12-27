@@ -3,6 +3,7 @@ import { MessageCircle, PlaySquare, Layers, Search, Instagram, Heart } from "luc
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useInstagramPosts } from "@/hooks/useInstagramPosts";
+import { FormField } from "@/components/ui/FormField";
 
 interface SelectPostStepProps {
     onSelect: (postId: string, name: string, thumbnailUrl?: string | null, caption?: string) => void;
@@ -60,16 +61,25 @@ export function SelectPostStep({ onSelect, selectedPost, flowName, instagramAcco
                         </button>
                     </div>
 
-                    <div className="relative w-full sm:w-60">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                        <input
-                            type="text"
-                            placeholder="Search captions…"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full h-8 bg-muted/50 border border-border rounded-lg pl-8 pr-3 text-[13px] outline-none focus:border-foreground/30 transition-colors"
-                        />
-                    </div>
+                    <FormField
+                        label="Search post captions"
+                        srOnlyLabel
+                        className="relative w-full sm:w-60"
+                    >
+                        {(controlProps) => (
+                            <>
+                                <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                                <input
+                                    {...controlProps}
+                                    type="text"
+                                    placeholder="Search captions…"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full h-8 bg-muted/50 border border-border rounded-lg pl-8 pr-3 text-[13px] outline-none focus:border-foreground/30 transition-colors"
+                                />
+                            </>
+                        )}
+                    </FormField>
                 </div>
             </div>
 
