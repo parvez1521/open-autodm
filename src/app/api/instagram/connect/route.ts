@@ -3,9 +3,15 @@
  * Returns { url }; the frontend navigates the browser there.
  */
 
+import { NextResponse } from 'next/server';
 import { getAuthenticatedUser, unauthorized } from '@/lib/auth';
 import { getMetaSettings } from '@/lib/settings';
-import { buildOAuthUrl, signOAuthState } from '@/lib/instagram/oauth';
+import {
+  buildOAuthUrl,
+  OAUTH_NONCE_COOKIE,
+  OAUTH_NONCE_MAX_AGE_SECONDS,
+  signOAuthState,
+} from '@/lib/instagram/oauth';
 import { getAppUrl } from '@/lib/env';
 
 export const runtime = 'nodejs';
@@ -23,9 +29,17 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
-  const state = await signOAuthState(user.id);
+  const { token: state, nonce } = await signOAuthState(user.id);
   const redirectUri = `${getAppUrl(request)}/api/instagram/callback`;
   const url = buildOAuthUrl(settings.metaAppId, redirectUri, state);
 
-  return Response.json({ url });
+  const response = NextResponse.json({ url });
+  response.cookies.set(OAUTH_NONCE_COOKIE, nonce, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/instagram/callback',
+    maxAge: OAUTH_NONCE_MAX_AGE_SECONDS,
+  });
+  return response;
 }
